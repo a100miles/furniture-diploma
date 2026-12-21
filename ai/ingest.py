@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from pipeline.catalog_pipeline.normalize import Rejected
 from .catalog import product_document
 from .config import Settings
-from .datasets import dialogue_rows,dialogue,front_rooms,front,future,instruct_scene,instruction
+from .datasets import dialogue_rows,dialogue,front_rooms,front,future,instruct_corpus,instruct_scene,instruction
 from .index import E5, Index
 from .schemas import Document
 
@@ -20,7 +20,8 @@ def rows(source,path):
     if source=="front":
         yield from front_rooms(path)
     elif source=="instruct" and path.is_dir():
-        yield from instruct_scene(path)
+        # One scene folder (relations kept one by one) or a fetched corpus (aggregated patterns).
+        yield from instruct_scene(path) if (path/"boxes.npz").is_file() else instruct_corpus(path)
     else:
         with path.open(encoding="utf-8-sig",newline="") as f:
             if path.suffix.lower()==".csv":

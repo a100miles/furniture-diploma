@@ -1,8 +1,11 @@
-import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Mesh, OrthographicCamera, Plane, Vector3 } from "three";
+import { Canvas, useLoader, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Box3, Mesh, type Object3D, OrthographicCamera, Plane, Vector3 } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { PlacedItem, Room } from "../../../src/lib/types";
+import type { Product } from "../../services/catalog";
 import type { Editor } from "../../state/useProject";
+import { fit, genericFor, modelUrl, type GenericIndex, type GenericModel } from "./generic";
 import { createModel } from "./model";
 import { Shell } from "./Shell";
 import { contactShadow } from "./textures";
@@ -36,9 +39,46 @@ function FitCamera({ room, angle, zoom }: { room: Room; angle: number; zoom: num
   return null;
 }
 
-function Piece({ item, editor, invalid }: { item: PlacedItem; editor: Editor; invalid: boolean }) {
+/** Shows the parametric shape if the generic model cannot be loaded. */
+class Fallback extends Component<{ fallback: ReactNode; children: ReactNode; onError: () => void },
+  { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { this.props.onError(); }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
+/** A generic CC0 model stretched to the product's catalogue dimensions. */
+function Generic({ model, product }: { model: GenericModel; product: Product }) {
+  const gltf = useLoader(GLTFLoader, modelUrl(model));
+  // Clones share geometry and materials with the loader cache, so they are not disposed here.
+  const object = useMemo(() => {
+    const copy: Object3D = gltf.scene.clone(true);
+    copy.traverse(child => {
+      if (child instanceof Mesh) child.castShadow = child.receiveShadow = true;
+    });
+    return copy;
+  }, [gltf]);
+  const placement = useMemo(() => {
+    object.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(object);
+    return fit(box.min.toArray(), box.max.toArray(), model.turn, product);
+  }, [object, model.turn, product]);
+  return (
+    <group rotation-y={placement.rotation}>
+      <group scale={placement.scale}>
+        <primitive object={object} position={placement.offset} />
+      </group>
+    </group>
+  );
+}
+
+function Piece({ item, editor, invalid, models, onFail }: {
+  item: PlacedItem; editor: Editor; invalid: boolean; models: GenericIndex; onFail: (asset: string) => void;
+}) {
   const product = editor.products[item.item_id];
   const model = useMemo(() => createModel(product), [product]);
+  const generic = genericFor(product, models);
   const shadow = useMemo(contactShadow, []);
   const offset = useRef<Vector3 | null>(null);
   const selected = editor.selected?.uid === item.uid;
@@ -66,7 +106,12 @@ function Piece({ item, editor, invalid }: { item: PlacedItem; editor: Editor; in
         if (next) editor.move(item, next.x, next.z);
       }}
       onPointerUp={() => { offset.current = null; }}>
-      <primitive object={model} />
+      {generic ? <Fallback key={generic.asset} fallback={<primitive object={model} />}
+        onError={() => onFail(generic.asset)}>
+        <Suspense fallback={<primitive object={model} />}>
+          <Generic model={generic} product={product} />
+        </Suspense>
+      </Fallback> : <primitive object={model} />}
       <mesh rotation-x={-Math.PI / 2} position-y={.005} raycast={() => {}}>
         <planeGeometry args={[product.width * 1.45, product.depth * 1.45]} />
         <meshBasicMaterial map={shadow} transparent depthWrite={false} />
@@ -79,7 +124,9 @@ function Piece({ item, editor, invalid }: { item: PlacedItem; editor: Editor; in
   );
 }
 
-export default function Scene({ editor, zoom }: { editor: Editor; zoom: number }) {
+export default function Scene({ editor, zoom, models = {}, onFail = () => {} }: {
+  editor: Editor; zoom: number; models?: GenericIndex; onFail?: (asset: string) => void;
+}) {
   const { room, items } = editor.project;
   const [angle, setAngle] = useState(.65);
   const orbit = useRef<number | null>(null);
@@ -107,7 +154,8 @@ export default function Scene({ editor, zoom }: { editor: Editor; zoom: number }
         onPointerUp={() => { orbit.current = null; }}>
         <Shell room={room} />
       </group>
-      {items.map((item, i) => <Piece key={item.uid} item={item} editor={editor} invalid={editor.conflicts.has(i)} />)}
+      {items.map((item, i) => <Piece key={item.uid} item={item} editor={editor} invalid={editor.conflicts.has(i)}
+        models={models} onFail={onFail} />)}
     </Canvas>
   );
 }

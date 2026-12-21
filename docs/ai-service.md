@@ -19,9 +19,10 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | Frontend integration | ✅ Implemented | AI panel, real products in 3D, 2D, editor and saves |
 | Market.kz catalogue | ⛔ Blocked | Adapter ready. No authorized export yet (see §6) |
 | Mebel.kz catalogue | ✅ Development source, opt-in | `AULA_SOURCE=mebel_kz`, 4,084 products |
-| InstructScene | ✅ Partial | 37 relations from one scene, template-worded |
+| InstructScene | ✅ Implemented | 5,754 scenes: 131 aggregated pair patterns indexed, spacing statistics used by the solver (§7) |
 | SIMMC Furniture, SIMMC 2.0 | ✅ Partial | 40 turns each indexed |
 | 3D-FRONT, 3D-FUTURE | ⛔ Blocked | Adapters written and tested on shaped fixtures only. Needs authorized access |
+| Generic 3D models in the planner | ✅ Implemented, opt-out | Six Poly Haven CC0 models scaled to catalogue sizes, parametric fallback, labelled (§9) |
 | Spatial wishes ("next to the window") | 📋 Planned | Extracted and shown, not enforced |
 | LoRA/QLoRA fine-tuning, model evaluation | 📋 Planned | See §11 |
 
@@ -102,13 +103,15 @@ Qwen **may not** create products, prices, dimensions, links, availability or pla
 | Collection | Purpose | Sources indexed now |
 |------------|---------|---------------------|
 | `design` | Furniture and interior design knowledge | 4 project guidance notes ([`ai/knowledge.json`](../ai/knowledge.json)) |
-| `spatial` | Spatial relationships and layout patterns | 37 InstructScene relations |
+| `spatial` | Spatial relationships and layout patterns | 131 InstructScene pair patterns from 5,754 scenes |
 | `dialogue` | Furniture shopping dialogues | 40 SIMMC turns, 40 SIMMC 2.0 turns |
 | `catalog` | Kazakhstan furniture catalogue | 4,084 Mebel.kz products |
 
-Each document keeps `source`, `source_id` and a `kind`: `project-guidance`, `derived-template`, `observed`, `human-wizard-of-oz` or `simulated-human-paraphrased`. Responses return these references. The planner lists them under "Retrieved knowledge".
+Each document keeps `source`, `source_id` and a `kind`: `project-guidance`, `aggregated-derived`, `derived-template`, `observed`, `human-wizard-of-oz` or `simulated-human-paraphrased`. Responses return these references. The planner lists them under "Retrieved knowledge".
 
-Retrieved arrangements are **examples**, not ergonomic rules. A scene that contains a sofa and a coffee table adds a note to a placement ("pair seen in retrieved example …"). It never makes a placement valid.
+**InstructScene patterns.** `ai.ingest instruct <corpus>` counts, for each room type, how many scenes record a relation between two furniture categories (InstructScene labels mapped to planner categories, for example `multi_seat_sofa` and `loveseat_sofa` to `sofa`). A pair is counted once per scene and kept when it occurs in at least 10 scenes, for example "living room layouts: 683 of 813 InstructScene living rooms record a spatial relation between a coffee table and a sofa." The text deliberately leaves out InstructScene's predicates. They are taken in the scene's fixed axes, not from the furniture's facing: a coffee table is "left of" a sofa about as often as "in front of" it. "Closely" does not track distance either: beds and nightstands that touch are rarely "close". Predicate counts stay in the metadata for research. Pointing `ai.ingest` at a single scene folder still indexes that scene's relations one by one (`derived-template`), as before.
+
+Retrieved arrangements are **examples**, not ergonomic rules. A pattern that contains a sofa and a coffee table adds a note to a placement ("pair found in 683 of 813 InstructScene living room scenes"). It never makes a placement valid.
 
 ### Index
 
@@ -133,7 +136,7 @@ No dataset is called integrated unless its records were processed. Counts are re
 |--------|-------------------|----------------|--------|
 | **Market.kz** | The HTTPS certificate failed hostname verification, so authorized public access could not be confirmed. No scraping was attempted | — | ⛔ Blocked. Adapter for a legitimately obtained JSON, JSONL or CSV export is ready and tested. It stays the configured default (`AULA_SOURCE=market_kz`) |
 | **Mebel.kz** | Existing team pipeline (`pipeline/`), robots.txt-aware | 4,084 of 4,084 products from `pipeline/data/mebel_kz.json` | ✅ Development and verification source. Opt in with `AULA_SOURCE=mebel_kz`. Original data untouched |
-| **InstructScene** | Dataset card: `cc-by-nc-sa-4.0`. Derived from 3D-FRONT and 3D-FUTURE, whose terms also apply. Code: MIT | 37 relations from one living-room scene (`boxes.npz`, `relations.npy`, `dataset_stats.txt`) | ✅ Partial. Relations are real scene records. Their instruction wording ("Place the armchair next to the sofa") is **generated from a template** |
+| **InstructScene** | Dataset card: `cc-by-nc-sa-4.0`. Derived from 3D-FRONT and 3D-FUTURE, whose terms also apply. Code: MIT | All 5,754 bedroom, living-room and dining-room scenes (layout files only, revision `c8cf0bd`) | ✅ Implemented. 131 pair patterns counted over real scene records, plus four spacing statistics (§7). Directional predicates are kept out of the text (§5). The older single-scene mode words relations from a **template** |
 | **SIMMC Furniture** (SIMMC 1.0) | `CC-BY-NC-SA-4.0` | 40 turns indexed. The local dev file holds 4,827 usable furniture turns | ✅ Partial. Human-collected (Wizard-of-Oz) dialogues |
 | **SIMMC 2.0** | `CC-BY-NC-SA-4.0` | 40 turns indexed. The local devtest file holds 2,060 usable furniture turns | ✅ Partial. Simulated dialogues paraphrased by humans. Fashion dialogues are skipped |
 | **3D-FRONT** | Requires an approved application. Terms could not be re-verified in this iteration (the official terms page returned 404). Earlier project notes record a research licence that restricts commercial use | Shaped test fixture only | ⛔ Blocked. `front_rooms` and `front` adapters still need validation against real authorized records |
@@ -163,7 +166,18 @@ All placements use the MVP planner's conventions: metres, floor `[0, width] × [
 
 **Validation** (`geometry.verify`) checks every new piece independently of the solver: inside the walls, not taller than the room, clear of door swing squares and window clearance strips, and no overlap with placed or other new pieces.
 
-**Relationships** such as "in front of sofa (mebel_kz:296368)" are computed from coordinates, not generated.
+**Spacing from data.** [`ai/layout_stats.py`](../ai/layout_stats.py) measures four spacings on all 5,754 InstructScene scenes, using each object's box and facing. [`ai/layout_stats.json`](../ai/layout_stats.json) is committed. It holds aggregates only (counts and quartiles) with the dataset revision and licence. The solver uses these values in place of the prototype's hand-set constants:
+
+| Spacing | Pairs | InstructScene median (middle half) | Prototype constant |
+|---------|-------|------------------------------------|--------------------|
+| Sofa front to coffee table edge | 1,143 | 0.34 m (0.17–0.49) | 0.45 m |
+| Armchair to coffee table, centres | 1,072 | 1.50 m (1.34–1.68) | 1.2 m |
+| TV stand to sofa, centres | 973 | 2.80 m (2.50–3.12) | 2.8 m |
+| Bed side to nightstand edge | 4,975 | −0.01 m (−0.10–0.07), used as 0 | 0.05 m |
+
+`geometry.prior` adds back the prototype's term and subtracts the same term with the observed target, at the prototype's own weight. Only the constant changes; walkway, facing and door terms keep their balance. A test checks that equal values reproduce the prototype layout exactly. Gaps can be slightly negative because 3D-FRONT boxes include headboards and armrests wider than the frame. The solver never targets a negative gap, and overlaps stay invalid. The angle convention is checked on the data: with it, 98.2% of sofa → nearest coffee table pairs have the table in front. Without the statistics file, or with fewer than 30 pairs for a measure, the prototype constant is used.
+
+**Relationships** such as "in front of sofa (mebel_kz:296368); edge gap 0.32 m (InstructScene: median 0.34 m, middle half 0.17 to 0.49 m, 1143 pairs)" are computed from coordinates and the statistics file, not generated.
 
 **Set versus individual results:**
 
@@ -225,8 +239,8 @@ Response (shortened from a live run):
                   "height": 0.87, "relationships": [], "validation": "validated"},
     "reference": {"source": "mebel_kz", "source_id": "296368", "collection": "catalog"}
   }],
-  "references": [{"source": "instruct", "source_id": "…_LivingRoom-19334:1", "collection": "spatial",
-                  "kind": "derived-template", "snippet": "livingroom example: Place the …"}]
+  "references": [{"source": "instruct", "source_id": "livingroom:coffee_table:sofa", "collection": "spatial",
+                  "kind": "aggregated-derived", "snippet": "living room layouts: 683 of 813 InstructScene …"}]
 }
 ```
 
@@ -259,6 +273,7 @@ Request: `{"room": {...}, "existing": [...], "product_ids": ["mebel_kz:296368", 
 | `app/features/AiDiscovery.tsx` | Loading, error, clarification, empty and result states. Reasons, sources, store link, set and single add |
 | `app/state/useProject.ts`, `edit.ts` | Product registry with samples and saved listings. `add` with a suggested spot, `addSet`, `fitsAt` |
 | `app/services/projects.ts` | Saves real-product snapshots with the project. Old saves still load |
+| `app/features/room/generic.ts` | Index of installed generic models, scaling to catalogue size, Simple/Detailed preference |
 
 **Modes.** With `VITE_AI_URL` set, the planner starts in AI search and can switch to the demo catalogue. Without it, the planner runs on the 12 sample products and keyword search, labelled as before. AI and sample results are never mixed.
 
@@ -267,6 +282,21 @@ Request: `{"room": {...}, "existing": [...], "product_ids": ["mebel_kz:296368", 
 **Real products in the room.** A placed listing keeps its stable ID (for example `mebel_kz:296368`), real dimensions and price. Scene, floor plan, budget and collision checks look products up in the editor's registry, not only in the sample list. Saving writes a snapshot of each listing in use, with its price and `collected_at` date, under the same storage key (`arca.sample-project.v1`). Saves without snapshots load unchanged. A save whose items reference a missing or invalid snapshot is rejected, and the planner starts empty with a message.
 
 Real products are drawn with the existing parametric models, sized from listed dimensions. The details view says so and links to the store listing.
+
+**Generic 3D models.** `npm run models` ([`frontend/scripts/fetch-models.mjs`](../frontend/scripts/fetch-models.mjs)) downloads six CC0 models from Poly Haven (1k glTF, about 9 MB) into `frontend/public/models/`, which Git ignores. It checks every file against the size and MD5 that Poly Haven's API publishes, and checks each model's axes against its listed dimensions. The 3D view then draws, per category, a generic model stretched to each product's own width, height and depth:
+
+| Category | Poly Haven model | Turn |
+|----------|------------------|------|
+| armchair | `modern_arm_chair_01` | 0 |
+| coffee table | `modern_coffee_table_01` | 90° |
+| bookshelf | `wooden_display_shelves_01` | 90° |
+| TV stand | `modern_wooden_cabinet` | 0 |
+| nightstand | `side_table_01` | 0 |
+| desk | `metal_office_desk` | 0 |
+
+Sofas, beds, wardrobes and office chairs keep the parametric shapes. Poly Haven's sofas and beds are Victorian or gothic pieces, and it has no office chair or closed wardrobe, so a generic model would misrepresent a modern catalogue piece. Front directions were checked from side projections: the armchair's backrest, the desk's drawer handles and the cabinet's doors. The coffee table, side table and display shelves are symmetric front to back.
+
+These models show the kind of piece at its real footprint and height, never the product itself. When a selected piece uses one, the 3D view says "Generic model at the listed size. The real product looks different." It credits Poly Haven (CC0, attribution not required but given). **Simple / Detailed** switches between generic models and the parametric shapes, which show the listed colour. The choice is remembered per browser. Loading shows the parametric shape, as does a failed load or a missing `models/index.json`; a model that fails stops being labelled as generic. Footprints, collisions and the floor plan always use catalogue dimensions, so validity never depends on the model.
 
 ## 10. Running locally
 
@@ -292,7 +322,7 @@ $env:VITE_AI_URL = "http://127.0.0.1:8001"
 npm run dev                      # open http://localhost:5173/planner
 ```
 
-Model and data files are not in Git. The local `.aula/` folder holds `qwen.gguf`, `llama/`, `model.onnx`, `tokenizer.json` and `aula.sqlite`, plus the research files `simmc.json`, `simmc2-devtest.json`, `boxes.npz`, `relations.npy` and `dataset_stats.txt`. Download Qwen3-4B-Instruct-2507 Q4_K_M GGUF and an ONNX export of `intfloat/multilingual-e5-small` with its `tokenizer.json` from their official Hugging Face repositories.
+Model and data files are not in Git. The local `.aula/` folder holds `qwen.gguf`, `llama/`, `model.onnx`, `tokenizer.json` and `aula.sqlite`, plus the research files `simmc.json`, `simmc2-devtest.json`, `instructscene/` (see below), and one sample scene's `boxes.npz`, `relations.npy` and `dataset_stats.txt`. Download Qwen3-4B-Instruct-2507 Q4_K_M GGUF and an ONNX export of `intfloat/multilingual-e5-small` with its `tokenizer.json` from their official Hugging Face repositories.
 
 ### Building the index
 
@@ -300,12 +330,16 @@ Model and data files are not in Git. The local `.aula/` folder holds `qwen.gguf`
 
 ```powershell
 .venv\Scripts\python -m ai.ingest design ai\knowledge.json
-.venv\Scripts\python -m ai.ingest instruct .aula --limit 1000
+.venv\Scripts\python -m ai.fetch_instructscene --out .aula\instructscene --revision c8cf0bd282699d56a7940ac588ea5e961b1260cb
+.venv\Scripts\python -m ai.ingest instruct .aula\instructscene --limit 1000
+.venv\Scripts\python -m ai.layout_stats .aula\instructscene      # rewrites ai\layout_stats.json
 .venv\Scripts\python -m ai.ingest simmc .aula\simmc.json --limit 40
 .venv\Scripts\python -m ai.ingest simmc2 .aula\simmc2-devtest.json --limit 40
 .venv\Scripts\python -m ai.ingest mebel_kz pipeline\data\mebel_kz.json --limit 10000
 .venv\Scripts\python -m ai.ingest market_kz path\to\authorized-export.csv --limit 10000   # when available
 ```
+
+**InstructScene layout files.** The published `InstructScene.zip` is about 5 GB, mostly renders, point-cloud features and pickles. [`ai/fetch_instructscene.py`](../ai/fetch_instructscene.py) reads the zip's central directory over HTTP range requests. It downloads only `boxes.npz`, `relations.npy` and `dataset_stats.txt` (11,511 files, 45 MB unpacked, about a minute and a half). Each file is checked against the zip's CRC-32 and size. An interrupted run can be resumed. Pickle files are never fetched, and NumPy files are read with `allow_pickle=False`. `SOURCE.json` records the dataset revision and licence.
 
 A Market.kz export needs `external_id`, `name`, `category` (one of the 10 categories), `price_kzt`, `width_cm`, `depth_cm`, `height_cm`, `url` (on `market.kz`) and `collected_at`. Optional columns are `color`, `material`, `style`, `subcategory`, `description`, `image_url` and `available`.
 
@@ -329,13 +363,13 @@ No API keys are needed. Inference runs locally.
 
 | Suite | Command | Needs | Result |
 |-------|---------|-------|--------|
-| AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fixture files | 132 passed |
+| AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fixture files | 141 passed |
 | AI service, live | `.venv\Scripts\python -m pytest ai\tests -m live` | Qwen server, E5 files, real index with Mebel.kz | 4 passed |
-| Frontend | `cd frontend; npm test` | — | 43 passed (3 live tests skipped) |
+| Frontend | `cd frontend; npm test` | — | 47 passed (3 live tests skipped) |
 | Frontend ↔ service, live | `cd frontend; $env:AULA_LIVE_AI_URL="http://127.0.0.1:8001"; npx vitest run app/services/ai.live.test.ts` | Running AI service | 3 passed |
 | Production build | `cd frontend; npm run build` | — | Passes |
 
-The isolated suite covers ingestion and rejection reasons, cm → m conversion, provenance, retrieval filters, Qwen request format and error handling, the digit guard, English, Russian and Kazakh normalization, clarifications, budget caps, unavailable and oversized products, door and window zones, overlap checks, rotation conventions, explanation fallbacks, missing index, model and catalogue, and every endpoint.
+The isolated suite covers ingestion and rejection reasons, cm → m conversion, provenance, retrieval filters, Qwen request format and error handling, the digit guard, English, Russian and Kazakh normalization, clarifications, budget caps, unavailable and oversized products, door and window zones, overlap checks, rotation conventions, explanation fallbacks, missing index, model and catalogue, and every endpoint. It also covers the InstructScene fetch on an in-memory zip (only layout files, resume, CRC failure, unsafe names), pair aggregation, the spacing measures and angle check, the statistics loader, and the solver prior. Isolated tests use the prototype constants unless a test passes statistics.
 
 The live tests send the English and Russian example requests through the real model, embeddings and catalogue. They check that every returned product equals its indexed record. The frontend live test adds the returned set through the planner's own checks and saves it.
 
@@ -344,20 +378,21 @@ No formal model evaluation was carried out, as agreed for this stage: no nDCG, p
 ## 12. Known limitations
 
 - Market.kz has no data until an authorized export arrives. Mebel.kz is a stand-in for development only.
-- Indexed research data is small: one InstructScene scene and 40 turns from each SIMMC set. Retrieval quality from these collections is illustrative.
+- Only 40 turns from each SIMMC set are indexed. Retrieval quality from the dialogue collection is illustrative.
+- InstructScene spacing comes from 3D-FRONT's synthetic, designer-made rooms, not measured Kazakhstan apartments. The medians replace hand-set constants; they are not ergonomic standards.
 - Spatial wishes and extra constraints are extracted and shown but not enforced.
 - Sets use a greedy search with a budget reserve. A valid set can be missed when many cheap options fail placement (40 tries per piece).
 - Spelled-out numbers ("four by five metres") are ignored by the digit guard and planner values are used.
 - Mebel.kz lists no styles and rarely materials, so these preferences are often "not confirmed".
 - Colours in listings can disagree with product titles. The listing field is shown as given.
 - Windows are supported by the service but not yet editable in the planner.
-- Real products use parametric stand-in models. GLB models and the 3D-FUTURE asset mapping remain open.
+- Real products use generic or parametric stand-in models, never their own. Product-specific models and the 3D-FUTURE asset mapping remain open. A Hugging Face mirror offers a 26 GB `3D-FRONT.zip`; it was **not** used, because 3D-FRONT and 3D-FUTURE require an approved application.
 - Warnings are in English. Reasons and questions follow the request's language.
 - Rotations are quarter turns. Clearance in front of pieces is a soft score, not a hard rule, as in the prototype solver.
 
 ## 13. Next steps for the team
 
-1. **Data:** obtain an authorized Market.kz export and import it. Apply for 3D-FRONT and 3D-FUTURE access, then validate `front_rooms`, `front` and `future` on real records. Index more SIMMC turns and InstructScene scenes.
+1. **Data:** obtain an authorized Market.kz export and import it. Apply for 3D-FRONT and 3D-FUTURE access, then validate `front_rooms`, `front` and `future` on real records. Index more SIMMC turns.
 2. **Core API (Go):** proxy `/v1/recommendations`, `/v1/catalog` and `/v1/layout`, add authentication, and store projects server-side with listing snapshots. Port `geometry.verify` to the Go layout module, which becomes authoritative.
 3. **Storage:** move `Index` to PostgreSQL and pgvector (`item_embeddings`) using the same four methods.
 4. **Planner:** window and door editing, a "place set" preview, Kazakh interface strings.

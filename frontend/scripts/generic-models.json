@@ -1,0 +1,12 @@
+{
+  "about": "Generic CC0 models from Poly Haven, one per planner category. The planner scales each to the product's catalogue width, height and depth; a generic model never represents the product itself. turn: quarter turns about the vertical axis (three.js rotation.y = turn * 90 degrees) that put the model's width on x and its front on +z. fetch-models.mjs checks the width/depth axes against the Poly Haven dimensions; the front side was checked from side projections and flat-area analysis (armchair backrest at -z, desk drawer handles and cabinet doors at +z; the coffee table, side table and open display shelves are symmetric front to back). Categories without a stylistically neutral CC0 model (sofa, bed, wardrobe, office chair) keep the parametric shapes.",
+  "license": "CC0 1.0 (https://polyhaven.com/license)",
+  "models": {
+    "armchair": { "asset": "modern_arm_chair_01", "turn": 0 },
+    "coffee_table": { "asset": "modern_coffee_table_01", "turn": 1 },
+    "bookshelf": { "asset": "wooden_display_shelves_01", "turn": 1 },
+    "tv_stand": { "asset": "modern_wooden_cabinet", "turn": 0 },
+    "nightstand": { "asset": "side_table_01", "turn": 0 },
+    "desk": { "asset": "metal_office_desk", "turn": 0 }
+  }
+}

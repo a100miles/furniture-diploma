@@ -86,7 +86,7 @@ The REST contract of the prototype (`/api/catalog`, `/api/recommendations`, `/ap
 |-----------|----------------|-------|----------------|
 | Pages | Catalogue, product card, account with projects | Muzaffar | `frontend/src/components/CatalogPanel.tsx` (catalogue list) |
 | 3D Room Editor | Room, doors/windows, drag/rotate, wall snapping, top-down and free camera, invalid highlight | Muzaffar | `frontend/src/components/Scene.tsx` |
-| Asset loader | GLB + Draco, LOD, parametric models from dimensions | Muzaffar | boxes from dimensions in `Scene.tsx` |
+| Asset loader | GLB + Draco, LOD, parametric models from dimensions | Muzaffar | parametric shapes from dimensions (`model.ts`); generic CC0 glTF per category scaled to catalogue size (`generic.ts`, `npm run models`) |
 | State store / API client | Room, placed items, selection; typed REST calls | Muzaffar | `frontend/src/App.tsx`, `src/lib/api.ts`, `src/lib/geometry.ts` |
 | HTTP adapter | REST handlers, auth, OpenAPI contract | Sultanbek | `backend/app/main.py` |
 | Catalogue service | Search and filters over PostgreSQL (+ Redis cache) | Sultanbek | `backend/app/catalog.py` |

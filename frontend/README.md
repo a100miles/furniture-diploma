@@ -29,10 +29,10 @@ With the AI service connected, describe what you need in English or Russian, suc
 | Editor | `app/state/` owns selections, edits and placement. It shares room types, footprint checks and snapping with `src/lib/`. The editor uses metres and floor-centred item coordinates. |
 | Discovery | `app/services/ai.ts` and `app/state/useDiscovery.ts` call the AI service (`/v1/recommendations`) with cancellation and stale-response protection. `app/features/AiDiscovery.tsx` shows its states and results. `app/services/listing.ts` validates marketplace products. `app/services/catalog.ts` keeps the 12 demo fixtures and keyword filter for offline use. |
 | Projects | `app/services/projects.ts` handles validation and local storage, including listing snapshots for real products. Sample IDs (`oslo`) and catalogue IDs (`mebel_kz:296368`) never collide. Replace the local adapter with project endpoints later. |
-| Visualization | `app/features/room/` shares placements between React Three Fiber and the floor plan. Replace the simplified shapes in `model.ts` with dimensioned models. The window and sunlight are visual cues only. |
+| Visualization | `app/features/room/` shares placements between React Three Fiber and the floor plan. `model.ts` draws parametric shapes. `npm run models` installs six generic CC0 models from Poly Haven that the 3D view scales to each product's size, labelled as generic, with **Simple / Detailed** to switch ([details](../docs/ai-service.md#9-frontend-integration)). Product-specific models remain open. The window and sunlight are visual cues only. |
 
 ## Assets and checks
 
 The owner-supplied `public/house.jpeg` is unchanged. Its SHA-256 is `24ea1d6f62a788f70565bbde2dcb3d038d7b288573256ec1f7eab197f35acde9`. Product previews in `public/furniture/` are local WebP renders of the sample Three.js models. Google Sans is served locally from Fontsource.
 
-Run `npm test` for geometry, filtering, persistence and AI client checks. With the AI service running, `AULA_LIVE_AI_URL=http://127.0.0.1:8001 npx vitest run app/services/ai.live.test.ts` checks the live integration. Run `npm run build` to type-check and bundle the MVP, then `npm run preview` to serve `dist/`.
+Run `npm test` for geometry, filtering, persistence, AI client and generic-model checks. With the AI service running, `AULA_LIVE_AI_URL=http://127.0.0.1:8001 npx vitest run app/services/ai.live.test.ts` checks the live integration. Run `npm run build` to type-check and bundle the MVP, then `npm run preview` to serve `dist/`.

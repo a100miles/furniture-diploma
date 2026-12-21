@@ -34,6 +34,12 @@ class HashEncoder:
         return out / np.linalg.norm(out, axis=1, keepdims=True)
 
 
+@pytest.fixture(autouse=True)
+def prototype_spacing(monkeypatch):
+    """Tests use the prototype score unless they pass spacing statistics explicitly."""
+    monkeypatch.setattr("ai.geometry.spacing", lambda: {})
+
+
 def need(category, colors=(), materials=(), style=None, quantity=1):
     return dict(category=category, quantity=quantity, colors=list(colors), materials=list(materials), style=style)
 

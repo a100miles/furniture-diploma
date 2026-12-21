@@ -10,7 +10,7 @@
 .tools > p { max-width: 18em; font-size: .8rem; }
 .modes, .zoom, .tools > button, .selection select { background: var(--panel); border-radius: 6px; }
 .modes { padding: 3px; }
-.modes button { min-width: 46px; height: 32px; font-weight: 500; border-radius: 4px; }
+.modes button { min-width: 46px; height: 32px; padding-inline: 10px; font-weight: 500; border-radius: 4px; }
 .modes button:hover { background: var(--wash); }
 .modes button[aria-pressed=true] { background: var(--green); color: var(--panel); }
 .zoom { margin-left: auto; }
@@ -40,6 +40,18 @@
 .selection .key-hint { margin-inline: 8px; }
 .selection button { color: var(--ink); background: var(--panel); }
 .selection .icon-button:last-child:hover { color: var(--warning); background: #f6e8dc; }
+
+.model-credit {
+  position: absolute;
+  right: 16px;
+  bottom: 50px;
+  max-width: calc(100% - 32px);
+  font-size: .75rem;
+  color: var(--muted);
+  text-align: right;
+}
+.model-credit strong { font-weight: 500; color: var(--text); }
+.model-credit a { color: inherit; }
 
 .plan-canvas { display: grid; place-items: center; height: 100%; container-type: size; }
 .floor {

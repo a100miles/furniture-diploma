@@ -11,12 +11,24 @@ Candidate positions and their design scores come from
 the prototype solver in backend/app/layout.py, so a catalogue sofa is placed by
 the same rules as a demo sofa. Retrieved scene examples only annotate a
 relationship; validity is decided by the rectangle checks in this module.
+
+Spacing measured on InstructScene scenes (ai/layout_stats.json, built by
+ai.layout_stats) replaces four hand-set constants of the prototype score: the
+sofa to coffee table gap (0.45 m), armchair to table distance (1.2 m), tv to
+sofa distance (2.8 m) and bed to nightstand gap (0.05 m). prior() adds back
+the prototype's term and subtracts the same term with the observed target, at
+the prototype's own weight, so walkway, facing and door terms keep their
+balance. With no statistics file the prototype score is used unchanged.
 """
 from dataclasses import dataclass
+from functools import cache
+import math
 
 from backend.app.geometry import Rect, door_zone, footprint, footprint_size
 from backend.app.layout import ORDER, Placed as Anchor, front_dir, is_valid, score, wall_candidates
 from backend.app.models import FurnitureItem, Placement as Spot
+from . import layout_stats
+from .datasets import ROOMS
 from .schemas import Document, Placed, Placement, Product, Room
 
 # Matches against_wall in backend/data/catalog.json and the frontend models.
@@ -24,6 +36,21 @@ AGAINST_WALL = {"sofa", "bed", "wardrobe", "bookshelf", "tv_stand", "desk", "nig
 # The piece each category relates to in backend/app/layout.py score().
 ANCHORS = {"coffee_table": ("sofa",), "armchair": ("coffee_table", "sofa"), "tv_stand": ("sofa",),
            "nightstand": ("bed",), "office_chair": ("desk",)}
+
+
+# category -> (measure in ai/layout_stats.json, anchor category, weight, constant):
+# the weight and constant of the same term in backend/app/layout.py score().
+PRIORS = {"coffee_table": ("coffee_table_gap", "sofa", 3.0, 0.45),
+          "armchair": ("armchair_table_distance", "coffee_table", 2.0, 1.2),
+          "tv_stand": ("tv_sofa_distance", "sofa", 1.0, 2.8),
+          "nightstand": ("nightstand_bed_gap", "bed", 3.0, 0.05)}
+LABELS = {"coffee_table_gap": "edge gap", "armchair_table_distance": "distance",
+          "tv_sofa_distance": "distance", "nightstand_bed_gap": "side gap"}
+
+
+@cache
+def spacing() -> dict:
+    return layout_stats.load()
 
 
 def solver(rotation: int) -> int:
@@ -110,22 +137,94 @@ def relation(spot: Spot, target: Anchor) -> str:
     return "right of" if side > 0 else "left of"
 
 
-def relationships(item: FurnitureItem, spot: Spot, placed: list[Anchor], examples: list[Document]) -> list[str]:
+def half(rect: Rect, d: tuple[float, float]) -> float:
+    """Half-length of an axis-aligned footprint along a unit axis direction."""
+    return abs(d[0]) * (rect.x1 - rect.x0) / 2 + abs(d[1]) * (rect.z1 - rect.z0) / 2
+
+
+def spacing_value(measure: str, spot: Spot, rect: Rect, target: Anchor) -> float | None:
+    """The layout_stats measure for a candidate, in the same terms as ai.layout_stats.measure."""
+    fx, fz = front_dir(target.placement.rotation)
+    dx, dz = spot.x - target.placement.x, spot.z - target.placement.z
+    if measure == "coffee_table_gap":
+        along = dx * fx + dz * fz
+        return along - half(target.rect, (fx, fz)) - half(rect, (fx, fz)) if along > 0 else None
+    if measure == "nightstand_bed_gap":
+        right = (-fz, fx)
+        return abs(dx * right[0] + dz * right[1]) - half(target.rect, right) - half(rect, right)
+    return math.hypot(dx, dz)
+
+
+def deviation(measure: str, item: FurnitureItem, spot: Spot, target: Anchor, value: float) -> float:
+    """The prototype's distance from its ideal spot when its constant is `value` (layout.py score())."""
+    t = target.placement
+    fx, fz = front_dir(t.rotation)
+    if measure == "coffee_table_gap":
+        reach = target.item.depth / 2 + value + item.depth / 2
+        return math.hypot(spot.x - (t.x + fx * reach), spot.z - (t.z + fz * reach))
+    if measure == "nightstand_bed_gap":
+        ax, az = -fz, fx
+        side = target.item.width / 2 + item.width / 2 + value
+        back = -(target.item.depth / 2 - item.depth / 2)
+        return min(math.hypot(spot.x - (t.x + ax * side * k + fx * back), spot.z - (t.z + az * side * k + fz * back))
+                   for k in (-1, 1))
+    return abs(math.hypot(spot.x - t.x, spot.z - t.z) - value)
+
+
+def prior(item: FurnitureItem, spot: Spot, rect: Rect, placed: list[Anchor], stats: dict) -> float:
+    """Swap the prototype constant for the observed target. Zero without statistics or anchor."""
+    measure, category, weight, constant = PRIORS.get(item.category, (None, None, 0.0, 0.0))
+    # layout.py looks for the first placed piece of that category, as here.
+    target = next((p for p in placed if p.item.category == category), None)
+    if measure not in stats or not target:
+        return 0.0
+    return weight * (deviation(measure, item, spot, target, constant)
+                     - deviation(measure, item, spot, target, stats[measure]["target"]))
+
+
+def spacing_note(item: FurnitureItem, spot: Spot, target: Anchor, stats: dict) -> str:
+    measure, category, *_ = PRIORS.get(item.category, (None, None))
+    if measure not in stats or target.item.category != category:
+        return ""
+    value = spacing_value(measure, spot, footprint(item, spot), target)
+    if value is None:
+        return ""
+    m = stats[measure]
+    typical = (f"median {m['median']:.2f} m" if m["median"] >= 0 else
+               "typically touching")
+    return (f"; {LABELS[measure]} {value:.2f} m (InstructScene: {typical}, "
+            f"middle half {m['p25']:.2f} to {m['p75']:.2f} m, {m['n']} pairs)")
+
+
+def example_note(doc: Document) -> str:
+    attrs = doc.metadata
+    if attrs.get("kind") == "aggregated-derived":
+        return (f"; pair found in {attrs['scenes']} of {attrs['total']} InstructScene "
+                f"{ROOMS.get(attrs['room_type'], attrs['room_type'])} scenes ({doc.source}:{doc.source_id})")
+    return f"; pair seen in retrieved example {doc.source}:{doc.source_id}"
+
+
+def relationships(item: FurnitureItem, spot: Spot, placed: list[Anchor], examples: list[Document],
+                  stats: dict | None = None) -> list[str]:
+    stats = spacing() if stats is None else stats
     for category in ANCHORS.get(item.category, ()):
         target = next((p for p in placed if p.item.category == category), None)
         if target:
             text = f"{relation(spot, target)} {target.item.category.replace('_', ' ')} ({target.item.id})"
+            text += spacing_note(item, spot, target, stats)
             doc = has_example(item.category, category, examples)
             if doc:
-                text += f"; pair seen in retrieved example {doc.source}:{doc.source_id}"
+                text += example_note(doc)
             return [text]
     return []
 
 
-def place(room: Room, product: Product, placed: list[Anchor], examples: list[Document]) -> Placement | None:
+def place(room: Room, product: Product, placed: list[Anchor], examples: list[Document],
+          stats: dict | None = None) -> Placement | None:
     """Best-scoring valid position, or None. Never returns an unchecked placement."""
     if not fits_room(product, room):
         return None
+    stats = spacing() if stats is None else stats
     item = furniture(product)
     doors, blocks = door_zones(room), exclusions(room)
     pools = [wall_candidates(item, room), free_candidates(item, room)] if item.against_wall else [
@@ -136,14 +235,14 @@ def place(room: Room, product: Product, placed: list[Anchor], examples: list[Doc
             rect = footprint(item, spot)
             if not is_valid(room, rect, placed, blocks):
                 continue
-            value = score(item, spot, rect, room, placed, doors)
+            value = score(item, spot, rect, room, placed, doors) + prior(item, spot, rect, placed, stats)
             if best is None or value > best[0] + 1e-9:
                 best = (value, spot)
         if best:
             spot = best[1]
             return Placement(item_id=product.id, width=product.width, depth=product.depth, height=product.height,
                              x=spot.x, z=spot.z, rotation=solver(spot.rotation),
-                             relationships=relationships(item, spot, placed, examples))
+                             relationships=relationships(item, spot, placed, examples, stats))
     return None
 
 

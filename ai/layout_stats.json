@@ -1,0 +1,65 @@
+{
+  "source": "InstructScene (derived from 3D-FRONT / 3D-FUTURE)",
+  "dataset": "https://huggingface.co/datasets/chenguolin/InstructScene_dataset/resolve/c8cf0bd282699d56a7940ac588ea5e961b1260cb/InstructScene.zip",
+  "revision": "c8cf0bd282699d56a7940ac588ea5e961b1260cb",
+  "license": "CC BY-NC-SA 4.0; 3D-FRONT and 3D-FUTURE terms also apply. Aggregates only.",
+  "generated_at": "2026-12-21T14:45:14+00:00",
+  "scenes": {
+    "bedroom": 4041,
+    "diningroom": 900,
+    "livingroom": 813
+  },
+  "skipped": 0,
+  "angle_sign": 1,
+  "table_in_front_share": 0.982,
+  "measures": {
+    "coffee_table_gap": {
+      "description": "front of a sofa to the near edge of the coffee table in front of it",
+      "bounds": [
+        -0.3,
+        1.2
+      ],
+      "n": 1143,
+      "measured": 1276,
+      "p25": 0.165,
+      "median": 0.343,
+      "p75": 0.495
+    },
+    "armchair_table_distance": {
+      "description": "armchair centre to the nearest coffee table centre",
+      "bounds": [
+        0.4,
+        3.0
+      ],
+      "n": 1072,
+      "measured": 1072,
+      "p25": 1.341,
+      "median": 1.502,
+      "p75": 1.681
+    },
+    "tv_sofa_distance": {
+      "description": "tv stand centre to the nearest sofa centre",
+      "bounds": [
+        1.0,
+        6.0
+      ],
+      "n": 973,
+      "measured": 975,
+      "p25": 2.503,
+      "median": 2.799,
+      "p75": 3.12
+    },
+    "nightstand_bed_gap": {
+      "description": "side of a bed to the near edge of the nightstand beside it",
+      "bounds": [
+        -0.3,
+        0.6
+      ],
+      "n": 4975,
+      "measured": 5483,
+      "p25": -0.1,
+      "median": -0.006,
+      "p75": 0.068
+    }
+  }
+}
