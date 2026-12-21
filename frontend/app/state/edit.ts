@@ -1,6 +1,7 @@
-import { doorZone, footprint, footprintSize, inside, intersects, snapInside } from "../../src/lib/geometry";
+import { footprint, footprintSize, inside, intersects, snapInside } from "../../src/lib/geometry";
 import type { PlacedItem, Placement, Room } from "../../src/lib/types";
 import { products, type Product } from "../services/catalog";
+import { blocked, conflicts, type PlannerRoom } from "../services/openings";
 
 /** Sample products plus any real listings in the project. Defaults to the samples. */
 export type Registry = Record<string, Product>;
@@ -41,11 +42,28 @@ export function newItem(product: Product, room: Room, items: PlacedItem[], uid: 
 
 /**
  * Whether a placement suggested by the AI service is still valid in the room as it is now:
- * inside the walls, under the ceiling, clear of doors and of every placed piece.
+ * inside the walls, under the ceiling, clear of doors, below any window it stands in front of,
+ * and clear of every placed piece.
  */
-export function fitsAt(product: Product, spot: Placement, room: Room, items: PlacedItem[], catalog: Registry) {
+export function fitsAt(product: Product, spot: Placement, room: PlannerRoom, items: PlacedItem[], catalog: Registry) {
   if (![0, 90, 180, 270].includes(spot.rotation) || product.height > room.height) return false;
   const bounds = footprint(product, spot);
-  return inside(bounds, room) && !room.doors.some(door => intersects(bounds, doorZone(room, door))) &&
+  return inside(bounds, room) && !blocked(room, product.height).some(zone => intersects(bounds, zone)) &&
     !items.some(i => intersects(bounds, footprint(catalog[i.item_id], i)));
+}
+
+/**
+ * The room with every piece moved to the position given for its uid, or why not: pieces with
+ * no position, or a layout that fails the planner's own checks. Never a partial layout.
+ */
+export function arranged(room: PlannerRoom, items: PlacedItem[], catalog: Registry, placements: Placement[],
+  unplaced: string[]): { items: PlacedItem[] } | { missing: PlacedItem[] } | { invalid: true } {
+  const spots = new Map(placements.map(p => [p.item_id, p]));
+  const missing = items.filter(i => unplaced.includes(i.uid) || !spots.has(i.uid));
+  if (missing.length) return { missing };
+  const next = items.map(i => {
+    const { x, z, rotation } = spots.get(i.uid)!;
+    return { ...i, x, z, rotation };
+  });
+  return conflicts(room, next, catalog).size ? { invalid: true } : { items: next };
 }

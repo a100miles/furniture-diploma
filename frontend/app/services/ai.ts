@@ -1,6 +1,7 @@
 import type { Placement } from "../../src/lib/types";
 import type { Category, Product } from "./catalog";
-import { listingProduct, serviceCategory, type Listing, type Store } from "./listing";
+import { listingCategories, listingProduct, serviceCategory, type Listing, type Store } from "./listing";
+import { serviceRoom } from "./openings";
 import type { Project } from "./projects";
 
 /** Base URL of the Python AI service. Unset means the planner runs on the demo catalogue only. */
@@ -107,7 +108,7 @@ export async function recommend(query: string, category: Category | "", project:
   products: Record<string, Product>, signal: AbortSignal, previous?: string): Promise<Results> {
   const data = await call<Raw>("recommendations", signal, {
     query, previous_query: previous ?? null, existing: describeRoom(project, products),
-    room: { ...project.room, windows: [] }, budget: project.budget,
+    room: serviceRoom(project.room), budget: project.budget,
     style: project.style || null, category: category || null,
   });
   try {
@@ -115,4 +116,64 @@ export async function recommend(query: string, category: Category | "", project:
   } catch (error) {
     throw error instanceof ServiceError ? error : new ServiceError("The AI service returned an invalid product.");
   }
+}
+
+/** A position the service found for a piece in the room, by the piece's uid. */
+export interface Arranged extends Placement { relationships: string[] }
+
+export const ARRANGE_LIMIT = 30;
+
+/**
+ * Lays out every piece in the room again with the service's placement rules (no language model).
+ * Pieces go by size and kind, so demo samples and marketplace products are arranged alike.
+ */
+export async function arrangeRoom(project: Project, products: Record<string, Product>, signal: AbortSignal) {
+  const pieces = project.items.map(({ uid, item_id }) => {
+    const item = products[item_id];
+    return { id: uid, category: serviceCategory(item), width: item.width, depth: item.depth, height: item.height };
+  });
+  const data = await call<{ placements: Arranged[]; unplaced: string[]; warnings: string[] }>("layout", signal,
+    { room: serviceRoom(project.room), pieces });
+  const uids = new Set(pieces.map(p => p.id));
+  const valid = Array.isArray(data.placements) && Array.isArray(data.unplaced) && data.placements.every(p =>
+    uids.has(p.item_id) && [p.x, p.z].every(Number.isFinite) && [0, 90, 180, 270].includes(p.rotation));
+  if (!valid) throw new ServiceError("The AI service returned an unexpected layout.");
+  return { placements: data.placements, unplaced: data.unplaced.filter(id => uids.has(id)) };
+}
+
+const plainWords: Record<Category, string> = {
+  Sofas: "sofa", Chairs: "armchair chair", Tables: "table", Storage: "storage shelf wardrobe", Beds: "bed",
+};
+
+/**
+ * Real products from the configured marketplace snapshot by semantic search alone: no language
+ * model, no placement. Each catalogue category under the planner category is asked separately
+ * and the answers are interleaved, so one kind does not crowd out the others.
+ */
+export async function browseCatalog(query: string, category: Category | "", budget: number,
+  signal: AbortSignal): Promise<Product[]> {
+  const q = query.trim() || (category ? plainWords[category] : "furniture");
+  const kinds = category ? listingCategories(category) : [undefined];
+  const per = Math.max(10, Math.ceil(40 / kinds.length));
+  const lists = await Promise.all(kinds.map(kind => {
+    const params = new URLSearchParams({ q, limit: String(per), max_price: String(budget) });
+    if (kind) params.set("category", kind);
+    return call<Listing[]>(`catalog?${params}`, signal);
+  }));
+  if (!lists.every(Array.isArray)) throw new ServiceError("The AI service returned an unexpected catalogue.");
+  const seen = new Set<string>();
+  const out: Product[] = [];
+  for (let i = 0; i < per; i++) {
+    for (const list of lists) {
+      const row = list[i];
+      if (!row || seen.has(row.id)) continue;
+      try {
+        out.push(listingProduct(row));
+        seen.add(row.id);
+      } catch {
+        throw new ServiceError("The AI service returned an invalid product.");
+      }
+    }
+  }
+  return out;
 }

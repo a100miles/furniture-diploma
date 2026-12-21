@@ -48,7 +48,7 @@ class Fallback extends Component<{ fallback: ReactNode; children: ReactNode; onE
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-/** A generic CC0 model stretched to the product's catalogue dimensions. */
+/** A generic ABO model stretched to the product's catalogue dimensions. */
 function Generic({ model, product }: { model: GenericModel; product: Product }) {
   const gltf = useLoader(GLTFLoader, modelUrl(model));
   // Clones share geometry and materials with the loader cache, so they are not disposed here.
@@ -62,13 +62,11 @@ function Generic({ model, product }: { model: GenericModel; product: Product }) 
   const placement = useMemo(() => {
     object.updateMatrixWorld(true);
     const box = new Box3().setFromObject(object);
-    return fit(box.min.toArray(), box.max.toArray(), model.turn, product);
-  }, [object, model.turn, product]);
+    return fit(box.min.toArray(), box.max.toArray(), product);
+  }, [object, product]);
   return (
-    <group rotation-y={placement.rotation}>
-      <group scale={placement.scale}>
-        <primitive object={object} position={placement.offset} />
-      </group>
+    <group scale={placement.scale}>
+      <primitive object={object} position={placement.offset} />
     </group>
   );
 }
@@ -106,8 +104,8 @@ function Piece({ item, editor, invalid, models, onFail }: {
         if (next) editor.move(item, next.x, next.z);
       }}
       onPointerUp={() => { offset.current = null; }}>
-      {generic ? <Fallback key={generic.asset} fallback={<primitive object={model} />}
-        onError={() => onFail(generic.asset)}>
+      {generic ? <Fallback key={generic.id} fallback={<primitive object={model} />}
+        onError={() => onFail(generic.id)}>
         <Suspense fallback={<primitive object={model} />}>
           <Generic model={generic} product={product} />
         </Suspense>

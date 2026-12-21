@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { kzt } from "../../src/lib/format";
 import type { Offer, Reference, Results } from "../services/ai";
+import type { Product } from "../services/catalog";
 import { stores } from "../services/listing";
 import type { DiscoveryState } from "../state/useDiscovery";
 import type { Editor } from "../state/useProject";
@@ -16,21 +17,20 @@ type Props = {
 
 const provenance: Record<string, string> = {
   "project-guidance": "project design guidance",
-  "derived-template": "InstructScene relation, template-worded",
-  observed: "3D-FRONT scene, observed",
+  "aggregated-procedural": "ProcTHOR room counts, procedurally generated",
   "human-wizard-of-oz": "SIMMC dialogue, human-collected",
   "simulated-human-paraphrased": "SIMMC 2.0 dialogue, simulated and paraphrased",
 };
 
-function measurements(offer: Offer) {
-  return [offer.item.width, offer.item.depth, offer.item.height].map(n => Math.round(n * 100)).join(" × ") + " cm";
+export function measurements(item: Product) {
+  return [item.width, item.depth, item.height].map(n => Math.round(n * 100)).join(" × ") + " cm";
 }
 
-function Photo({ offer, large = false }: { offer: Offer; large?: boolean }) {
+export function Photo({ item, large = false }: { item: Product; large?: boolean }) {
   const [failed, setFailed] = useState(false);
-  const src = offer.item.listing?.image_url;
+  const src = item.listing?.image_url;
   if (!src || failed) {
-    return <div className="preview no-photo" style={{ background: offer.item.color }}><span>No photo</span></div>;
+    return <div className="preview no-photo" style={{ background: item.color }}><span>No photo</span></div>;
   }
   return <img className="preview" src={src} width={large ? 320 : 160} height={large ? 240 : 120} alt=""
     loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />;
@@ -73,13 +73,13 @@ function Details({ offer, back, add, close, left }: {
         <button onClick={back} className="back"><Icon name="back" size={18} /> All results</button>
         {close && <IconButton icon="panel" label="Collapse recommendations" onClick={close} />}
       </div>
-      <Photo offer={offer} large />
+      <Photo item={offer.item} large />
       <h2>{offer.item.name}</h2>
       <p>{kzt(offer.item.price)}{offer.item.price > left && <span className="warning"> · over the remaining budget</span>}</p>
       <h3 className="why">Why it’s suggested</h3>
       <ul className="reasons">{offer.reasons.map(r => <li key={r}>{r}</li>)}</ul>
       <dl>
-        <dt>Width × depth × height</dt><dd>{measurements(offer)}</dd>
+        <dt>Width × depth × height</dt><dd>{measurements(offer.item)}</dd>
         <dt>Colour · material</dt><dd>{offer.item.finish}</dd>
         {listing.subcategory && <><dt>Type</dt><dd>{listing.subcategory}</dd></>}
         <dt>Availability</dt>
@@ -124,7 +124,7 @@ export function AiDiscovery({ discovery, editor, add, addSet, close }: Props) {
       <p>{error}</p>
       <div className="ai-actions">
         {query && <button className="primary" onClick={discovery.retry}>Try again</button>}
-        <button className="back" onClick={discovery.toggle}>Use the demo catalogue</button>
+        <button className="back" onClick={() => discovery.choose("demo")}>Use the demo catalogue</button>
       </div>
     </div>;
   } else if (!results) {
@@ -173,10 +173,10 @@ export function AiDiscovery({ discovery, editor, add, addSet, close }: Props) {
       {offers.map(offer => (
         <div className="product" key={offer.item.id}>
           <button className="product-info" onClick={() => setActive(offer)}>
-            <Photo offer={offer} />
+            <Photo item={offer.item} />
             <span>
               <span className="product-name">{offer.item.name}</span>
-              <span className="measurements">{measurements(offer)}</span>
+              <span className="measurements">{measurements(offer.item)}</span>
               <span>{kzt(offer.item.price)}</span>
               {offer.reasons[0] && <span className="reason">{offer.reasons[0]}</span>}
             </span>

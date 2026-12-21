@@ -138,9 +138,9 @@ The frontend dev server proxies `/api` to the backend. Configuration options are
 ## Testing
 
 ```bash
-cd backend && pytest          # 35 tests: geometry, recommender, layout, API
+cd backend && pytest          # 36 tests: geometry, recommender, layout, API
 cd pipeline && pytest         # catalogue parser and robots.txt tests
-cd frontend && npm test       # client geometry, persistence and AI client tests
+cd frontend && npm test       # client geometry, persistence, doors and windows, arrangement and AI client tests
 .venv/Scripts/python -m pytest ai/tests -q        # AI service, from the repository root (no model needed)
 .venv/Scripts/python -m pytest ai/tests -m live   # AI service with the local Qwen server and index
 cd frontend && npm run build  # type check + production build

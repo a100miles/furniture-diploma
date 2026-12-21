@@ -97,3 +97,13 @@
   .tools { margin: 14px 14px 0; }
   .feedback { top: 60px; }
 }
+.openings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.openings line, .openings path { fill: none; vector-effect: non-scaling-stroke; }
+.openings .gap { stroke: #faf9f3; stroke-width: 10px; }
+.openings .pane { stroke: #8fb8cb; stroke-width: 4px; }
+.openings .leaf { stroke: #696b5f; stroke-width: 2px; }
+.openings .swing { stroke: #9a9c90; stroke-width: 1.25px; stroke-dasharray: 4 3; }
+.tools > .arrange { height: 38px; padding-inline: 12px 14px; gap: 6px; font-weight: 500; color: var(--ink); }
+.tools > .arrange:not(:disabled):hover { background: var(--wash); }
+.feedback .undo { margin-left: 10px; pointer-events: auto; color: var(--green); font-weight: 500; text-decoration: underline; }
+.tools > .arrange { display: inline-flex; align-items: center; }

@@ -88,3 +88,16 @@ def test_wall_pieces_face_into_the_room_in_planner_rotations():
 def test_large_rooms_use_a_bounded_grid():
     item = furniture(product("coffee_table", 1, .6, .45))
     assert len(free_candidates(item, Room(width=50, length=50, height=3))) < 40000
+
+
+def test_low_pieces_may_stand_under_a_window_but_tall_ones_may_not():
+    room = Room(width=4, length=3.5, height=2.7,
+                windows=[{"wall": "back", "offset": 2, "width": 3.6, "clearance": .5, "sill": .9}])
+    sofa = place(room, product("sofa", 2.0, .9, .85, "S"), [], [])
+    assert sofa and verify(room, [], [as_placed(product("sofa", 2.0, .9, .85, "S"), sofa)]).ok
+    wardrobe = product("wardrobe", 1.2, .6, 2.0, "W")
+    spot = place(room, wardrobe, [], [])
+    assert spot and not footprint(spot, spot).intersects(exclusions(room)[0])
+    under = Placed(item_id=wardrobe.id, x=2, z=.3, rotation=0, width=1.2, depth=.6, height=2.0,
+                   price_kzt=1000, category="wardrobe")
+    assert verify(room, [], [under]).problems == ["market_kz:W: blocks a door or window"]

@@ -3,44 +3,61 @@ import type { Product } from "../../services/catalog";
 import { serviceCategory, type ListingCategory } from "../../services/listing";
 
 /**
- * Generic CC0 models (Poly Haven) installed by `npm run models` into public/models.
- * One model per category, scaled to each product's catalogue width, height and
- * depth. It shows the kind of piece at the right size, never the product itself.
+ * Generic 3D models from Amazon Berkeley Objects (CC BY 4.0), installed by
+ * `npm run models` into public/models. One or two per category; the planner
+ * uses the one whose proportions are closest to the product and scales it to
+ * the product's catalogue width, height and depth. It shows the kind of piece
+ * at the right size, never the product itself. ABO models face +z and stand on y = 0.
  */
 export interface GenericModel {
-  asset: string;
-  /** Quarter turns about the vertical axis that put width on x and the front on +z. */
-  turn: number;
+  id: string;
   name: string;
-  authors: string[];
+  /** ABO extents in metres: width (x), height (y), depth (z). */
+  size: [number, number, number];
   file: string;
   page: string;
   license: string;
 }
-export type GenericIndex = Partial<Record<ListingCategory, GenericModel>>;
+export type GenericIndex = Partial<Record<ListingCategory, GenericModel[]>>;
+
+export const ATTRIBUTION = "Amazon Berkeley Objects, © Amazon.com, CC BY 4.0";
+export const LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
 
 const CATEGORIES = new Set<string>(["sofa", "armchair", "office_chair", "coffee_table", "desk", "bed",
   "bookshelf", "wardrobe", "tv_stand", "nightstand"]);
+
+function valid(m: Partial<GenericModel> | null): m is GenericModel {
+  return Boolean(m && typeof m.id === "string" && /^[A-Z0-9]{10}$/.test(m.id) && m.file === `${m.id}.glb` &&
+    typeof m.name === "string" && Array.isArray(m.size) && m.size.length === 3 &&
+    m.size.every(v => Number.isFinite(v) && v > .05 && v < 5) &&
+    typeof m.page === "string" && m.page.startsWith("https://amazon-berkeley-objects.s3.amazonaws.com/") &&
+    m.license === "CC BY 4.0");
+}
 
 /** Keeps only well-formed entries; anything else falls back to the parametric shape. */
 export function readIndex(data: unknown): GenericIndex {
   const out: GenericIndex = {};
   const models = (data as { models?: unknown } | null)?.models;
   if (!models || typeof models !== "object") return out;
-  for (const [category, value] of Object.entries(models as Record<string, unknown>)) {
-    const m = value as Partial<GenericModel> | null;
-    const valid = CATEGORIES.has(category) && m && typeof m.asset === "string" && /^[A-Za-z0-9_]+$/.test(m.asset) &&
-      typeof m.file === "string" && m.file.startsWith(`${m.asset}/`) && /^[A-Za-z0-9_]+\/[A-Za-z0-9_]+\.gltf$/.test(m.file) &&
-      Number.isInteger(m.turn) && (m.turn as number) >= 0 && (m.turn as number) <= 3 &&
-      typeof m.name === "string" && Array.isArray(m.authors) && m.authors.every(a => typeof a === "string") &&
-      typeof m.page === "string" && m.page.startsWith("https://polyhaven.com/a/") && m.license === "CC0 1.0";
-    if (valid) out[category as ListingCategory] = m as GenericModel;
+  for (const [category, list] of Object.entries(models as Record<string, unknown>)) {
+    if (!CATEGORIES.has(category) || !Array.isArray(list)) continue;
+    const kept = list.filter(valid);
+    if (kept.length) out[category as ListingCategory] = kept;
   }
   return out;
 }
 
+/** How much a model must be stretched to reach a size: 0 when the proportions already match. */
+export function distortion(model: GenericModel, size: { width: number; height: number; depth: number }) {
+  const [w, h, d] = model.size;
+  return Math.abs(Math.log(size.width / w)) + Math.abs(Math.log(size.height / h)) + Math.abs(Math.log(size.depth / d));
+}
+
+/** The category's model that needs the least stretching for this product. */
 export function genericFor(product: Product, index: GenericIndex): GenericModel | undefined {
-  return index[serviceCategory(product)];
+  const list = index[serviceCategory(product)] ?? [];
+  return list.reduce<GenericModel | undefined>((best, m) =>
+    !best || distortion(m, product) < distortion(best, product) ? m : best, undefined);
 }
 
 export function modelUrl(model: GenericModel) {
@@ -50,17 +67,14 @@ export function modelUrl(model: GenericModel) {
 type Vec = [number, number, number];
 
 /**
- * Scale and offset for a model whose bounds are min..max (model units), so that
- * after turning it spans width x height x depth metres, centred on the floor origin.
- * Apply as: rotation.y = turn * 90° > scale > position(offset) > model.
+ * Scale and offset for a model whose bounds are min..max, so that it spans
+ * width x height x depth metres, centred on the floor origin. The model faces +z.
+ * Apply as: scale > position(offset) > model.
  */
-export function fit(min: Vec, max: Vec, turn: number, size: { width: number; height: number; depth: number }) {
+export function fit(min: Vec, max: Vec, size: { width: number; height: number; depth: number }) {
   const span = max.map((v, i) => Math.max(v - min[i], 1e-6)) as Vec;
-  const across = turn % 2 ? size.depth : size.width;
-  const along = turn % 2 ? size.width : size.depth;
   return {
-    rotation: turn * Math.PI / 2,
-    scale: [across / span[0], size.height / span[1], along / span[2]] as Vec,
+    scale: [size.width / span[0], size.height / span[1], size.depth / span[2]] as Vec,
     offset: [-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2] as Vec,
   };
 }
@@ -94,10 +108,14 @@ export function useGenericModels() {
     try { localStorage.setItem(KEY, next ? "detailed" : "simple"); } catch { /* private mode */ }
   }
   /** A model that failed to load is drawn (and labelled) as the parametric shape from then on. */
-  function fail(asset: string) {
-    setFailed(old => old.has(asset) ? old : new Set([...old, asset]));
+  function fail(id: string) {
+    setFailed(old => old.has(id) ? old : new Set([...old, id]));
   }
-  const usable = Object.fromEntries(Object.entries(index).filter(([, m]) => !failed.has(m.asset))) as GenericIndex;
+  const usable: GenericIndex = {};
+  for (const [category, list] of Object.entries(index)) {
+    const kept = (list ?? []).filter(m => !failed.has(m.id));
+    if (kept.length) usable[category as ListingCategory] = kept;
+  }
   const available = Object.keys(usable).length > 0;
   return { index: available && detailed ? usable : {}, available, detailed, choose, fail };
 }

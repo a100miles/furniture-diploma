@@ -1,184 +1,135 @@
-"""Research adapters. Preserve scene coordinates as evidence only."""
+"""Research adapters: ProcTHOR-10K layouts and SIMMC shopping dialogues.
+
+ProcTHOR houses are procedurally generated (allenai/procthor-10k, Apache-2.0):
+their arrangements follow ProcTHOR's generator rules, not measured homes. They
+are used as layout statistics and pattern examples only; validity is always
+decided by ai/geometry.py.
+"""
+import gzip
 import json
 import math
 from collections import Counter
 from pathlib import Path
 
-import numpy as np
+from .schemas import Document
 
-from .schemas import Document, Schema, Size, Short
-
-RELATIONS = ("above","left of","in front of","closely left of","closely in front of",
-             "below","right of","behind","closely right of","closely behind")
-
-
-class AssetMapping(Schema):
-    """A team-reviewed link. A similar category alone never establishes a match."""
-    model_id: Short
-    product_id: str
-    measured_size_m: Size
-    license_reference: Short
-
-
-def future(row):
-    category = row["category"]
-    if not category:
-        raise ValueError("missing_category")
-    attrs = {k:row.get(k) for k in ("super-category","category","style","theme","material")}
-    return Document(source="future",source_id=row["model_id"],collection="design",
-                    text="Furniture metadata: "+", ".join(str(v) for v in attrs.values() if v),metadata=attrs)
-
-
-def front_rooms(path: Path):
-    data = json.loads(path.read_text(encoding="utf-8-sig"))
-    furniture = {item["uid"]:item for item in data["furniture"] if item.get("valid",True)}
-    for room in data["scene"]["room"]:
-        objects = []
-        for child in room["children"]:
-            item = furniture.get(child["ref"])
-            if item is None:
-                continue
-            objects.append(dict(model_id=item["jid"],category=item.get("category") or item.get("title"),
-                                position=child["pos"],rotation=child["rot"],scale=child.get("scale")))
-        yield dict(scene=path.stem, room_id=room["instanceid"], room_type=room["type"], objects=objects)
-
-
-def front(row):
-    objects = row["objects"]
-    if not objects:
-        raise ValueError("empty_room")
-    for o in objects:
-        if len(o["position"])!=3 or len(o["rotation"])!=4 or not all(
-            math.isfinite(v) for v in o["position"]+o["rotation"]
-        ):
-            raise ValueError("invalid_transform")
-    names = [o["category"] or o["model_id"] for o in objects]
-    pairs = []
-    for i, obj in enumerate(objects):
-        if len(objects)<2:
-            break
-        j = min((k for k in range(len(objects)) if k!=i),
-                key=lambda k:math.dist(obj["position"][::2],objects[k]["position"][::2]))
-        pairs.append([i,"nearest centre",j])
-    text = f"Observed {row['room_type']} arrangement: "+", ".join(names)
-    for i,rel,j in pairs[:10]:
-        text += f". {names[i]} {rel}: {names[j]}"
-    return Document(source="front",source_id=f"{row['scene']}:{row['room_id']}",collection="spatial",
-                    text=text[:3000],metadata={**row,"relations":pairs,"kind":"observed"})
-
-
-# InstructScene (3D-FRONT) labels -> aula categories. Lamps, stools, chairs and
-# other labels without a planner category stay out of aggregated patterns.
-CANONICAL = {
-    "multi_seat_sofa": "sofa", "loveseat_sofa": "sofa", "l_shaped_sofa": "sofa", "chaise_longue_sofa": "sofa",
-    "lazy_sofa": "sofa", "sofa": "sofa", "armchair": "armchair", "lounge_chair": "armchair",
-    "chinese_chair": "armchair", "double_bed": "bed", "single_bed": "bed", "kids_bed": "bed",
-    "bookshelf": "bookshelf", "shelf": "bookshelf", "coffee_table": "coffee_table", "tv_stand": "tv_stand",
-    "wardrobe": "wardrobe", "nightstand": "nightstand", "desk": "desk", "dining_table": "dining_table",
-    "dining_chair": "dining_chair", "cabinet": "cabinet", "console_table": "console_table",
-    "dressing_table": "dressing_table", "corner_side_table": "side_table", "round_end_table": "side_table",
+# ProcTHOR object types -> planner categories. A side table in a bedroom is a
+# nightstand. Types without a planner category (lamps, plants, sinks) are left out.
+TYPES = {
+    "Sofa": "sofa", "ArmChair": "armchair", "CoffeeTable": "coffee_table", "TVStand": "tv_stand",
+    "Bed": "bed", "SideTable": "side_table", "Dresser": "dresser", "ShelvingUnit": "bookshelf",
+    "Desk": "desk", "DiningTable": "dining_table", "Chair": "chair", "Ottoman": "ottoman",
 }
-ROOMS = {"bedroom": "bedroom", "livingroom": "living room", "diningroom": "dining room"}
+ROOMS = {"LivingRoom": "living room", "Bedroom": "bedroom", "Kitchen": "kitchen", "Bathroom": "bathroom"}
+SPLITS = ("train", "val", "test")
+FACING = math.cos(math.radians(45))  # "faces" = within 45 degrees of the front direction
 
 
-def labels_for(folder: Path) -> list[str]:
-    stats = next((p/"dataset_stats.txt" for p in (folder,folder.parent) if (p/"dataset_stats.txt").exists()),None)
-    if not stats:
-        raise ValueError("missing_dataset_stats")
-    return json.loads(stats.read_text(encoding="utf8"))["class_labels"]
+def front(angle: float) -> tuple[float, float]:
+    """Floor direction (x, z) of an object's front. ProcTHOR follows Unity: 0 degrees faces +z,
+    and positive y-rotation turns toward +x. Checked on the data (ai.layout_stats records it)."""
+    return math.sin(angle), math.cos(angle)
 
 
-def scene_objects(folder: Path, labels: list[str]):
-    """(scene_uid, room_type, objects, relations) of one scene. Sizes are half-extents (ATISS layout)."""
-    with np.load(folder/"boxes.npz",allow_pickle=False) as boxes:
-        scene = str(boxes["scene_uid"])
-        room_type = str(boxes["scene_type"])
-        classes = [labels[i] for i in boxes["class_labels"].argmax(axis=1)]
-        sizes = boxes["sizes"] if "sizes" in boxes.files else np.zeros((len(classes),3))
-        objects = [dict(category=c,kind=CANONICAL.get(c),model_id=str(j),position=p.tolist(),
-                        angle_rad=float(a[0]),half=[float(v) for v in h])
-                   for c,j,p,a,h in zip(classes,boxes["jids"],boxes["translations"],boxes["angles"],sizes,
-                                        strict=True)]
-    if not all(math.isfinite(v) for o in objects for v in [*o["position"],o["angle_rad"],*o["half"]]):
-        raise ValueError("invalid_transform")
-    relations = np.load(folder/"relations.npy",allow_pickle=False).tolist()
-    for s,p,o in relations:
-        if not (0<=s<len(classes) and 0<=p<len(RELATIONS) and 0<=o<len(classes)):
-            raise ValueError("invalid_relation")
-    return scene, room_type, objects, relations
+def asset_sizes(root: Path) -> dict[str, list[float]]:
+    data = json.loads((root/"asset-database.json").read_text(encoding="utf8"))
+    return {a["assetId"]: [a["boundingBox"][k] for k in "xyz"] for group in data.values() for a in group}
 
 
-def scene_folders(root: Path):
-    """Scene folders of a fetched corpus: <root>/<room>/<scene>/boxes.npz (see ai.fetch_instructscene)."""
-    for stats in sorted(root.glob("*/dataset_stats.txt")):
-        yield from (p for p in sorted(stats.parent.iterdir()) if (p/"boxes.npz").is_file())
-
-
-def instruct_scene(folder: Path):
-    scene, room_type, objects, relations = scene_objects(folder, labels_for(folder))
-    for n,(s,p,o) in enumerate(relations):
-        relation = RELATIONS[p]
-        a, b = (objects[i]["category"].replace("_"," ") for i in (s,o))
-        yield dict(scene_id=scene,room_type=room_type,relation_id=n,
-                   subject={k:v for k,v in objects[s].items() if k!="kind"},
-                   object={k:v for k,v in objects[o].items() if k!="kind"},predicate=relation,indices=[s,o],
-                   instruction=f"Place the {a} {relation} the {b}.",kind="derived-template")
-
-
-def instruct_corpus(root: Path, minimum: int = 10):
-    """Furniture pairs counted over every scene: one row per (room, pair of categories).
-
-    InstructScene's directional predicates ("left of", "in front of") are taken
-    in the scene's fixed axes, not from the furniture's facing: a coffee table is
-    "left of" a sofa about as often as "in front of" it, and "closely" does not
-    track distance (beds and flush nightstands are rarely "close"). Rows therefore
-    state only how many scenes record a relation between the pair; predicate
-    counts are kept as metadata for research. A pair is
-    counted once per scene and kept when it occurs in at least `minimum` scenes.
-    A scene that fails to parse is reported as a rejected row.
-    """
-    counts, close, predicates, totals = Counter(), Counter(), {}, Counter()
-    for folder in scene_folders(root):
-        try:
-            _, _, objects, relations = scene_objects(folder, labels_for(folder))
-        except (OSError, ValueError, KeyError, IndexError) as exc:
-            yield dict(kind="rejected", reason=f"scene: {str(exc)[:80]}")
+def house_rooms(house: dict, sizes: dict, key: str):
+    """One row per room: planner-relevant objects with centre, facing and half-extents (metres)."""
+    types = {r["id"].split("|")[1]: r["roomType"] for r in house["rooms"]}
+    rooms: dict[str, list] = {}
+    for o in house["objects"]:
+        kind = TYPES.get(o["id"].split("|")[0])
+        room = o["id"].split("|")[1]
+        size = sizes.get(o["assetId"])
+        if not kind or room not in types or not size:
             continue
-        room_type = folder.parent.name  # bedroom, livingroom or diningroom (scene_type splits bedrooms)
+        if kind == "side_table" and types[room] == "Bedroom":
+            kind = "nightstand"
+        p = o["position"]
+        obj = dict(kind=kind, asset=o["assetId"], position=[p["x"], p["y"], p["z"]],
+                   angle_rad=math.radians(o["rotation"]["y"]), half=[v / 2 for v in size])
+        if not all(math.isfinite(v) for v in [*obj["position"], obj["angle_rad"], *obj["half"]]):
+            raise ValueError("invalid_transform")
+        rooms.setdefault(room, []).append(obj)
+    for room, objects in sorted(rooms.items()):
+        yield dict(kind="room", house=key, room=room, room_type=types[room], objects=objects)
+
+
+def procthor_rooms(root: Path):
+    """Rooms of every fetched split (see ai.fetch_procthor). A broken house becomes a rejected row."""
+    sizes = asset_sizes(root)
+    found = False
+    for split in SPLITS:
+        path = root/f"{split}.jsonl.gz"
+        if not path.is_file():
+            continue
+        found = True
+        with gzip.open(path, "rt", encoding="utf8") as f:
+            for n, line in enumerate(f):
+                try:
+                    yield from house_rooms(json.loads(line), sizes, f"{split}:{n}")
+                except (ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+                    yield dict(kind="rejected", reason=f"house: {str(exc)[:80]}")
+    if not found:
+        raise ValueError("no_procthor_splits")
+
+
+def faces(a: dict, b: dict) -> bool:
+    fx, fz = front(a["angle_rad"])
+    dx, dz = b["position"][0] - a["position"][0], b["position"][2] - a["position"][2]
+    d = math.hypot(dx, dz)
+    return d > 0 and (fx * dx + fz * dz) / d >= FACING
+
+
+def procthor_corpus(root: Path, minimum: int = 20):
+    """Furniture pairs per room type, counted once per room and kept from `minimum` rooms.
+
+    Each row records how many rooms contain both pieces and, for each piece, in
+    how many of them it faces the nearest piece of the other kind. Facing uses
+    the objects' own rotation, so "the sofa faces the TV stand" is meaningful.
+    """
+    counts, facing, totals = Counter(), Counter(), Counter()
+    for row in procthor_rooms(root):
+        if row["kind"] == "rejected":
+            yield row
+            continue
+        room_type, objects = row["room_type"], row["objects"]
         totals[room_type] += 1
-        seen: dict[tuple, set] = {}
-        for s,p,o in relations:
-            a, b = objects[s]["kind"], objects[o]["kind"]
-            if a and b and a != b:
-                seen.setdefault((room_type, *sorted((a, b))), set()).add(RELATIONS[p])
-        for key, names in seen.items():
-            counts[key] += 1
-            close[key] += any(n.startswith("closely") for n in names)
-            predicates.setdefault(key, Counter()).update(names)
-    if not totals:
-        raise ValueError("no_scenes")
-    for key, n in sorted(counts.items()):
+        kinds = sorted({o["kind"] for o in objects})
+        for i, a in enumerate(kinds):
+            for b in kinds[i + 1:]:
+                counts[room_type, a, b] += 1
+                for x, y in ((a, b), (b, a)):
+                    others = [o for o in objects if o["kind"] == y]
+                    if any(faces(o, min(others, key=lambda t: math.dist(o["position"][::2], t["position"][::2])))
+                           for o in objects if o["kind"] == x):
+                        facing[room_type, a, b, x] += 1
+    for (room_type, a, b), n in sorted(counts.items()):
         if n >= minimum:
-            room_type, a, b = key
-            yield dict(kind="aggregated-derived", room_type=room_type, pair=[a, b], scenes=n, close=close[key],
-                       total=totals[room_type], predicates=dict(sorted(predicates[key].items())))
+            yield dict(kind="aggregated-procedural", room_type=room_type, pair=[a, b], rooms=n,
+                       total=totals[room_type], faces={a: facing[room_type, a, b, a], b: facing[room_type, a, b, b]})
 
 
-def instruction(row):
-    if row["kind"]=="rejected":
+def article(word: str) -> str:
+    return ("an " if word[0] in "aeiou" else "a ") + word
+
+
+def pattern(row):
+    if row["kind"] == "rejected":
         raise ValueError(row["reason"])
-    if row["kind"]=="aggregated-derived":
-        room = ROOMS.get(row["room_type"], row["room_type"])
-        a, b = (("an " if v[0] in "aeiou" else "a ")+v.replace("_"," ") for v in row["pair"])
-        text = (f"{room} layouts: {row['scenes']} of {row['total']} InstructScene {room}s "
-                f"record a spatial relation between {a} and {b}.")
-        return Document(source="instruct",collection="spatial",text=text,
-                        source_id=f"{row['room_type']}:{row['pair'][0]}:{row['pair'][1]}",
-                        metadata={**row,"share":round(row["scenes"]/row["total"],3)})
-    pair = [row["subject"]["category"],row["object"]["category"]]
-    return Document(source="instruct",source_id=f"{row['scene_id']}:{row['relation_id']}",
-                    collection="spatial",text=f"{row['room_type']} example: {row['instruction']}",
-                    metadata={**row,"pair":pair})
+    room = ROOMS.get(row["room_type"], row["room_type"])
+    a, b = row["pair"]
+    text = (f"{room} layouts: {row['rooms']} of {row['total']} procedurally generated ProcTHOR {room}s "
+            f"contain {article(a.replace('_', ' '))} and {article(b.replace('_', ' '))}.")
+    for x, y in ((a, b), (b, a)):
+        if row["faces"][x] * 2 >= row["rooms"]:
+            text += f" In {row['faces'][x]} of them the {x.replace('_', ' ')} faces the {y.replace('_', ' ')}."
+    return Document(source="procthor", collection="spatial", text=text,
+                    source_id=f"{row['room_type']}:{a}:{b}",
+                    metadata={**row, "share": round(row["rooms"] / row["total"], 3)})
 
 
 def dialogue_rows(data):

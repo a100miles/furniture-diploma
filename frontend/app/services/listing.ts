@@ -14,6 +14,11 @@ const kinds = {
 } as const;
 export type ListingCategory = keyof typeof kinds;
 
+/** The catalogue categories shown under a planner category, e.g. Storage -> bookshelf, wardrobe, … */
+export function listingCategories(category: Product["category"]): ListingCategory[] {
+  return (Object.keys(kinds) as ListingCategory[]).filter(k => kinds[k][0] === category);
+}
+
 /** A product exactly as the catalogue lists it: metres, whole tenge, stable ID. */
 export interface Listing {
   id: string;

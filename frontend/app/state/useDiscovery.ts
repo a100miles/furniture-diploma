@@ -10,9 +10,13 @@ const unreachable = "Couldn’t reach the AI service. Check that it is running, 
  * response is aborted and ignored. Changing the room, budget, style or category clears results;
  * adding or moving pieces keeps them but marks set placements as needing a fresh check.
  */
+/** AI search with Qwen, the marketplace catalogue without the model, or the local demo samples. */
+export type Mode = "ai" | "catalog" | "demo";
+
 export function useDiscovery(editor: Editor, category: Category | "") {
   const configured = Boolean(aiUrl);
-  const [online, setOnline] = useState(configured);
+  const [mode, setMode] = useState<Mode>(configured ? "ai" : "demo");
+  const online = mode === "ai";
   const [query, setQuery] = useState("");
   const [info, setInfo] = useState<Health>();
   const [results, setResults] = useState<Results>();
@@ -28,7 +32,7 @@ export function useDiscovery(editor: Editor, category: Category | "") {
   const layout = JSON.stringify(items.map(i => [i.uid, i.x, i.z, i.rotation]));
 
   useEffect(() => {
-    if (!online) return;
+    if (mode === "demo") return;
     const controller = new AbortController();
     setInfo(undefined);
     health(controller.signal).then(value => {
@@ -37,7 +41,7 @@ export function useDiscovery(editor: Editor, category: Category | "") {
       if (!controller.signal.aborted) setInfo(undefined);
     });
     return () => controller.abort();
-  }, [online, checks]);
+  }, [mode, checks]);
 
   useEffect(() => {
     active.current?.abort();
@@ -75,7 +79,7 @@ export function useDiscovery(editor: Editor, category: Category | "") {
   }
 
   return {
-    configured, online, info, results, loading, error, query,
+    configured, mode, online, info, results, loading, error, query,
     /** False once pieces were added, moved or removed after the response arrived. */
     fresh: basis === layout,
     /** A reply to a clarifying question carries the original request as context. */
@@ -86,13 +90,13 @@ export function useDiscovery(editor: Editor, category: Category | "") {
       setLoading(false);
     },
     clear: () => search(""),
-    toggle: () => {
+    choose: (next: Mode) => {
       active.current?.abort();
       setQuery("");
       setResults(undefined);
       setError("");
       setLoading(false);
-      setOnline(!online);
+      setMode(next);
     },
   };
 }

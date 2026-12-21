@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { invalidIndices } from "../../src/lib/geometry";
-import type { PlacedItem, Placement, Room, Style } from "../../src/lib/types";
+import type { Door, PlacedItem, Placement, Room, Style } from "../../src/lib/types";
 import type { Product } from "../services/catalog";
+import { conflicts as findConflicts, openingProblem, refit, type Window } from "../services/openings";
 import { catalogFor, localProjects, type Project } from "../services/projects";
-import { fitsAt, newItem, position } from "./edit";
+import { arranged, fitsAt, newItem, position } from "./edit";
 
 const newUid = () => crypto.getRandomValues(new Uint32Array(2)).join("-");
 
@@ -14,17 +14,20 @@ export function useProject() {
   const [message, setMessage] = useState(initial.error);
   const [resizeError, setResizeError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The placements before the last automatic arrangement, while nothing else has changed.
+  const [beforeArrange, setBeforeArrange] = useState<PlacedItem[] | null>(null);
   const { room, items, listings } = project;
   // Every product the room can show: the samples plus saved marketplace snapshots.
   const products = useMemo(() => catalogFor({ listings }), [listings]);
   const selected = items.find(i => i.uid === selectedId);
   const total = items.reduce((sum, i) => sum + products[i.item_id].price, 0);
-  const conflicts = invalidIndices(room, items, products);
+  const conflicts = findConflicts(room, items, products);
 
   function update(changes: Partial<Project>) {
     setProject(prev => ({ ...prev, ...changes }));
     setMessage("");
     setResizeError("");
+    setBeforeArrange(null);
   }
 
   function select(id: string | null) {
@@ -32,7 +35,13 @@ export function useProject() {
     setMessage("");
   }
 
-  function resize(next: Room) {
+  function resize(size: Room) {
+    const openings = refit(room, size);
+    if (typeof openings === "string") {
+      setResizeError(openings);
+      return false;
+    }
+    const next = { ...size, ...openings };
     const adjusted: PlacedItem[] = [];
     for (const item of items) {
       const placed = position(item, next, item.x, item.z, item.rotation, products);
@@ -92,6 +101,46 @@ export function useProject() {
     return true;
   }
 
+  /** Replaces the doors and windows. Returns why not, or "" when applied. */
+  function setOpenings(doors: Door[], windows: Window[]) {
+    const all = [...doors.map(d => ["door", d] as const), ...windows.map(w => ["window", w] as const)];
+    for (const [i, [kind, o]] of all.entries()) {
+      const problem = openingProblem(room, kind, o, all.filter((_, j) => j !== i).map(([, x]) => x));
+      if (problem) return problem;
+    }
+    update({ room: { ...room, doors, windows } });
+    return "";
+  }
+
+  /**
+   * Moves every piece to the position given for its uid. Applied only when every piece has
+   * one and the planner's own checks pass, so a partial or stale layout never lands.
+   */
+  function applyArrangement(placements: Placement[], unplaced: string[]) {
+    const result = arranged(room, items, products, placements, unplaced);
+    if ("missing" in result) {
+      const names = result.missing.map(i => products[i.item_id].name).join(", ");
+      setMessage(`No arrangement fits ${names}. Nothing was moved. Remove a piece or enlarge the room.`);
+      return false;
+    }
+    if ("invalid" in result) {
+      setMessage("The arrangement didn’t pass the planner’s checks. Nothing was moved.");
+      return false;
+    }
+    const next = result.items;
+    const previous = items;
+    update({ items: next });
+    setBeforeArrange(previous);
+    setMessage(`Arranged ${next.length} ${next.length === 1 ? "piece" : "pieces"}.`);
+    return true;
+  }
+
+  function undoArrangement() {
+    if (!beforeArrange) return;
+    update({ items: beforeArrange });
+    setMessage("Arrangement undone.");
+  }
+
   function move(item: PlacedItem, x: number, z: number, rotation = item.rotation) {
     const next = position(item, room, x, z, rotation, products);
     if (!next) {
@@ -118,7 +167,8 @@ export function useProject() {
   }
 
   return { project, products, selected, select, total, conflicts, message, resizeError, resize, add, addSet,
-    move, remove, save,
+    move, remove, save, setOpenings, applyArrangement, undoArrangement, canUndoArrangement: Boolean(beforeArrange),
+    say: setMessage,
     isSaved: saved === project,
     setBudget: (budget: number) => update({ budget }),
     setStyle: (style: Style | "") => update({ style }),

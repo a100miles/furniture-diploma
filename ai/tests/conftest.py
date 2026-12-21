@@ -86,10 +86,8 @@ def build_index(path: Path) -> Index:
         index.replace(source, docs)
     docs, _ = prepare("design", KNOWLEDGE, 100)
     index.replace("design", docs)
-    docs, _ = prepare("front", FIXTURES / "front_scene.json", 100)
-    index.replace("front", docs)
-    docs, _ = prepare("instruct", write_instruct(path.parent / "instruct"), 100)
-    index.replace("instruct", docs)
+    docs, _ = prepare("procthor", write_procthor(path.parent / "procthor"), 100)
+    index.replace("procthor", docs)
     return index
 
 
@@ -110,13 +108,39 @@ def request(query="Find a beige sofa", **changes):
     return Request.model_validate({"query": query, "room": ROOM, "budget": 600000, **changes})
 
 
-def write_instruct(folder: Path):
-    """A two-object InstructScene-shaped scene: sofa (0) and coffee table (1)."""
+ASSETS = {"Sofa": [("Sofa_1", 2.0, .8, .9)], "CoffeeTable": [("Coffee_Table_1", 1.0, .45, .6)],
+          "TVStand": [("TV_Stand_1", 1.2, .6, .4)], "Bed": [("Bed_1", 1.6, 1.0, 2.0)],
+          "SideTable": [("Side_Table_1", .5, .6, .4)], "HousePlant": [("Plant_1", .3, .8, .3)]}
+
+
+def thing(kind, room, n, asset, x, z, rotation):
+    return {"id": f"{kind}|{room}|{n}", "assetId": asset, "position": {"x": x, "y": .4, "z": z},
+            "rotation": {"x": 0, "y": rotation, "z": 0}}
+
+
+def living(room=2):
+    """A sofa at the back wall facing +z, a coffee table 0.2 m in front, a TV stand 3 m away facing it."""
+    return [thing("Sofa", room, 0, "Sofa_1", 2, .45, 0), thing("CoffeeTable", room, 1, "Coffee_Table_1", 2, 1.4, 0),
+            thing("TVStand", room, 2, "TV_Stand_1", 2, 3.45, 180), thing("HousePlant", room, 3, "Plant_1", .3, .3, 0)]
+
+
+def bedroom(room=3):
+    """A bed facing +z with a nightstand 0.1 m from its side, level with the head."""
+    return [thing("Bed", room, 0, "Bed_1", 2, 1, 0), thing("SideTable", room, 1, "Side_Table_1", 3.15, .2, 0)]
+
+
+def write_procthor(folder: Path, houses=20, broken=0):
+    """A ProcTHOR-shaped folder: asset-database.json and val.jsonl.gz."""
+    import gzip
     folder.mkdir(parents=True, exist_ok=True)
-    labels = ["armchair", "coffee_table", "sofa"]
-    (folder / "dataset_stats.txt").write_text(json.dumps({"class_labels": labels}), encoding="utf8")
-    np.savez(folder / "boxes.npz", scene_uid=np.array("scene-1"), scene_type=np.array("livingroom"),
-             class_labels=np.eye(3)[[2, 1]], jids=np.array(["jid-sofa", "jid-table"]),
-             translations=np.array([[0, 0, 0], [0, 0, 1.0]]), angles=np.array([[0.0], [0.0]]))
-    np.save(folder / "relations.npy", np.array([[1, 2, 0], [0, 7, 1]]))
+    db = {kind: [{"assetId": a, "boundingBox": {"x": x, "y": y, "z": z}} for a, x, y, z in items]
+          for kind, items in ASSETS.items()}
+    (folder / "asset-database.json").write_text(json.dumps(db), encoding="utf8")
+    with gzip.open(folder / "val.jsonl.gz", "wt", encoding="utf8") as f:
+        for _ in range(houses):
+            house = {"rooms": [{"id": "room|2", "roomType": "LivingRoom"}, {"id": "room|3", "roomType": "Bedroom"}],
+                     "objects": living() + bedroom()}
+            f.write(json.dumps(house) + "\n")
+        for _ in range(broken):
+            f.write(json.dumps({"rooms": [{"id": "room|2"}], "objects": []}) + "\n")
     return folder

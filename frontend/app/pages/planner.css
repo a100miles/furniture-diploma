@@ -229,3 +229,22 @@
   .product .icon-button { width: 36px; }
   .product-info .product-name { font-size: .9375rem; }
 }
+.openings-editor ul { display: grid; gap: 18px; padding: 0; margin: 0; list-style: none; }
+.openings-editor li { display: grid; gap: 8px; }
+.opening-head { display: grid; grid-template-columns: 5.2em minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.opening-head strong { font-weight: 500; font-size: .9375rem; }
+.opening-head select { height: 36px; }
+.opening-head .icon-button { color: var(--text); }
+.opening-head .icon-button:hover { color: var(--warning); }
+.opening-size { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.opening-actions { display: flex; gap: 8px; margin-top: 14px; }
+.opening-actions button {
+  flex: 1;
+  justify-content: center;
+  height: 38px;
+  border: 1px solid #c7c9bd;
+  border-radius: 5px;
+  color: var(--ink);
+}
+.opening-actions button:not(:disabled):hover { background: var(--ivory); }
+.openings-editor .hint { margin-top: 12px; font-size: .78125rem; color: var(--muted); }

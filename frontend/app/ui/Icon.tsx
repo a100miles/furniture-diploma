@@ -15,6 +15,7 @@ const paths = {
   sofa: "M5 11V7q0-3 3-3h8q3 0 3 3v4M4 18v2m16-2v2M2 12a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v4q0 2-2 2H4q-2 0-2-2z",
   search: "M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.3 15.3 21 21",
   check: "m4 12 5 5L20 6",
+  arrange: "M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z",
 };
 
 type Glyph = keyof typeof paths;

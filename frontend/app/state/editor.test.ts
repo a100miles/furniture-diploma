@@ -60,3 +60,13 @@ describe("project edits", () => {
     expect(() => readProject(JSON.stringify({ ...emptyProject, ...invalid }))).toThrow();
   });
 });
+
+describe("catalogue browsing", () => {
+  it("shows only pieces that fit the empty room in some orientation", async () => {
+    const { fitsRoom } = await import("./useCatalog");
+    expect(fitsRoom(products.oslo, room)).toBe(true);
+    expect(fitsRoom(products.oslo, { ...room, width: 2, length: 2.2 })).toBe(true);   // turned 90°
+    expect(fitsRoom(products.oslo, { ...room, width: 2, length: 2 })).toBe(false);
+    expect(fitsRoom(products.alma, { ...room, height: 1.7 })).toBe(false);
+  });
+});

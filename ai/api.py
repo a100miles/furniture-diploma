@@ -106,11 +106,15 @@ def suggestions(body: Request, index: Index = Depends(get_index), provider=Depen
 
 @app.post("/v1/layout", response_model=LayoutResponse)
 def layout(body: LayoutRequest, index: Index = Depends(get_index)):
-    """Place chosen catalogue products around the current room. No language model is involved."""
+    """Place catalogue products, and pieces given by size and kind, around the current room.
+
+    No language model is involved. Pieces are how the planner rearranges a whole room,
+    demo samples included; their ids are echoed back unchanged.
+    """
     keys = [tuple(i.split(":", 1)) if ":" in i else (i, "") for i in body.product_ids]
-    docs = index.get("catalog", keys)
+    docs = index.get("catalog", keys) if keys else {}
     response = LayoutResponse(status="empty")
-    products = []
+    products: list = list(body.pieces)
     for key, given in zip(keys, body.product_ids):
         if key in docs:
             products.append(Product.model_validate(docs[key].metadata))

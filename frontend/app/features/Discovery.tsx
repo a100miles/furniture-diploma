@@ -2,32 +2,43 @@ import { useState } from "react";
 import { kzt, label } from "../../src/lib/format";
 import { Icon, IconButton } from "../ui/Icon";
 import type { Product } from "../services/catalog";
+import type { Mode } from "../state/useDiscovery";
 
 type SearchProps = {
   request: (query: string) => void;
   query: string;
   compact: boolean;
-  /** Present when the AI service is configured: whether it is in use, and how to switch. */
-  ai?: { online: boolean; toggle: () => void };
+  /** Present when the AI service is configured: the source in use, and how to switch. */
+  modes?: { mode: Mode; store: string; choose: (mode: Mode) => void };
 };
 
-export function Search({ request, query, compact, ai }: SearchProps) {
+const modeNames: Record<Mode, string> = { ai: "AI search", catalog: "Catalogue", demo: "Demo" };
+
+export function Search({ request, query, compact, modes }: SearchProps) {
   const [input, setInput] = useState(query);
-  const online = ai?.online;
+  const mode = modes?.mode ?? "demo";
+  const placeholder = {
+    ai: compact ? "Describe a sofa, table or bed..." : "Describe the furniture you need, in English or Russian...",
+    catalog: compact ? "Search the catalogue..." : `Search ${modes?.store ?? "the"} catalogue: beige sofa, oak desk...`,
+    demo: compact ? "Find a modern sofa..." : "Find furniture that fits a modern living room...",
+  }[mode];
+  const about = !modes ? "Sample keyword search · AI isn’t connected" : {
+    ai: "AI search · Qwen with catalogue retrieval",
+    catalog: `${modes.store} catalogue · search without the language model`,
+    demo: "Demo catalogue · keyword search",
+  }[mode];
   return (
     <div className="discovery">
       <form role="search" onSubmit={e => { e.preventDefault(); request(input.trim()); }}>
         <Icon name="search" />
         <input type="search" aria-label="Find furniture" value={input} onChange={e => setInput(e.target.value)}
-          placeholder={online ? (compact ? "Describe a sofa, table or bed..." : "Describe the furniture you need, in English or Russian...")
-            : compact ? "Find a modern sofa..." : "Find furniture that fits a modern living room..."} />
+          placeholder={placeholder} />
         <button className="primary" aria-label="Find furniture" type="submit"><Icon name="up" /></button>
       </form>
       <p>
-        {online ? "AI search · Qwen with catalogue retrieval" : ai ? "Demo catalogue · keyword search"
-          : "Sample keyword search · AI isn’t connected"}
-        {ai && <button className="mode-switch" onClick={ai.toggle}>
-          {online ? "Use demo catalogue" : "Use AI search"}</button>}
+        {about}
+        {modes && (Object.keys(modeNames) as Mode[]).filter(m => m !== mode).map(m =>
+          <button key={m} className="mode-switch" onClick={() => modes.choose(m)}>{modeNames[m]}</button>)}
       </p>
     </div>
   );

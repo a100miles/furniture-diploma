@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { aiUrl, ARRANGE_LIMIT, arrangeRoom, ServiceError } from "../../services/ai";
 import type { Editor } from "../../state/useProject";
-import { IconButton } from "../../ui/Icon";
+import { Icon, IconButton } from "../../ui/Icon";
 import { FloorPlan } from "./FloorPlan";
-import { genericFor, useGenericModels } from "./generic";
+import { ATTRIBUTION, LICENSE_URL, genericFor, useGenericModels } from "./generic";
 import "./workspace.css";
 
 const Scene = lazy(() => import("./Scene"));
@@ -35,6 +36,31 @@ function useEditingKeys(editor: Editor) {
   }, [editor]);
 }
 
+/** Rearranges the whole room through the AI service's placement rules. No language model is used. */
+function useArrange(editor: Editor) {
+  const [busy, setBusy] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  async function arrange() {
+    const { items } = editor.project;
+    if (items.length > ARRANGE_LIMIT) return editor.say(`Automatic arrangement handles up to ${ARRANGE_LIMIT} pieces.`);
+    request.current?.abort();
+    const controller = request.current = new AbortController();
+    setBusy(true);
+    try {
+      const { placements, unplaced } = await arrangeRoom(editor.project, editor.products, controller.signal);
+      if (!controller.signal.aborted) editor.applyArrangement(placements, unplaced);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        editor.say(error instanceof ServiceError ? error.message : "The AI service can’t be reached. Try again.");
+      }
+    } finally {
+      if (request.current === controller) setBusy(false);
+    }
+  }
+  return { busy, arrange };
+}
+
 export function Workspace({ editor, showPanel }: { editor: Editor; showPanel: ReactNode }) {
   const [view, setView] = useState(supports3D ? "3D" : "2D");
   const [zoom, setZoom] = useState(1);
@@ -42,10 +68,11 @@ export function Workspace({ editor, showPanel }: { editor: Editor; showPanel: Re
   const { selected, project: { items, room } } = editor;
   const models = useGenericModels();
   useEditingKeys(editor);
+  const arranging = useArrange(editor);
   const shown = view === "3D" ? models.index : {};
   const generic = selected ? genericFor(editor.products[selected.item_id], shown) : undefined;
   const credited = view === "3D" && items.some(entry => genericFor(editor.products[entry.item_id], shown));
-  const warning = editor.conflicts.size ? "Pieces overlap. Move them apart."
+  const warning = editor.conflicts.size ? "Marked pieces overlap or block a door or window. Move them."
     : editor.total > editor.project.budget ? "The room is over budget." : "";
   return (
     <section className="workspace" aria-label="Room editor">
@@ -61,6 +88,10 @@ export function Workspace({ editor, showPanel }: { editor: Editor; showPanel: Re
             title={detailed ? "Generic 3D models at each product's real size" : "Simple shapes in the listed colour"}>
             {label}</button>)}
         </div>}
+        {aiUrl && items.length > 0 && <button className="arrange" onClick={arranging.arrange}
+          disabled={arranging.busy}
+          title="Place every piece again by the planner’s layout rules: walls, walkways, doors, windows and pairings such as sofa and coffee table. No language model is used.">
+          <Icon name="arrange" size={18} /> {arranging.busy ? "Arranging…" : "Arrange"}</button>}
         <div className="zoom">
           <IconButton icon="minus" label="Zoom out" disabled={zoom <= .6}
             onClick={() => setZoom(n => Math.max(.6, n - .2))} />
@@ -76,13 +107,16 @@ export function Workspace({ editor, showPanel }: { editor: Editor; showPanel: Re
         </Suspense> : <FloorPlan zoom={zoom} editor={editor} />}
       </div>
       {credited && <p className="model-credit">
-        {generic ? <span title={`${generic.name} by ${generic.authors.join(", ")}, ${generic.license}`}>
+        {generic ? <span title={`Model: ${generic.name}`}>
           <strong>Generic model</strong> at the listed size. The real product looks different.
         </span> : <span>Some pieces use generic models at their listed sizes.</span>}{" "}
-        <a href="https://polyhaven.com" target="_blank" rel="noreferrer">Poly Haven</a>, CC0
+        <a title={ATTRIBUTION} href={generic?.page ?? "https://amazon-berkeley-objects.s3.amazonaws.com/index.html"}
+          target="_blank" rel="noreferrer">ABO</a> © Amazon.com,{" "}
+        <a href={LICENSE_URL} target="_blank" rel="noreferrer">CC BY 4.0</a>, scaled
       </p>}
       <div className="feedback" role="status">
-        {editor.message && <p>{editor.message}</p>}
+        {editor.message && <p>{editor.message}
+          {editor.canUndoArrangement && <button className="undo" onClick={editor.undoArrangement}>Undo</button>}</p>}
         {warning && <p className="warning">{warning}</p>}
       </div>
       <div className="selection">

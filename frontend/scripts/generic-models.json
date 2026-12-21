@@ -1,12 +1,223 @@
 {
-  "about": "Generic CC0 models from Poly Haven, one per planner category. The planner scales each to the product's catalogue width, height and depth; a generic model never represents the product itself. turn: quarter turns about the vertical axis (three.js rotation.y = turn * 90 degrees) that put the model's width on x and its front on +z. fetch-models.mjs checks the width/depth axes against the Poly Haven dimensions; the front side was checked from side projections and flat-area analysis (armchair backrest at -z, desk drawer handles and cabinet doors at +z; the coffee table, side table and open display shelves are symmetric front to back). Categories without a stylistically neutral CC0 model (sofa, bed, wardrobe, office chair) keep the parametric shapes.",
-  "license": "CC0 1.0 (https://polyhaven.com/license)",
+  "about": "Generic 3D models from Amazon Berkeley Objects (ABO), one or two per planner category. The planner picks the model whose proportions are closest to the product and scales it to the product's catalogue width, height and depth; a generic model never represents the product itself. ABO convention: +Y up, +Z is the product's front, standing on Y=0. size: ABO extents x (width), y (height), z (depth) in metres. md5 pins each file; scripts/fetch-models.mjs checks it and the S3 ETag.",
+  "license": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+  "attribution": "Amazon Berkeley Objects, (c) Amazon.com, CC BY 4.0",
+  "source": "https://amazon-berkeley-objects.s3.amazonaws.com/index.html",
   "models": {
-    "armchair": { "asset": "modern_arm_chair_01", "turn": 0 },
-    "coffee_table": { "asset": "modern_coffee_table_01", "turn": 1 },
-    "bookshelf": { "asset": "wooden_display_shelves_01", "turn": 1 },
-    "tv_stand": { "asset": "modern_wooden_cabinet", "turn": 0 },
-    "nightstand": { "asset": "side_table_01", "turn": 0 },
-    "desk": { "asset": "metal_office_desk", "turn": 0 }
+    "sofa": [
+      {
+        "id": "B07B4M6CN1",
+        "path": "1/B07B4M6CN1.glb",
+        "name": "Amazon Brand - Rivet Berkshire Mid-Century Modern Sofa Couch, 82.6\"W, Grey",
+        "size": [
+          2.02,
+          0.83,
+          0.81
+        ],
+        "bytes": 3037968,
+        "md5": "22e50603ed390ba06013c2e7e5a8f291",
+        "listing": "B07B4M6CN1"
+      },
+      {
+        "id": "B072FVHS93",
+        "path": "3/B072FVHS93.glb",
+        "name": "Amazon Brand - Rivet Midtown Contemporary Upholstered Loveseat Sofa, 68.5\"W, Cream",
+        "size": [
+          1.78,
+          0.84,
+          0.97
+        ],
+        "bytes": 1630384,
+        "md5": "b1957733a4f92202c9fc4c90365f9527",
+        "listing": "B072FVHS93"
+      }
+    ],
+    "armchair": [
+      {
+        "id": "B07B4MRLRJ",
+        "path": "J/B07B4MRLRJ.glb",
+        "name": "Amazon Brand - Rivet Berkshire Modern Living Room Accent Chair, 37\"W, Dark Grey",
+        "size": [
+          1,
+          0.84,
+          0.8
+        ],
+        "bytes": 1541452,
+        "md5": "3492ebab0885cb2771c57c9d526b8160",
+        "listing": "B07B4MRLRJ"
+      },
+      {
+        "id": "B07DBH52YB",
+        "path": "B/B07DBH52YB.glb",
+        "name": "Amazon Brand - Ravenna Home Eddison Modern Slope Accent Chair, 32\"W, Light Grey",
+        "size": [
+          0.69,
+          0.89,
+          0.81
+        ],
+        "bytes": 1065428,
+        "md5": "69a3c5a44be0635f5d9b4477555304ee",
+        "listing": "B07DBH52YB"
+      }
+    ],
+    "office_chair": [
+      {
+        "id": "B07HSL2HJZ",
+        "path": "Z/B07HSL2HJZ.glb",
+        "name": "Rivet Modern Swivel Desk Chair 25.7\"H, Adjustable Height, Gray",
+        "size": [
+          0.71,
+          0.83,
+          0.69
+        ],
+        "bytes": 2059724,
+        "md5": "54665e45e3baf4c5ecfa087375dfa1fd",
+        "listing": "B07HSL2HJZ"
+      }
+    ],
+    "coffee_table": [
+      {
+        "id": "B07HSMYNYF",
+        "path": "F/B07HSMYNYF.glb",
+        "name": "Stone & Beam Rylee Modern Coffee Table 19.69\"H, Mixed Gray",
+        "size": [
+          1.62,
+          0.53,
+          0.92
+        ],
+        "bytes": 721536,
+        "md5": "6b881949cdc5ad25e527631c2e731551",
+        "listing": "B07HSMYNYF"
+      }
+    ],
+    "desk": [
+      {
+        "id": "B07HSJDN75",
+        "path": "5/B07HSJDN75.glb",
+        "name": "Amazon Brand - Rivet Modern Computer Desk, 30\"H, Walnut and White",
+        "size": [
+          1.07,
+          0.76,
+          0.41
+        ],
+        "bytes": 1868884,
+        "md5": "215f7adfbbc0b3a9f001bf45878827ac",
+        "listing": "B07HSJDN75"
+      },
+      {
+        "id": "B07GFWLSS4",
+        "path": "4/B07GFWLSS4.glb",
+        "name": "Amazon Brand - Movian Inari 1-Drawer Desk, 50 x 90 x 73 cm, Light Brown/Oak Foil Finish",
+        "size": [
+          0.89,
+          0.72,
+          0.5
+        ],
+        "bytes": 3088064,
+        "md5": "54ca6fb68148245afe1e786547c22539",
+        "listing": "B07GFWLSS4"
+      }
+    ],
+    "bed": [
+      {
+        "id": "B075Z8767S",
+        "path": "S/B075Z8767S.glb",
+        "name": "Amazon Brand - Stone & Beam Bateman Casual Rustic Wood Platform Bed Frame with Tall Headboard, King, 81\"W, Brown",
+        "size": [
+          1.7,
+          1.42,
+          2.28
+        ],
+        "bytes": 2927988,
+        "md5": "d02e441257760432ac5d4c2ccedc65af",
+        "listing": "B075Z8767S"
+      }
+    ],
+    "bookshelf": [
+      {
+        "id": "B07HSCNKCT",
+        "path": "T/B07HSCNKCT.glb",
+        "name": "Stone & Beam Rylee Modern Bookcase 39.4\"Wx76.8\"H, Mixed Gray",
+        "size": [
+          0.75,
+          1.47,
+          0.31
+        ],
+        "bytes": 3317520,
+        "md5": "da7ffc43422807ba04ca774f8896838a",
+        "listing": "B07HSCNKCT"
+      },
+      {
+        "id": "B07HSGBB2D",
+        "path": "D/B07HSGBB2D.glb",
+        "name": "Stone & Beam Rylee Modern Bookcase 27.6\"W x 76.8\"H, Mixed Gray",
+        "size": [
+          0.49,
+          1.34,
+          0.27
+        ],
+        "bytes": 2155896,
+        "md5": "40e8903e7d3e39ec279433bf30eab9b7",
+        "listing": "B07HSGBB2D"
+      }
+    ],
+    "wardrobe": [
+      {
+        "id": "B07GFSJ69T",
+        "path": "T/B07GFSJ69T.glb",
+        "name": "Amazon Brand - Movian Kolva Sliding 2-Door Wardrobe, 180 x 61 x 197cm, White",
+        "size": [
+          1.78,
+          1.96,
+          0.63
+        ],
+        "bytes": 430440,
+        "md5": "ab35544690a3eef7c86a7b5461f91353",
+        "listing": "B07GFSJ69T"
+      },
+      {
+        "id": "B07GFS1WDY",
+        "path": "Y/B07GFS1WDY.glb",
+        "name": "Amazon Brand - Movian Inari Modern 2-Door 2-Drawer Wardrobe, 100 x 57 x 180 cm, Dark Grey",
+        "size": [
+          0.99,
+          1.81,
+          0.58
+        ],
+        "bytes": 811404,
+        "md5": "89d3c74cf98b262294e6ae11cd4be3f5",
+        "listing": "B07GFS1WDY"
+      }
+    ],
+    "tv_stand": [
+      {
+        "id": "B07HSG5DGP",
+        "path": "P/B07HSG5DGP.glb",
+        "name": "Amazon Brand - Rivet Roxmere Mid-Century Modern TV Media Console Center Stand, 59\"W, Acacia Wood & Dark Metal",
+        "size": [
+          1.48,
+          0.51,
+          0.45
+        ],
+        "bytes": 785356,
+        "md5": "7ab8414bfde808e6b3f60d71e0e69c58",
+        "listing": "B07HSG5DGP"
+      }
+    ],
+    "nightstand": [
+      {
+        "id": "B07GG34GWD",
+        "path": "D/B07GG34GWD.glb",
+        "name": "Amazon Brand - Movian Kolva 2-Drawer Bedside Table, 47 x 45 x 38 cm, Light Brown Oak-Effect/White",
+        "size": [
+          0.44,
+          0.46,
+          0.33
+        ],
+        "bytes": 2311704,
+        "md5": "eb82067be70f7abf2e1625e140608fda",
+        "listing": "B07GG34GWD"
+      }
+    ]
   }
 }

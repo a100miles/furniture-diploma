@@ -9,16 +9,17 @@ Footprints are identical for 90° and 270°, so validity never depends on it.
 
 Candidate positions and their design scores come from
 the prototype solver in backend/app/layout.py, so a catalogue sofa is placed by
-the same rules as a demo sofa. Retrieved scene examples only annotate a
+the same rules as a demo sofa. Retrieved layout patterns only annotate a
 relationship; validity is decided by the rectangle checks in this module.
 
-Spacing measured on InstructScene scenes (ai/layout_stats.json, built by
-ai.layout_stats) replaces four hand-set constants of the prototype score: the
-sofa to coffee table gap (0.45 m), armchair to table distance (1.2 m), tv to
-sofa distance (2.8 m) and bed to nightstand gap (0.05 m). prior() adds back
-the prototype's term and subtracts the same term with the observed target, at
-the prototype's own weight, so walkway, facing and door terms keep their
-balance. With no statistics file the prototype score is used unchanged.
+Spacing measured on ProcTHOR-10K houses (ai/layout_stats.json, built by
+ai.layout_stats) can replace four hand-set constants of the prototype score:
+the sofa to coffee table gap (0.45 m), armchair to table distance (1.2 m), tv
+to sofa distance (2.8 m) and bed to nightstand gap (0.05 m). A measure with
+fewer than 30 pairs keeps the constant. prior() adds back the prototype's term
+and subtracts the same term with the observed target, at the prototype's own
+weight, so walkway, facing and door terms keep their balance. With no
+statistics file the prototype score is used unchanged.
 """
 from dataclasses import dataclass
 from functools import cache
@@ -29,7 +30,7 @@ from backend.app.layout import ORDER, Placed as Anchor, front_dir, is_valid, sco
 from backend.app.models import FurnitureItem, Placement as Spot
 from . import layout_stats
 from .datasets import ROOMS
-from .schemas import Document, Placed, Placement, Product, Room
+from .schemas import Arranged, Document, Piece, Placed, Placement, Product, Room
 
 # Matches against_wall in backend/data/catalog.json and the frontend models.
 AGAINST_WALL = {"sofa", "bed", "wardrobe", "bookshelf", "tv_stand", "desk", "nightstand"}
@@ -58,10 +59,12 @@ def solver(rotation: int) -> int:
     return (360 - rotation) % 360
 
 
-def furniture(item: Product | Placed) -> FurnitureItem:
-    key = item.id if isinstance(item, Product) else item.item_id
+def furniture(item: Product | Piece | Placed | Arranged) -> FurnitureItem:
+    """The prototype's item. Pieces without a price count as 0: placement never uses the price."""
+    key = item.item_id if isinstance(item, (Placed, Arranged)) else item.id
     return FurnitureItem(id=key, name=getattr(item, "name", key), category=item.category, styles=[],
-                         width=item.width, depth=item.depth, height=item.height, price=item.price_kzt,
+                         width=item.width, depth=item.depth, height=item.height,
+                         price=getattr(item, "price_kzt", 0),
                          against_wall=item.category in AGAINST_WALL)
 
 
@@ -69,10 +72,12 @@ def door_zones(room: Room) -> list[Rect]:
     return [door_zone(room, door) for door in room.doors]
 
 
-def exclusions(room: Room) -> list[Rect]:
-    """Door swing squares and window clearance strips must stay empty."""
+def exclusions(room: Room, height: float = float("inf")) -> list[Rect]:
+    """Door swing squares, and the clearance strips of windows whose sill is below `height`."""
     blocks = door_zones(room)
     for window in room.windows:
+        if height <= window.sill:
+            continue
         a, b, c = window.offset - window.width / 2, window.offset + window.width / 2, window.clearance
         blocks.append({
             "left": Rect(0, a, c, b), "right": Rect(room.width - c, a, room.width, b),
@@ -81,12 +86,12 @@ def exclusions(room: Room) -> list[Rect]:
     return blocks
 
 
-def anchor(item: Placed) -> Anchor:
+def anchor(item: Placed | Arranged) -> Anchor:
     spot = Spot(item_id=item.item_id, x=item.x, z=item.z, rotation=solver(item.rotation))
     return Anchor(item=furniture(item), placement=spot, rect=footprint(item, item))
 
 
-def fits_room(item: Product, room: Room) -> bool:
+def fits_room(item: Product | Piece, room: Room) -> bool:
     """Cheap necessary condition: some orientation fits the empty room."""
     return item.height <= room.height and any(
         w <= room.width and d <= room.length for w, d in (footprint_size(item, 0), footprint_size(item, 90)))
@@ -110,13 +115,9 @@ def has_example(category: str, other: str, examples: list[Document]) -> Document
     """A retrieved scene that contains this pair of categories, if any."""
     for doc in examples:
         attrs = doc.metadata
-        if "pair" in attrs:
-            pairs = [attrs["pair"]]
-        elif doc.source == "front":
-            objects = attrs["objects"]
-            pairs = [(objects[a]["category"], objects[b]["category"]) for a, _, b in attrs["relations"]]
-        else:
+        if "pair" not in attrs:
             continue
+        pairs = [attrs["pair"]]
         for left, right in pairs:
             if not left or not right:
                 continue
@@ -192,15 +193,15 @@ def spacing_note(item: FurnitureItem, spot: Spot, target: Anchor, stats: dict) -
     m = stats[measure]
     typical = (f"median {m['median']:.2f} m" if m["median"] >= 0 else
                "typically touching")
-    return (f"; {LABELS[measure]} {value:.2f} m (InstructScene: {typical}, "
+    return (f"; {LABELS[measure]} {value:.2f} m (ProcTHOR: {typical}, "
             f"middle half {m['p25']:.2f} to {m['p75']:.2f} m, {m['n']} pairs)")
 
 
 def example_note(doc: Document) -> str:
     attrs = doc.metadata
-    if attrs.get("kind") == "aggregated-derived":
-        return (f"; pair found in {attrs['scenes']} of {attrs['total']} InstructScene "
-                f"{ROOMS.get(attrs['room_type'], attrs['room_type'])} scenes ({doc.source}:{doc.source_id})")
+    if attrs.get("kind") == "aggregated-procedural":
+        return (f"; pair found in {attrs['rooms']} of {attrs['total']} ProcTHOR "
+                f"{ROOMS.get(attrs['room_type'], attrs['room_type'])}s ({doc.source}:{doc.source_id})")
     return f"; pair seen in retrieved example {doc.source}:{doc.source_id}"
 
 
@@ -219,14 +220,14 @@ def relationships(item: FurnitureItem, spot: Spot, placed: list[Anchor], example
     return []
 
 
-def place(room: Room, product: Product, placed: list[Anchor], examples: list[Document],
+def place(room: Room, product: Product | Piece, placed: list[Anchor], examples: list[Document],
           stats: dict | None = None) -> Placement | None:
     """Best-scoring valid position, or None. Never returns an unchecked placement."""
     if not fits_room(product, room):
         return None
     stats = spacing() if stats is None else stats
     item = furniture(product)
-    doors, blocks = door_zones(room), exclusions(room)
+    doors, blocks = door_zones(room), exclusions(room, product.height)
     pools = [wall_candidates(item, room), free_candidates(item, room)] if item.against_wall else [
         free_candidates(item, room)]
     for pool in pools:
@@ -256,13 +257,13 @@ class Check:
     problems: list[str]
 
 
-def verify(room: Room, existing: list[Placed], new: list[Placed]) -> Check:
+def verify(room: Room, existing: list[Placed], new: list[Placed | Arranged]) -> Check:
     """Independent final check of new pieces: bounds, height, openings, overlaps."""
     problems = []
-    blocks = exclusions(room)
     taken = [footprint(i, i) for i in existing]
     for item in new:
         rect = footprint(item, item)
+        blocks = exclusions(room, item.height)
         if item.height > room.height + 1e-6:
             problems.append(f"{item.item_id}: taller than the room")
         if not rect.inside(room):
@@ -279,6 +280,9 @@ def existing_problems(room: Room, items: list[Placed]) -> list[str]:
     return verify(room, [], items).problems
 
 
-def as_placed(product: Product, spot: Placement) -> Placed:
+def as_placed(product: Product | Piece, spot: Placement) -> Placed | Arranged:
+    if isinstance(product, Piece):
+        return Arranged(id=product.id, category=product.category, width=product.width, depth=product.depth,
+                        height=product.height, x=spot.x, z=spot.z, rotation=spot.rotation)
     return Placed(item_id=product.id, x=spot.x, z=spot.z, rotation=spot.rotation, width=product.width,
                   depth=product.depth, height=product.height, price_kzt=product.price_kzt, category=product.category)

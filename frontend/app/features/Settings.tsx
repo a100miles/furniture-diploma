@@ -5,6 +5,7 @@ import { categories, type Category } from "../services/catalog";
 import { validBudget, validDimension } from "../services/projects";
 import type { Editor } from "../state/useProject";
 import { Icon } from "../ui/Icon";
+import { Openings } from "./Openings";
 
 type NumberFieldProps = {
   name: string;
@@ -60,6 +61,7 @@ export function Settings({ editor, category, filter }: {
         </div>
         {editor.resizeError && <p className="dimension-error" role="alert">{editor.resizeError}</p>}
       </section>
+      <Openings editor={editor} />
       <section>
         <h2>Furniture</h2>
         <div className="categories" role="group" aria-label="Furniture categories">

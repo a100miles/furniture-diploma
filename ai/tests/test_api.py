@@ -100,3 +100,23 @@ def test_cors_allows_the_vite_dev_origin(client):
         "Origin": "http://localhost:5173", "Access-Control-Request-Method": "POST",
         "Access-Control-Request-Headers": "content-type"})
     assert res.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+def test_layout_arranges_pieces_given_by_size_and_kind(client):
+    pieces = [{"id": "uid-table", "category": "coffee_table", "width": 1.1, "depth": .6, "height": .42},
+              {"id": "uid-sofa", "category": "sofa", "width": 2.1, "depth": .9, "height": .82},
+              {"id": "uid-huge", "category": "wardrobe", "width": 4.9, "depth": 4.9, "height": 2}]
+    data = client.post("/v1/layout", json={"room": ROOM, "pieces": pieces}).json()
+    assert data["status"] == "partial" and data["unplaced"] == ["uid-huge"]
+    assert [p["item_id"] for p in data["placements"]] == ["uid-sofa", "uid-table"]
+    assert data["placements"][1]["relationships"][0].startswith("in front of sofa")
+    mixed = client.post("/v1/layout", json={"room": ROOM, "pieces": pieces[1:2],
+                                            "product_ids": ["market_kz:T-TABLE-1"]}).json()
+    assert mixed["status"] == "validated_set" and len(mixed["placements"]) == 2
+
+
+@pytest.mark.parametrize("body", [{}, {"pieces": []},
+                                  {"pieces": [{"id": "a", "category": "sofa", "width": 1, "depth": 1, "height": 1}] * 2},
+                                  {"pieces": [{"id": "a", "category": "lamp", "width": 1, "depth": 1, "height": 1}]}])
+def test_layout_rejects_empty_duplicate_or_unknown_pieces(client, body):
+    assert client.post("/v1/layout", json={"room": ROOM, **body}).status_code == 422

@@ -71,8 +71,10 @@ class Opening(Door):
 
 
 class Window(Opening):
+    """The clearance strip in front of a window must stay free of anything taller than the sill."""
     clearance: float = Field(gt=0,le=5)
     width: float = Field(gt=0,le=50)
+    sill: float = Field(default=0,ge=0,le=3)
 
 
 class Room(Schema):
@@ -182,10 +184,37 @@ class Response(Schema):
     references: list[Reference] = Field(default_factory=list)
 
 
+class Piece(Size):
+    """A piece to arrange by its size and kind alone, e.g. a demo sample that no catalogue lists."""
+    id: str = Field(min_length=1,max_length=120)
+    category: Category
+
+
+class Arranged(Piece):
+    """A piece with the position the layout gave it. Internal: never part of a response."""
+    x: float
+    z: float
+    rotation: Rotation
+
+    @property
+    def item_id(self) -> str:
+        return self.id
+
+
 class LayoutRequest(Schema):
     room: Room
     existing: list[Placed] = Field(default_factory=list,max_length=50)
-    product_ids: list[str] = Field(min_length=1,max_length=12)
+    product_ids: list[str] = Field(default_factory=list,max_length=12)
+    pieces: list[Piece] = Field(default_factory=list,max_length=30)
+
+    @model_validator(mode="after")
+    def check_items(self):
+        ids = self.product_ids + [p.id for p in self.pieces]
+        if not ids:
+            raise ValueError("Name at least one product or piece to place")
+        if len(set(ids)) != len(ids):
+            raise ValueError("Each product or piece may appear once")
+        return self
 
 
 class LayoutResponse(Schema):

@@ -2,12 +2,11 @@ import pytest
 from pipeline.catalog_pipeline.normalize import Rejected
 
 from ai.catalog import product_document
-from ai.datasets import future
 from ai.index import Index
 from ai.ingest import prepare
 from ai.schemas import Product
 
-from .conftest import FIXTURES, KNOWLEDGE, HashEncoder, write_instruct
+from .conftest import FIXTURES, KNOWLEDGE, HashEncoder, write_procthor
 
 ROW = dict(external_id="X1", name="Тестовый диван", category="sofa", price_kzt=150000, width_cm=201, depth_cm=95,
            height_cm=88, url="https://market.kz/test/x1", collected_at="2026-12-01T10:00:00Z")
@@ -67,25 +66,21 @@ def test_simmc_dialogues_keep_provenance():
     assert docs[0].metadata["kind"] == "simulated-human-paraphrased"
 
 
-def test_instructscene_relations_are_template_examples(tmp_path):
-    docs, report = prepare("instruct", write_instruct(tmp_path / "scene"), 100)
-    assert report["accepted"] == 2
-    assert docs[0].text == "livingroom example: Place the coffee table in front of the sofa."
-    assert docs[0].metadata["kind"] == "derived-template" and docs[0].metadata["pair"] == ["coffee_table", "sofa"]
+def test_procthor_patterns_use_object_facing(tmp_path):
+    docs, report = prepare("procthor", write_procthor(tmp_path / "procthor"), 100)
+    assert report["accepted"] == 4  # bed+nightstand, coffee table+sofa, coffee table+tv stand, sofa+tv stand
+    sofa_tv = next(d for d in docs if d.source_id == "LivingRoom:sofa:tv_stand")
+    assert sofa_tv.metadata["kind"] == "aggregated-procedural" and sofa_tv.metadata["pair"] == ["sofa", "tv_stand"]
+    assert sofa_tv.text == ("living room layouts: 20 of 20 procedurally generated ProcTHOR living rooms contain "
+                            "a sofa and a tv stand. In 20 of them the sofa faces the tv stand. "
+                            "In 20 of them the tv stand faces the sofa.")
 
 
-def test_front_interface_on_a_shaped_fixture():
-    docs, report = prepare("front", FIXTURES / "front_scene.json", 100)
-    assert [d.source_id for d in docs] == ["front_scene:LivingRoom-1"]
-    assert docs[0].metadata["kind"] == "observed" and "Coffee Table" in docs[0].text
-    assert report["rejected"] == {"empty_room": 1}
-
-
-def test_future_metadata_requires_category():
-    doc = future({"model_id": "m1", "category": "Coffee Table", "style": "Modern", "material": "Wood"})
-    assert doc.collection == "design" and "Coffee Table" in doc.text
-    with pytest.raises(ValueError):
-        future({"model_id": "m2", "category": ""})
+def test_procthor_needs_a_minimum_and_reports_broken_houses(tmp_path):
+    docs, report = prepare("procthor", write_procthor(tmp_path / "few", houses=5), 100)
+    assert docs == [] and report["accepted"] == 0  # fewer than 20 rooms per pattern
+    docs, report = prepare("procthor", write_procthor(tmp_path / "broken", broken=2), 100)
+    assert report["accepted"] == 4 and sum(report["rejected"].values()) == 2
 
 
 def test_design_guidance_is_marked_as_project_guidance():

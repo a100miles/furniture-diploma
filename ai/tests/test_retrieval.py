@@ -16,7 +16,7 @@ def test_search_filters_collection_source_and_category(index):
 
 def test_knowledge_collections_carry_provenance(index):
     spatial = index.search("coffee table sofa", "spatial", 5)
-    assert {d.metadata["kind"] for d, _ in spatial} <= {"derived-template", "observed"}
+    assert spatial and {d.metadata["kind"] for d, _ in spatial} == {"aggregated-procedural"}
     dialogue = index.search("grey sofa fabric", "dialogue", 1)
     assert dialogue[0][0].metadata["kind"] == "human-wizard-of-oz"
 

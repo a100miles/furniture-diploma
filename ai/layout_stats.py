@@ -1,6 +1,6 @@
-"""Spacing statistics measured on InstructScene (3D-FRONT) scenes.
+"""Spacing statistics measured on ProcTHOR-10K houses (procedurally generated).
 
-    python -m ai.layout_stats .aula/instructscene --out ai/layout_stats.json
+    python -m ai.layout_stats .aula/procthor --out ai/layout_stats.json
 
 Each measure is a scalar that does not depend on rotation conventions, for
 example the gap between the front of a sofa and the near edge of its coffee
@@ -18,23 +18,23 @@ from pathlib import Path
 
 import numpy as np
 
-from .datasets import labels_for, scene_folders, scene_objects
+from .datasets import procthor_rooms
 
 # measure -> (description, lowest, highest plausible value in metres). Gaps may be
-# slightly negative: 3D-FRONT boxes include headboards and armrests wider than the
+# slightly negative: bounding boxes include headboards and armrests wider than the
 # frame, so touching pieces can overlap a little. load() clamps the solver target
 # at 0, and overlaps stay invalid in ai/geometry.py.
 BOUNDS = {
     "coffee_table_gap": ("front of a sofa to the near edge of the coffee table in front of it", -0.3, 1.2),
     "armchair_table_distance": ("armchair centre to the nearest coffee table centre", 0.4, 3.0),
     "tv_sofa_distance": ("tv stand centre to the nearest sofa centre", 1.0, 6.0),
-    "nightstand_bed_gap": ("side of a bed to the near edge of the nightstand beside it", -0.3, 0.6),
+    "nightstand_bed_gap": ("side of a bed to the near edge of a nightstand beside its head half", -0.3, 0.6),
 }
 PATH = Path(__file__).with_name("layout_stats.json")
 
 
 def front(angle: float, sign: int = 1) -> tuple[float, float]:
-    """Front direction on the floor (x, z). 3D-FUTURE models face +z at angle 0."""
+    """Front direction on the floor (x, z): +z at angle 0; sign picks the turning direction."""
     return math.sin(sign * angle), math.cos(sign * angle)
 
 
@@ -79,19 +79,23 @@ def measure(objects: list[dict], sign: int = 1) -> dict[str, list[float]]:
             fx, fz = front(bed["angle_rad"], sign)
             right = (fz, -fx)
             side = sum(a * b for a, b in zip(offset(bed, stand), right))
-            out["nightstand_bed_gap"].append(abs(side) - bed["half"][0] - extent(stand, right, sign))
+            along = sum(a * b for a, b in zip(offset(bed, stand), (fx, fz)))
+            # Beside the bed: level with the head half (not at the foot or across the room).
+            if -bed["half"][2] - .2 <= along <= 0:
+                out["nightstand_bed_gap"].append(abs(side) - bed["half"][0] - extent(stand, right, sign))
     return out
 
 
-def facing_share(objects_by_scene, sign: int) -> float:
-    """Share of sofa -> coffee table pairs where the table is in front: checks the angle convention."""
+def facing_share(rooms, sign: int) -> float:
+    """Share of sofa / TV stand pairs in a room that face each other: checks the angle convention."""
     hits = total = 0
-    for objects in objects_by_scene:
+    for objects in rooms:
         for sofa in (o for o in objects if o["kind"] == "sofa"):
-            table = nearest(sofa, [o for o in objects if o["kind"] == "coffee_table"], 2.5)
-            if table:
-                total += 1
-                hits += sum(a * b for a, b in zip(offset(sofa, table), front(sofa["angle_rad"], sign))) > 0
+            for tv in (o for o in objects if o["kind"] == "tv_stand"):
+                d = math.hypot(*offset(sofa, tv)) or 1.0
+                for a, b, k in ((sofa, tv, 1), (tv, sofa, -1)):
+                    total += 1
+                    hits += k * sum(x * y for x, y in zip(offset(sofa, tv), front(a["angle_rad"], sign))) / d > .7
     return hits / total if total else 0.0
 
 
@@ -104,31 +108,29 @@ def summarize(values: list[float], low: float, high: float) -> dict:
 
 
 def build(root: Path) -> dict:
-    scenes, rooms, skipped = [], {}, 0
-    for folder in scene_folders(root):
-        try:
-            _, _, objects, _ = scene_objects(folder, labels_for(folder))
-        except (OSError, ValueError, KeyError, IndexError):
+    rooms, counts, skipped = [], {}, 0
+    for row in procthor_rooms(root):
+        if row["kind"] == "rejected":
             skipped += 1
             continue
-        scenes.append(objects)
-        rooms[folder.parent.name] = rooms.get(folder.parent.name, 0) + 1
-    if not scenes:
-        raise SystemExit(f"No scenes under {root}. Run python -m ai.fetch_instructscene first.")
-    # Use the angle sign under which tables sit in front of sofas; record the evidence.
-    shares = {sign: facing_share(scenes, sign) for sign in (1, -1)}
+        rooms.append(row["objects"])
+        counts[row["room_type"]] = counts.get(row["room_type"], 0) + 1
+    if not rooms:
+        raise SystemExit(f"No rooms under {root}. Run python -m ai.fetch_procthor first.")
+    # Use the angle sign under which sofas and TV stands face each other; record the evidence.
+    shares = {sign: facing_share(rooms, sign) for sign in (1, -1)}
     sign = max(shares, key=shares.get)
     values = {k: [] for k in BOUNDS}
-    for objects in scenes:
+    for objects in rooms:
         for key, found in measure(objects, sign).items():
             values[key] += found
     source = json.loads((root / "SOURCE.json").read_text(encoding="utf8")) if (root / "SOURCE.json").exists() else {}
     return dict(
-        source="InstructScene (derived from 3D-FRONT / 3D-FUTURE)",
-        dataset=source.get("source"), revision=source.get("revision"),
-        license="CC BY-NC-SA 4.0; 3D-FRONT and 3D-FUTURE terms also apply. Aggregates only.",
+        source="ProcTHOR-10K (procedurally generated houses)",
+        dataset=source.get("houses"), revision=source.get("houses_commit"), assets=source.get("assets"),
+        license="Apache-2.0. Aggregates only.",
         generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        scenes=rooms, skipped=skipped, angle_sign=sign, table_in_front_share=round(shares[sign], 3),
+        rooms=counts, skipped=skipped, angle_sign=sign, sofa_tv_facing_share=round(shares[sign], 3),
         measures={k: dict(description=d, bounds=[lo, hi], **summarize(values[k], lo, hi))
                   for k, (d, lo, hi) in BOUNDS.items()})
 

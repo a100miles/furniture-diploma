@@ -53,6 +53,16 @@ class Index:
         self.path = path
         self.encoder = encoder
 
+    def drop(self, source: str) -> int:
+        """Remove every document of a source no longer used. Returns how many were removed."""
+        if not self.path.exists():
+            return 0
+        with closing(sqlite3.connect(self.path)) as db, db:
+            try:
+                return db.execute("DELETE FROM docs WHERE source=?", (source,)).rowcount
+            except sqlite3.OperationalError:
+                return 0
+
     def replace(self, source: str, docs: list[Document]):
         if not docs or any(d.source != source for d in docs):
             raise ValueError("Expected a non-empty snapshot for one source")

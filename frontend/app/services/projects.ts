@@ -1,11 +1,13 @@
-import { STYLES, type PlacedItem, type Room, type Style } from "../../src/lib/types";
+import { STYLES, type PlacedItem, type Style } from "../../src/lib/types";
 import { products, type Product } from "./catalog";
 import { checkListing, listingProduct, type Listing } from "./listing";
+import { LIMITS, defaultWindow, openingProblem, type PlannerRoom, type Window } from "./openings";
 
 const has = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key);
 
 export interface Project {
-  room: Room;
+  /** Saves made before windows could be edited have no `windows`; they get the window they always showed. */
+  room: PlannerRoom;
   budget: number;
   style: Style | "";
   items: PlacedItem[];
@@ -16,8 +18,9 @@ export interface Project {
   listings?: Record<string, Listing>;
 }
 
+const emptyRoom = { width: 5, length: 4, height: 2.7, doors: [] };
 export const emptyProject: Project = {
-  room: { width: 5, length: 4, height: 2.7, doors: [] },
+  room: { ...emptyRoom, windows: [defaultWindow(emptyRoom)] },
   budget: 600000,
   style: "",
   items: [],
@@ -47,8 +50,8 @@ export function readProject(json: string): Project {
     throw new Error("Invalid project");
   }
   const known = catalogFor({ listings });
-  if (!room || ![room.width, room.length, room.height].every(validDimension) ||
-      !Array.isArray(room.doors) || room.doors.length || !validBudget(budget) ||
+  if (!room || ![room.width, room.length, room.height].every(validDimension) || !validOpenings(room) ||
+      !validBudget(budget) ||
       (style !== "" && !STYLES.includes(style)) || !Array.isArray(items) ||
       items.some(i => !i || typeof i.item_id !== "string" || !has(known, i.item_id) ||
         typeof i.uid !== "string" || !i.uid || !Number.isFinite(i.x) || !Number.isFinite(i.z) ||
@@ -56,7 +59,17 @@ export function readProject(json: string): Project {
       new Set(items.map(i => i.uid)).size !== items.length) {
     throw new Error("Invalid project");
   }
-  return { ...data, listings };
+  return { ...data, listings, room: { ...room, windows: room.windows ?? [defaultWindow(room)] } };
+}
+
+function validOpenings(room: PlannerRoom) {
+  const doors: unknown = room.doors, windows: unknown = room.windows ?? [];
+  if (!Array.isArray(doors) || !Array.isArray(windows) || doors.length > LIMITS.door.count ||
+      windows.length > LIMITS.window.count) return false;
+  const all: ["door" | "window", Window][] = [...doors.map(d => ["door", d] as ["door", Window]),
+    ...windows.map(w => ["window", w] as ["window", Window])];
+  return all.every(([kind, o], i) => o && typeof o === "object" &&
+    !openingProblem(room, kind, o, all.filter((_, j) => j !== i).map(([, x]) => x)));
 }
 
 /** Keep only the snapshots that placed items still use. */

@@ -9,19 +9,16 @@ from pydantic import ValidationError
 from pipeline.catalog_pipeline.normalize import Rejected
 from .catalog import product_document
 from .config import Settings
-from .datasets import dialogue_rows,dialogue,front_rooms,front,future,instruct_corpus,instruct_scene,instruction
+from .datasets import dialogue_rows,dialogue,pattern,procthor_corpus
 from .index import E5, Index
 from .schemas import Document
 
-SOURCES = ("design","front","future","instruct","simmc","simmc2","market_kz","mebel_kz")
+SOURCES = ("design","procthor","simmc","simmc2","market_kz","mebel_kz")
 
 
 def rows(source,path):
-    if source=="front":
-        yield from front_rooms(path)
-    elif source=="instruct" and path.is_dir():
-        # One scene folder (relations kept one by one) or a fetched corpus (aggregated patterns).
-        yield from instruct_scene(path) if (path/"boxes.npz").is_file() else instruct_corpus(path)
+    if source=="procthor":
+        yield from procthor_corpus(path)  # a folder written by ai.fetch_procthor
     else:
         with path.open(encoding="utf-8-sig",newline="") as f:
             if path.suffix.lower()==".csv":
@@ -50,12 +47,8 @@ def convert(source,row):
         return product_document(source,row)
     if source in ("simmc","simmc2"):
         return dialogue(source,row)
-    if source=="front":
-        return front(row)
-    if source=="future":
-        return future(row)
-    if source=="instruct":
-        return instruction(row)
+    if source=="procthor":
+        return pattern(row)
     return Document(source="design",collection="design",source_id=row["id"],text=row["text"],
                     metadata={"kind":"project-guidance","reference":row["reference"]})
 
@@ -87,13 +80,20 @@ def prepare(source,path,limit):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source",choices=SOURCES)
-    parser.add_argument("path",type=Path)
+    parser.add_argument("source",help=f"one of {', '.join(SOURCES)}; with --drop, any source name")
+    parser.add_argument("path",type=Path,nargs="?")
     parser.add_argument("--limit",type=int,default=100)
+    parser.add_argument("--drop",action="store_true",help="remove this source from the index")
     args=parser.parse_args()
+    cfg=Settings.load()
+    if args.drop:
+        removed=Index(cfg.data/"aula.sqlite",E5(cfg.data)).drop(args.source)
+        print(json.dumps(dict(source=args.source,removed=removed)))
+        return
+    if args.source not in SOURCES or args.path is None:
+        parser.error(f"source must be one of {', '.join(SOURCES)}, followed by a path")
     if args.limit<1:
         parser.error("limit must be positive")
-    cfg=Settings.load()
     docs,report=prepare(args.source,args.path,args.limit)
     print(json.dumps(report,ensure_ascii=False),flush=True)
     if not docs:
