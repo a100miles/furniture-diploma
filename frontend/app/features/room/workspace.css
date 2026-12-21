@@ -6,20 +6,42 @@
   flex-direction: column;
 }
 .tools, .modes, .zoom, .selection { display: flex; align-items: center; }
-.tools { margin: 20px 22px 0; gap: 10px; }
+.tools { margin: 20px 22px 0; gap: 10px; flex-wrap: wrap; }
 .tools > p { max-width: 18em; font-size: .8rem; }
 .modes, .zoom, .tools > button, .selection select { background: var(--panel); border-radius: 6px; }
-.modes { padding: 3px; }
-.modes button { min-width: 46px; height: 32px; padding-inline: 10px; font-weight: 500; border-radius: 4px; }
-.modes button:hover { background: var(--wash); }
-.modes button[aria-pressed=true] { background: var(--green); color: var(--panel); }
+.modes, .scene-tools { padding: 3px; }
+.modes button, .scene-tools button { min-width: 46px; height: 32px; padding-inline: 10px; font-weight: 500; border-radius: 4px; }
+.modes button:hover, .scene-tools button:hover, .daylight button[aria-expanded=true] { background: var(--wash); }
+.modes button[aria-pressed=true], .scene-tools button[aria-pressed=true] { background: var(--green); color: var(--panel); }
+.scene-tools, .paint-toggle, .light-settings > div { display: flex; align-items: center; }
+.scene-tools { background: var(--panel); border-radius: 6px; gap: 3px; }
+.paint-toggle { gap: 6px; }
+.daylight { position: relative; }
+.daylight > .icon-button { width: 34px; min-width: 34px; padding: 0; }
+.light-settings {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: -3px;
+  z-index: 2;
+  width: 220px;
+  padding: 10px 16px 16px;
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 5px 20px #373a2626;
+}
+.light-settings strong { font-weight: 500; }
+.light-settings button { margin-left: auto; margin-right: -8px; color: var(--green); font-size: .84375rem; }
+.light-settings label { display: grid; grid-template-columns: 1fr auto; gap: 4px; margin-top: 10px; font-size: .84375rem; }
+.light-settings span { color: var(--muted); }
+.light-settings input { width: 100%; margin: 0; grid-column: 1 / -1; cursor: pointer; }
 .zoom { margin-left: auto; }
+.stage { display: flex; flex-direction: column; flex: 1; min-height: 0; position: relative; }
 .viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .viewport canvas { cursor: grab; touch-action: none; }
 .viewport canvas:active { cursor: grabbing; }
 .feedback {
   position: absolute;
-  top: 70px;
+  top: 6px;
   align-self: center;
   font-size: .875rem;
   max-width: calc(100% - 32px);
@@ -42,10 +64,7 @@
 .selection .icon-button:last-child:hover { color: var(--warning); background: #f6e8dc; }
 
 .model-credit {
-  position: absolute;
-  right: 16px;
-  bottom: 50px;
-  max-width: calc(100% - 32px);
+  padding: 2px 16px 6px;
   font-size: .75rem;
   color: var(--muted);
   text-align: right;
@@ -92,11 +111,6 @@
   margin: -7px 0 0;
 }
 .footprint i[data-angle="270"] { left: auto; right: 3px; }
-@container editor (max-width: 540px) {
-  .selection .key-hint { display: none; }
-  .tools { margin: 14px 14px 0; }
-  .feedback { top: 60px; }
-}
 .openings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .openings line, .openings path { fill: none; vector-effect: non-scaling-stroke; }
 .openings .gap { stroke: #faf9f3; stroke-width: 10px; }
@@ -107,3 +121,26 @@
 .tools > .arrange:not(:disabled):hover { background: var(--wash); }
 .feedback .undo { margin-left: 10px; pointer-events: auto; color: var(--green); font-weight: 500; text-decoration: underline; }
 .tools > .arrange { display: inline-flex; align-items: center; }
+@container editor (max-width: 780px) {
+  .tools { margin: 14px 14px 0; gap: 6px; }
+}
+@container editor (max-width: 710px) {
+  .tools > .arrange { padding-inline: 10px; }
+  .arrange span { display: none; }
+}
+@container editor (max-width: 650px) {
+  .selection .key-hint { display: none; }
+  .tools:has(.scene-tools)::after { content: ""; order: 1; width: 100%; margin-block: -3px; }
+  .scene-tools, .tools:has(.scene-tools) .zoom { order: 2; }
+  .tools > .arrange, .tools > .icon-button { margin-left: auto; }
+  .light-settings { left: -116px; right: auto; }
+  .model-credit { text-align: center; }
+}
+@container editor (410px <= width <= 650px) {
+  .arrange span { display: inline; }
+}
+@container editor (max-width: 360px) {
+  .modes button { padding-inline: 7px; min-width: 36px; }
+  .tools { margin-inline: 8px; }
+  .zoom .icon-button { width: 36px; }
+}

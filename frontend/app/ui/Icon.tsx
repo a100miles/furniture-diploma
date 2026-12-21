@@ -16,6 +16,8 @@ const paths = {
   search: "M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.3 15.3 21 21",
   check: "m4 12 5 5L20 6",
   arrange: "M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z",
+  brush: "M9 13c1-3 8-11 11-11a1 1 0 0 1 1 1c0 3-7 10-10 12M9 13c-3-1-5 1-5 4 0 2-1 3-2 4 5 1 10-1 9-6z",
+  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5",
 };
 
 type Glyph = keyof typeof paths;

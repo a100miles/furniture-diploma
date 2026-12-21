@@ -1,15 +1,15 @@
 import { useEffect, useMemo } from "react";
 import { Color, DoubleSide, Float32BufferAttribute, PlaneGeometry } from "three";
-import type { Door, Wall } from "../../../src/lib/types";
+import type { Door } from "../../../src/lib/types";
 import { DOOR_HEIGHT, wallLength, wallPieces, type PlannerRoom, type Window } from "../../services/openings";
-import { contactShadow, oakFloor } from "./textures";
+import { contactShadow, oakFloor, treeline } from "./textures";
+import { casement, frame, type Point } from "./windowLight";
 
-type Point = [number, number, number];
 const THICK = .12;
-const WALL = { back: "#efece1", left: "#f5f3e9" };
+const WALL = { back: "#d9e5e8", left: "#f5edda" };
 const TRIM = "#fbfaf4";
-const FRAME = "#f2efe6";
-const LEAF = "#e6d8c1";
+const FRAME = "#adc0ba";
+const LEAF = "#cfab7f";
 
 function Block({ at, size, color, shadow = false }: { at: Point; size: Point; color: string; shadow?: boolean }) {
   return (
@@ -20,20 +20,7 @@ function Block({ at, size, color, shadow = false }: { at: Point; size: Point; co
   );
 }
 
-/**
- * Local frame of a wall: x runs along the wall's inner face, z points into the room,
- * y is up. Openings store their centre in room coordinates, so the local position differs.
- */
-function frame(wall: Wall, w: number, d: number): { position: Point; rotation: number; along: (o: number) => number } {
-  switch (wall) {
-    case "back": return { position: [0, 0, 0], rotation: 0, along: o => o };
-    case "left": return { position: [0, 0, d], rotation: Math.PI / 2, along: o => d - o };
-    case "front": return { position: [w, 0, d], rotation: Math.PI, along: o => w - o };
-    case "right": return { position: [w, 0, 0], rotation: -Math.PI / 2, along: o => o };
-  }
-}
-
-/** A vertical gradient seen through an opening: sky at the top, a paler horizon below. */
+/** Soft light seen through a doorway. */
 function Backdrop({ width, height, top, bottom }: { width: number; height: number; top: string; bottom: string }) {
   const geometry = useMemo(() => {
     const plane = new PlaneGeometry(width, height);
@@ -52,7 +39,7 @@ function Glass({ width, height }: { width: number; height: number }) {
   return (
     <mesh>
       <boxGeometry args={[width, height, .008]} />
-      <meshStandardMaterial color="#cfe2ea" transparent opacity={.28} roughness={.05} metalness={.3}
+      <meshStandardMaterial color="#cfe2ea" transparent opacity={.1} roughness={.05} metalness={.3}
         depthWrite={false} side={DoubleSide} />
     </mesh>
   );
@@ -62,20 +49,18 @@ function Glass({ width, height }: { width: number; height: number }) {
  * A casement window set into the wall: outer frame, one or two opening sashes with handles,
  * a fixed top light on tall windows, glass, and a sill board on the inside.
  */
-function WindowModel({ width: span, sill, height }: Window) {
+function WindowModel(window: Window) {
+  const { width: span, sill, height } = window;
+  const sky = useMemo(treeline, []);
+  useEffect(() => () => sky.dispose(), [sky]);
   const z = -THICK / 2;
-  const leaves = span >= 1.1 ? 2 : 1;
-  const bar = .06, sash = .05;
-  const inner = span - 2 * bar;
-  const leaf = (inner - (leaves - 1) * .05) / leaves;
-  const light = height >= 1.5 ? Math.min(.45, height * .24) : 0;
-  const transom = height - bar - light - bar;
-  const h = (light ? transom : height - bar) - bar;
+  const { bar, sash, mullion, inner, leaf, light, transom, h, centres } = casement(window);
   return (
     <group position={[0, sill, 0]}>
-      <group position={[0, -.1, 0]}>
-        <Backdrop width={span + .2} height={height + .2} top="#b9d5e6" bottom="#edf3ef" />
-      </group>
+      <mesh position={[0, height / 2, -THICK]} raycast={() => {}}>
+        <planeGeometry args={[span, height]} />
+        <meshBasicMaterial map={sky} toneMapped={false} />
+      </mesh>
       <Block at={[-(span - bar) / 2, height / 2, z]} size={[bar, height, .08]} color={FRAME} />
       <Block at={[(span - bar) / 2, height / 2, z]} size={[bar, height, .08]} color={FRAME} />
       <Block at={[0, bar / 2, z]} size={[span, bar, .08]} color={FRAME} />
@@ -84,9 +69,8 @@ function WindowModel({ width: span, sill, height }: Window) {
         <Block at={[0, transom + bar / 2, z]} size={[inner, bar, .08]} color={FRAME} />
         <group position={[0, transom + bar + light / 2, z]}><Glass width={inner} height={light} /></group>
       </>}
-      {leaves === 2 && <Block at={[0, bar + h / 2, z]} size={[.05, h, .07]} color={FRAME} />}
-      {Array.from({ length: leaves }, (_, i) => {
-        const x = -inner / 2 + leaf / 2 + i * (leaf + .05);
+      {centres.length === 2 && <Block at={[0, bar + h / 2, z]} size={[mullion, h, .07]} color={FRAME} />}
+      {centres.map((x, i) => {
         return <group key={i} position={[x, bar + h / 2, z + .012]}>
           <Block at={[-(leaf - sash) / 2, 0, 0]} size={[sash, h, .06]} color={FRAME} />
           <Block at={[(leaf - sash) / 2, 0, 0]} size={[sash, h, .06]} color={FRAME} />
@@ -94,10 +78,10 @@ function WindowModel({ width: span, sill, height }: Window) {
           <Block at={[0, (h - sash) / 2, 0]} size={[leaf, sash, .06]} color={FRAME} />
           <Glass width={leaf - 2 * sash} height={h - 2 * sash} />
           {/* Handle on the meeting side. */}
-          <Block at={[(i === 0 ? 1 : -1) * (leaf / 2 - sash / 2), .05, .045]} size={[.02, .12, .02]} color="#c9c6bd" />
+          <Block at={[(i === 0 ? 1 : -1) * (leaf / 2 - sash / 2), .05, .045]} size={[.025, .12, .02]} color="#675744" />
         </group>;
       })}
-      <Block at={[0, -.015, -.01]} size={[span + .12, .03, THICK + .1]} color={TRIM} />
+      <Block at={[0, -.024, .012]} size={[span + .12, .048, THICK + .14]} color={LEAF} />
     </group>
   );
 }
@@ -107,13 +91,15 @@ function DoorModel({ width: span }: Door) {
   const leaf = span - .04;
   return (
     <group>
-      <Backdrop width={span + .2} height={DOOR_HEIGHT + .1} top="#d6d1c4" bottom="#c9c2b2" />
+      <Backdrop width={span + .2} height={DOOR_HEIGHT + .1} top="#929f98" bottom="#f7e8cc" />
       <Block at={[-(span + .07) / 2, DOOR_HEIGHT / 2, .01]} size={[.07, DOOR_HEIGHT, .02]} color={TRIM} />
       <Block at={[(span + .07) / 2, DOOR_HEIGHT / 2, .01]} size={[.07, DOOR_HEIGHT, .02]} color={TRIM} />
       <Block at={[0, DOOR_HEIGHT + .035, .01]} size={[span + .21, .07, .02]} color={TRIM} />
       <group position={[-span / 2 + .02, 0, .02]} rotation-y={-70 * Math.PI / 180}>
         <Block at={[leaf / 2, (DOOR_HEIGHT - .01) / 2, .02]} size={[leaf, DOOR_HEIGHT - .01, .04]} color={LEAF} shadow />
-        <Block at={[leaf - .07, 1, .055]} size={[.12, .025, .03]} color="#b9b4a8" />
+        {[[.48, .7], [1.45, .96]].map(([y, height]) =>
+          <Block key={y} at={[leaf / 2, y, .02]} size={[leaf - .2, height, .06]} color="#d9b88f" />)}
+        <Block at={[leaf - .105, 1, .02]} size={[.14, .03, .14]} color="#78542f" />
       </group>
     </group>
   );
@@ -123,15 +109,16 @@ function DoorModel({ width: span }: Door) {
 function FloorMark({ kind, width: span }: { kind: "door" | "window"; width: number }) {
   return kind === "window" ? (
     <group>
-      <Block at={[0, .012, .03]} size={[span, .024, .06]} color="#9fc3d3" />
+      <Block at={[0, .012, .03]} size={[span, .024, .075]} color="#5690ad" />
     </group>
   ) : (
     <group position={[0, .006, 0]}>
-      <mesh rotation-x={-Math.PI / 2} position={[-span / 2, 0, 0]} raycast={() => {}}>
-        <ringGeometry args={[span - .025, span, 32, 1, -Math.PI / 2, Math.PI / 2]} />
-        <meshBasicMaterial color="#8c8f83" side={DoubleSide} />
-      </mesh>
-      <Block at={[-span / 2 + .02, .01, span / 2]} size={[.03, .02, span]} color="#8c8f83" />
+      {Array.from({ length: 10 }, (_, i) =>
+        <mesh key={i} rotation-x={-Math.PI / 2} position={[-span / 2, 0, 0]} raycast={() => {}}>
+          <ringGeometry args={[span - .034, span, 4, 1, -Math.PI / 2 + i * Math.PI / 20, .095]} />
+          <meshBasicMaterial color="#605f51" side={DoubleSide} toneMapped={false} />
+        </mesh>)}
+      <Block at={[-span / 2 + .02, .01, span / 2]} size={[.045, .02, span]} color="#656352" />
     </group>
   );
 }

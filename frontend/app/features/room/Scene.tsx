@@ -1,6 +1,7 @@
-import { Canvas, useLoader, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Line } from "@react-three/drei/core/Line";
+import { Canvas, createPortal, useFrame, useLoader, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Box3, Mesh, type Object3D, OrthographicCamera, Plane, Vector3 } from "three";
+import { Box3, Mesh, type Object3D, OrthographicCamera, Plane, Scene as Overlay, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { PlacedItem, Room } from "../../../src/lib/types";
 import type { Product } from "../../services/catalog";
@@ -9,6 +10,9 @@ import { fit, genericFor, modelUrl, type GenericIndex, type GenericModel } from 
 import { createModel } from "./model";
 import { Shell } from "./Shell";
 import { contactShadow } from "./textures";
+import { Daylight } from "./Daylight";
+import { createWatercolor } from "./watercolor";
+import type { LightAngles, Point } from "./windowLight";
 
 const ground = new Plane(new Vector3(0, 1, 0), 0);
 type Hit = ThreeEvent<PointerEvent>;
@@ -122,22 +126,55 @@ function Piece({ item, editor, invalid, models, onFail }: {
   );
 }
 
-export default function Scene({ editor, zoom, models = {}, onFail = () => {} }: {
+/** Keep catalogue footprints sharp and legible on top of both render styles. */
+function RoomRender({ editor, watercolor }: { editor: Editor; watercolor: boolean }) {
+  const overlay = useMemo(() => new Overlay(), []);
+  const paint = useMemo(() => watercolor ? createWatercolor() : null, [watercolor]);
+  const invalidate = useThree(state => state.invalidate);
+  useLayoutEffect(() => {
+    invalidate();
+    return () => paint?.dispose();
+  }, [invalidate, paint]);
+  useFrame(({ gl, scene, camera }) => {
+    if (paint) paint.render(gl, scene, camera);
+    else gl.render(scene, camera);
+    if (!overlay.children.length) return;
+    const clear = gl.autoClear;
+    gl.autoClear = false;
+    gl.render(overlay, camera);
+    gl.autoClear = clear;
+  }, 1);
+  return createPortal(<>
+    {editor.project.items.map((item, i) => {
+      const invalid = editor.conflicts.has(i);
+      if (!invalid && editor.selected?.uid !== item.uid) return null;
+      const product = editor.products[item.item_id];
+      const x = product.width / 2, z = product.depth / 2;
+      const points: Point[] = [[-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z], [-x, 0, -z]];
+      return <group key={item.uid} position={[item.x, .01, item.z]} rotation-y={-item.rotation * Math.PI / 180}>
+        <Line points={points} color="#fffdf3" lineWidth={4} depthTest={false} toneMapped={false} />
+        <Line points={points} color={invalid ? "#bd361b" : "#255a38"} lineWidth={2.3}
+          depthTest={false} toneMapped={false} renderOrder={1} />
+      </group>;
+    })}
+  </>, overlay);
+}
+
+export default function Scene({ editor, zoom, models = {}, onFail = () => {}, watercolor, angles }: {
   editor: Editor; zoom: number; models?: GenericIndex; onFail?: (asset: string) => void;
+  watercolor: boolean; angles: LightAngles;
 }) {
   const { room, items } = editor.project;
   const [angle, setAngle] = useState(.65);
   const orbit = useRef<number | null>(null);
-  const span = Math.max(room.width, room.length, room.height);
   return (
     <Canvas orthographic shadows frameloop="demand" dpr={[1, 2]} camera={{ far: 250 }}
       onPointerMissed={() => editor.select(null)}>
       <FitCamera room={room} zoom={zoom} angle={angle} />
-      <hemisphereLight color="#fffdf7" groundColor="#e0cbb9" intensity={1.9} />
-      <directionalLight position={[span, 2 * span, span * .35]} intensity={1.55} castShadow
-        shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-normalBias={.008}
-        shadow-camera-left={-span * 1.5} shadow-camera-right={span * 1.5}
-        shadow-camera-top={span * 1.5} shadow-camera-bottom={-span * 1.5} shadow-camera-far={span * 4} />
+      <RoomRender editor={editor} watercolor={watercolor} />
+      <hemisphereLight color="#fffdf7" groundColor="#e3d9cf" intensity={2.05} />
+      <directionalLight position={[1, 2, .55]} intensity={1.18} />
+      <Daylight room={room} angles={angles} />
       <group
         onPointerDown={event => {
           capture(event);

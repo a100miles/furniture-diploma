@@ -17,6 +17,10 @@ Start with an empty room. Dimensions accept 1–50 metres. Choose a category or 
 
 Select a product for details or use its plus button. Drag a piece in 3D or 2D, or select it in the room list and use the arrow keys. Each step moves 5 cm, or 25 cm while holding Shift. R rotates a quarter turn, Delete removes the piece and Escape clears selection. Overlapping pieces are flagged. WebGL 2 enables the 3D view. The floor plan works without it.
 
+**Watercolor** starts on in 3D. Use the brush button to switch it off or back on for either Simple or Detailed furniture. This browser remembers the choice. Selection and conflict outlines are drawn after the watercolor effect. Both views use catalogue dimensions for placement.
+
+With at least one window, open **Window light** using the sun button. **Direction** turns the rays relative to each windowed wall. **Height** raises or lowers the light, and **Reset** restores the initial angles. These angles last until the planner reloads. Editing panes or moving furniture changes the light and shadows, including for windows on the cutaway walls. This is an illustrative preview with one light per windowed wall.
+
 With the AI service connected, describe what you need in English or Russian, such as “a beige sofa and a coffee table under 300 000 tenge”. The panel shows loading, clarifying questions, empty results and errors. Results are real catalogue listings with verified dimensions, prices, reasons and a store link. **Add set to room** places a set that was checked together. A single piece goes to its suggested spot if it is still free. The search bar switches between AI search and the demo catalogue.
 
 **Save project** writes one room, budget, style and placements to this browser for the current origin. Real products are saved as snapshots of their listing, including the date their price was collected. Saves from earlier versions still load. Reopening the planner restores that snapshot. Later saves replace it. Unsaved edits disappear on reload.

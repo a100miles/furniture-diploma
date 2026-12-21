@@ -4,10 +4,46 @@ import type { Editor } from "../../state/useProject";
 import { Icon, IconButton } from "../../ui/Icon";
 import { FloorPlan } from "./FloorPlan";
 import { ATTRIBUTION, LICENSE_URL, genericFor, useGenericModels } from "./generic";
+import { defaultLight, type LightAngles } from "./windowLight";
 import "./workspace.css";
 
 const Scene = lazy(() => import("./Scene"));
 const supports3D = Boolean(document.createElement("canvas").getContext("webgl2"));
+const watercolorKey = "aula.watercolor";
+
+function LightControls({ angles, change }: { angles: LightAngles; change: (next: LightAngles) => void }) {
+  const [open, setOpen] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(event: PointerEvent) {
+      if (!container.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+  return <div className="daylight" ref={container}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+    onKeyDown={event => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setOpen(false);
+        container.current?.querySelector("button")?.focus();
+      }
+    }}>
+    <IconButton icon="sun" label="Window light" aria-expanded={open} onClick={() => setOpen(!open)} />
+    {open && <div className="light-settings" role="group" aria-label="Window light">
+      <div><strong>Window light</strong><button onClick={() => change(defaultLight)}>Reset</button></div>
+      {(["direction", "elevation"] as const).map(key =>
+        <label key={key}>
+          {key === "direction" ? "Direction" : "Height"} <span aria-hidden="true">{angles[key]}°</span>
+          <input type="range" min={key === "direction" ? -55 : 15} max={key === "direction" ? 55 : 80}
+            value={angles[key]} aria-valuetext={`${angles[key]} degrees`}
+            onChange={event => change({ ...angles, [key]: event.target.valueAsNumber })} />
+        </label>)}
+    </div>}
+  </div>;
+}
 
 function useEditingKeys(editor: Editor) {
   useEffect(() => {
@@ -65,6 +101,14 @@ export function Workspace({ editor, showPanel }: { editor: Editor; showPanel: Re
   const [view, setView] = useState(supports3D ? "3D" : "2D");
   const [zoom, setZoom] = useState(1);
   const [reset, setReset] = useState(0);
+  const [angles, setAngles] = useState(defaultLight);
+  const [watercolor, setWatercolor] = useState(() => {
+    try { return localStorage.getItem(watercolorKey) !== "off"; } catch { return true; }
+  });
+  function toggleWatercolor() {
+    setWatercolor(!watercolor);
+    try { localStorage.setItem(watercolorKey, watercolor ? "off" : "on"); } catch { /* private mode */ }
+  }
   const { selected, project: { items, room } } = editor;
   const models = useGenericModels();
   useEditingKeys(editor);
@@ -88,10 +132,18 @@ export function Workspace({ editor, showPanel }: { editor: Editor; showPanel: Re
             title={detailed ? "Generic 3D models at each product's real size" : "Simple shapes in the listed colour"}>
             {label}</button>)}
         </div>}
+        {view === "3D" && <div className="scene-tools">
+          <button className="paint-toggle" aria-pressed={watercolor} onClick={toggleWatercolor}
+            title="Watercolor" aria-label="Watercolor">
+            <Icon name="brush" size={18} /> Watercolor
+          </button>
+          {!!room.windows?.length && <LightControls angles={angles} change={setAngles} />}
+        </div>}
         {aiUrl && items.length > 0 && <button className="arrange" onClick={arranging.arrange}
+          aria-label={arranging.busy ? "Arranging…" : "Arrange"}
           disabled={arranging.busy}
           title="Place every piece again by the planner’s layout rules: walls, walkways, doors, windows and pairings such as sofa and coffee table. No language model is used.">
-          <Icon name="arrange" size={18} /> {arranging.busy ? "Arranging…" : "Arrange"}</button>}
+          <Icon name="arrange" size={18} /> <span>{arranging.busy ? "Arranging…" : "Arrange"}</span></button>}
         <div className="zoom">
           <IconButton icon="minus" label="Zoom out" disabled={zoom <= .6}
             onClick={() => setZoom(n => Math.max(.6, n - .2))} />
@@ -101,10 +153,18 @@ export function Workspace({ editor, showPanel }: { editor: Editor; showPanel: Re
         </div>
         {showPanel}
       </div>
-      <div className="viewport" role="group" aria-label={`${view} room, ${room.width} by ${room.length} metres, ${items.length} pieces`}>
-        {view === "3D" ? <Suspense fallback={<p className="loading" role="status">Preparing 3D view…</p>}>
-          <Scene key={reset} zoom={zoom} editor={editor} models={shown} onFail={models.fail} />
-        </Suspense> : <FloorPlan zoom={zoom} editor={editor} />}
+      <div className="stage">
+        <div className="viewport" role="group" aria-label={`${view} room, ${room.width} by ${room.length} metres, ${items.length} pieces`}>
+          {view === "3D" ? <Suspense fallback={<p className="loading" role="status">Preparing 3D view…</p>}>
+            <Scene key={reset} zoom={zoom} editor={editor} models={shown} onFail={models.fail}
+              watercolor={watercolor} angles={angles} />
+          </Suspense> : <FloorPlan zoom={zoom} editor={editor} />}
+        </div>
+        <div className="feedback" role="status">
+          {editor.message && <p>{editor.message}
+            {editor.canUndoArrangement && <button className="undo" onClick={editor.undoArrangement}>Undo</button>}</p>}
+          {warning && <p className="warning">{warning}</p>}
+        </div>
       </div>
       {credited && <p className="model-credit">
         {generic ? <span title={`Model: ${generic.name}`}>
@@ -114,11 +174,6 @@ export function Workspace({ editor, showPanel }: { editor: Editor; showPanel: Re
           target="_blank" rel="noreferrer">ABO</a> © Amazon.com,{" "}
         <a href={LICENSE_URL} target="_blank" rel="noreferrer">CC BY 4.0</a>, scaled
       </p>}
-      <div className="feedback" role="status">
-        {editor.message && <p>{editor.message}
-          {editor.canUndoArrangement && <button className="undo" onClick={editor.undoArrangement}>Undo</button>}</p>}
-        {warning && <p className="warning">{warning}</p>}
-      </div>
       <div className="selection">
         {Boolean(items.length) && <select aria-label="Select furniture in the room" value={selected?.uid ?? ""}
           onChange={event => editor.select(event.target.value || null)}>
