@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
+import { STYLES, type Style } from "../../../src/lib/types";
 import type { Product } from "../../services/catalog";
 import { serviceCategory, type ListingCategory } from "../../services/listing";
 
 /**
  * Generic 3D models from Amazon Berkeley Objects (CC BY 4.0), installed by
- * `npm run models` into public/models. One or two per category; the planner
- * uses the one whose proportions are closest to the product and scales it to
+ * `npm run models` into public/models. The planner uses style and proportions to
+ * select a model and scales it to
  * the product's catalogue width, height and depth. It shows the kind of piece
  * at the right size, never the product itself. ABO models face +z and stand on y = 0.
  */
@@ -17,6 +18,7 @@ export interface GenericModel {
   file: string;
   page: string;
   license: string;
+  styles?: Style[];
 }
 export type GenericIndex = Partial<Record<ListingCategory, GenericModel[]>>;
 
@@ -31,6 +33,7 @@ function valid(m: Partial<GenericModel> | null): m is GenericModel {
     typeof m.name === "string" && Array.isArray(m.size) && m.size.length === 3 &&
     m.size.every(v => Number.isFinite(v) && v > .05 && v < 5) &&
     typeof m.page === "string" && m.page.startsWith("https://amazon-berkeley-objects.s3.amazonaws.com/") &&
+    (!m.styles || Array.isArray(m.styles) && m.styles.every(s => STYLES.includes(s))) &&
     m.license === "CC BY 4.0");
 }
 
@@ -53,10 +56,12 @@ export function distortion(model: GenericModel, size: { width: number; height: n
   return Math.abs(Math.log(size.width / w)) + Math.abs(Math.log(size.height / h)) + Math.abs(Math.log(size.depth / d));
 }
 
-/** The category's model that needs the least stretching for this product. */
-export function genericFor(product: Product, index: GenericIndex): GenericModel | undefined {
+/** Prefer the room style, then the product style. Choose the closest size among matches. */
+export function genericFor(product: Product, index: GenericIndex, style: Style | "" = ""): GenericModel | undefined {
   const list = index[serviceCategory(product)] ?? [];
-  return list.reduce<GenericModel | undefined>((best, m) =>
+  const preferred = style || product.styles[0];
+  const matches = list.filter(model => model.styles?.includes(preferred));
+  return (matches.length ? matches : list).reduce<GenericModel | undefined>((best, m) =>
     !best || distortion(m, product) < distortion(best, product) ? m : best, undefined);
 }
 

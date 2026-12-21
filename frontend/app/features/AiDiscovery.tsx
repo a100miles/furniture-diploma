@@ -91,7 +91,7 @@ function Details({ offer, back, add, close, left }: {
       <button className="primary" onClick={add}><Icon name="plus" size={18} /> Add to room</button>
       <a className="store-link" href={listing.url} target="_blank" rel="noopener noreferrer">View on {store} ↗</a>
       <p className="note">Real listing from the {store} snapshot. Confirm price and availability with the seller.
-        The 3D model is a simplified stand-in sized from the listed dimensions.</p>
+        The generic 3D model uses the listed dimensions.</p>
     </div>
   );
 }
@@ -109,7 +109,8 @@ export function AiDiscovery({ discovery, editor, add, addSet, close }: Props) {
   }
 
   const count = offers.length;
-  const status = loading ? "Searching…" : results ? `${count} ${count === 1 ? "match" : "matches"}` : "Ready";
+  const status = loading ? "Searching…" : results ? `${count} ${count === 1 ? "match" : "matches"}`
+    : info?.ready ? "Ready" : info ? "Search unavailable" : "Checking service…";
   let body;
   if (loading) {
     body = <div className="ai-state" aria-live="polite">
@@ -133,10 +134,11 @@ export function AiDiscovery({ discovery, editor, add, addSet, close }: Props) {
       <h3>Describe what you need</h3>
       <p>For example, “a beige sofa and a coffee table under 300 000 tenge”. English and Russian work. Kazakh is experimental.</p>
       <p>Only pieces that fit the room and remaining budget are suggested.</p>
-      {blocked && <p className="warning" role="status">
+      {blocked && <><p className="warning" role="status">
         {info.index_error ?? (!info.model_available ? `The ${info.model} model isn’t running. Start the local Qwen server.`
           : `No ${store} catalogue is indexed yet. Import an authorized snapshot.`)}
-      </p>}
+      </p>
+      <button className="back" onClick={() => discovery.choose("demo")}>Use the demo catalogue</button></>}
     </div>;
   } else if (results.status === "clarify") {
     body = <div className="ai-state question">

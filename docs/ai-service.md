@@ -18,7 +18,7 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | FastAPI endpoints | ✅ Implemented | Health, model health, recommendations, catalogue, product lookup, layout |
 | Frontend integration | ✅ Implemented | AI panel, real products in 3D, 2D, editor and saves |
 | Doors and windows in the planner | ✅ Implemented | Edited per wall, drawn in 3D and 2D, enforced by the planner and the service (§9) |
-| Automatic arrangement | ✅ Implemented | **Arrange** lays out every piece through `/v1/layout`, no language model, with Undo (§9) |
+| Automatic arrangement | ✅ Implemented | **Arrange** lays out every piece through `/v1/layout`, with optional Qwen instructions and Undo (§9) |
 | Catalogue without AI | ✅ Implemented | Browse the marketplace snapshot by semantic search, no Qwen call (§9) |
 | Market.kz catalogue | ⛔ Blocked | Adapter ready. No authorized export yet (see §6) |
 | Mebel.kz catalogue | ✅ Development source, opt-in | `AULA_SOURCE=mebel_kz`, 4,084 products |
@@ -26,7 +26,7 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | SIMMC Furniture, SIMMC 2.0 | ✅ Partial | 40 turns each indexed |
 | 3D-FRONT, 3D-FUTURE, InstructScene | ⛔ Not used | Team decision: replaced by ProcTHOR-10K (layouts) and ABO (3D models). Adapters removed (§6) |
 | Generic 3D models in the planner | ✅ Implemented, opt-out | 15 Amazon Berkeley Objects models (CC BY 4.0) for all 10 categories, scaled to catalogue sizes, labelled and credited (§9) |
-| Spatial wishes ("next to the window") | 📋 Planned | Extracted and shown, not enforced |
+| Spatial wishes ("next to the window") | ✅ Implemented | Soft preferences during placement |
 | LoRA/QLoRA fine-tuning, model evaluation | 📋 Planned | See §11 |
 
 ## 2. Architecture
@@ -144,7 +144,7 @@ No dataset is called integrated unless its records were processed. Counts are re
 | **ProcTHOR-10K** | Apache-2.0 (`allenai/procthor-10k` and `allenai/procthor`). Houses at commit `4391935`, asset sizes from `asset-database.json` at commit `53d5bd4` | All 10,000 houses, 33,590 rooms (14,446 bedrooms, 10,714 living rooms, 6,435 kitchens, 1,995 bathrooms), none rejected | ✅ Implemented. 104 pair patterns, plus spacing statistics (§7). **Procedurally generated** houses, labelled as such |
 | **SIMMC Furniture** (SIMMC 1.0) | `CC-BY-NC-SA-4.0` | 40 turns indexed. The local dev file holds 4,827 usable furniture turns | ✅ Partial. Human-collected (Wizard-of-Oz) dialogues |
 | **SIMMC 2.0** | `CC-BY-NC-SA-4.0` | 40 turns indexed. The local devtest file holds 2,060 usable furniture turns | ✅ Partial. Simulated dialogues paraphrased by humans. Fashion dialogues are skipped |
-| **Amazon Berkeley Objects (ABO)** | CC BY 4.0, attribution "Amazon.com". Listings and 3D model metadata from the public S3 bucket | 15 GLB models (about 26 MB) picked from the 7,953 objects with 3D models | ✅ Generic 3D models in the planner (§9). Not indexed: ABO products are Amazon's, not Kazakhstan listings |
+| **Amazon Berkeley Objects (ABO)** | CC BY 4.0, attribution "Amazon.com". Listings and 3D model metadata from the public S3 bucket | 35 GLB models (about 93 MB) picked from the 7,953 objects with 3D models | ✅ Generic 3D models in the planner (§9). Not indexed: ABO products are Amazon's, not Kazakhstan listings |
 | **3D-FRONT, 3D-FUTURE, InstructScene** | 3D-FRONT and 3D-FUTURE need an approved application; InstructScene is derived from them | — | ⛔ Not used, by team decision. Replaced by ProcTHOR-10K and ABO. The adapters, fetch script and fixtures were removed; Git history keeps them |
 
 **Licence consequence.** SIMMC and SIMMC 2.0 are non-commercial (CC-BY-NC-SA-4.0). They are suitable for this diploma research. A commercial launch would need to remove them from the index or obtain other permission. ProcTHOR-10K (Apache-2.0) and ABO (CC BY 4.0, with attribution) allow commercial use. The catalogue and project guidance are unaffected.
@@ -202,7 +202,8 @@ Base URL: `http://127.0.0.1:8001` by default. Interactive documentation is serve
 | `POST /v1/recommendations` | Natural-language recommendation (below) |
 | `GET /v1/catalog?q=&category=&max_price=&limit=` | Semantic catalogue search in the configured source |
 | `GET /v1/products/{source}:{external_id}` | Exact product lookup, for example to refresh a saved project |
-| `POST /v1/layout` | Place catalogue products, or pieces given by size and kind, in the current room. No language model involved |
+| `POST /v1/layout` | Place catalogue products, or pieces given by size and kind, in the current room. Optional `instructions` invoke Qwen for soft preferences |
+| `POST /v1/plan` | Recommend and lay out supplied demo options for a confirmed room, budget and text brief |
 
 ### `POST /v1/recommendations`
 
@@ -280,7 +281,7 @@ Request: `{"room": {...}, "existing": [...], "product_ids": ["mebel_kz:296368"],
 | `app/features/AiDiscovery.tsx` | Loading, error, clarification, empty and result states. Reasons, sources, store link, set and single add |
 | `app/state/useProject.ts`, `edit.ts` | Product registry with samples and saved listings. `add` with a suggested spot, `addSet`, `fitsAt` |
 | `app/services/projects.ts` | Saves real-product snapshots with the project. Old saves still load |
-| `app/features/room/generic.ts` | Index of installed generic models, scaling to catalogue size, Simple/Detailed preference |
+| `app/features/room/generic.ts` | Index of installed generic models, scaling to catalogue size, Simple/ABO preference |
 | `app/services/openings.ts`, `app/features/Openings.tsx` | Doors and windows: validation, resize refit, window rule, wall holes, editor |
 | `app/state/useCatalog.ts`, `app/features/CatalogDiscovery.tsx` | Catalogue mode: `/v1/catalog` per category, room-fit filter, details and add |
 
@@ -294,26 +295,15 @@ Request: `{"room": {...}, "existing": [...], "product_ids": ["mebel_kz:296368"],
 
 **Real products in the room.** A placed listing keeps its stable ID (for example `mebel_kz:296368`), real dimensions and price. Scene, floor plan, budget and collision checks look products up in the editor's registry, not only in the sample list. Saving writes a snapshot of each listing in use, with its price and `collected_at` date, under the same storage key (`arca.sample-project.v1`). Saves without snapshots load unchanged. A save whose items reference a missing or invalid snapshot is rejected, and the planner starts empty with a message.
 
-Real products are drawn with the existing parametric models, sized from listed dimensions. The details view says so and links to the store listing.
+**Layout instructions.** The pencil next to Arrange sends optional text to Qwen. `ai/preferences.py` converts structured preferences into scores for legal candidates. Instructions can describe a wall, the centre, a corner, a window or a relationship between furniture categories. The planner cancels pending layouts when the project changes.
 
-**Generic 3D models.** `npm run models` ([`frontend/scripts/fetch-models.mjs`](../frontend/scripts/fetch-models.mjs)) downloads 15 GLB models from [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com/index.html) (about 26 MB) into `frontend/public/models/`, which Git ignores. Every file is checked against its size, the MD5 pinned in [`generic-models.json`](../frontend/scripts/generic-models.json) and the S3 ETag. The script then reads each model's bounds from the GLB and requires them to match the listed size (within 3 cm + 3%), standing on the floor. ABO models share one convention (+Y up, front towards +Z), so no per-model turn is needed; front directions were checked from side projections (sofa backrests and bed headboards at the back).
+**Floor plan analyzer.** `app/services/floorPlan.ts` detects enclosed rectangular regions and potential door gaps on a downsampled image in the browser. Review one room and supply its real width. The client sends confirmed geometry, preferences, budget and demo options to `/v1/plan`. Qwen picks sample IDs. The service checks prices, solves the layout and verifies it. The client rechecks the result before preview and supports Undo after import.
 
-| Category | ABO models |
-|----------|------------|
-| sofa | Rivet Berkshire mid-century sofa, Rivet Midtown loveseat |
-| armchair | Rivet Berkshire accent chair, Ravenna Home Eddison chair |
-| office chair | Rivet swivel desk chair |
-| coffee table | Stone & Beam Rylee coffee table |
-| desk | Rivet computer desk, Movian Inari desk |
-| bed | Stone & Beam Bateman platform bed |
-| bookshelf | Stone & Beam Rylee bookcases (wide and narrow) |
-| wardrobe | Movian Kolva sliding wardrobe, Movian Inari wardrobe |
-| TV stand | Rivet Roxmere media console |
-| nightstand | Movian Kolva bedside table |
+**Generic 3D models.** `npm run models` ([`frontend/scripts/fetch-models.mjs`](../frontend/scripts/fetch-models.mjs)) downloads 35 GLB models from [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com/index.html) (about 93 MB) into `frontend/public/models/`, which Git ignores. Every file is checked against its size, the MD5 pinned in [`generic-models.json`](../frontend/scripts/generic-models.json) and the S3 ETag. The script then reads each model's bounds from the GLB and requires them to match the listed size (within 3 cm + 3%), standing on the floor. ABO models share one convention (+Y up, front towards +Z), so no per-model turn is needed.
 
-Where a category has two models, the planner picks the one whose proportions are closest to the product's and stretches it to the product's own width, height and depth. One candidate bed was dropped after inspection because the model has slats but no mattress.
+The manifest covers sofas, armchairs, office chairs, coffee tables, desks, beds, bookshelves, wardrobes, TV stands and nightstands. Style tags are planner suggestions. The room style takes priority over the product style, and proportions determine the closest match among compatible models. Each model is fitted in its own coordinate system before positioning and rotation.
 
-These models show the kind of piece at its real footprint and height, never the product itself. When a selected piece uses one, the 3D view says "Generic model at the listed size. The real product looks different." and credits "ABO © Amazon.com, CC BY 4.0, scaled", with links to the model's listing and the licence. **Simple / Detailed** switches between generic models and the parametric shapes, which show the listed colour. The choice is remembered per browser. Loading shows the parametric shape, as does a failed load or a missing `models/index.json`; a model that fails stops being labelled as generic. Footprints, collisions and the floor plan always use catalogue dimensions, so validity never depends on the model.
+These models show the kind of piece at its real footprint and height, never the product itself. When a selected piece uses one, the 3D view says "Generic model at the listed size. The real product looks different." and credits "ABO © Amazon.com, CC BY 4.0, scaled", with links to the model's listing and the licence. **Simple / ABO** switches between generic models and the parametric shapes, which show the listed colour. The choice is remembered per browser. Loading shows the parametric shape, as does a failed load or a missing `models/index.json`; a model that fails stops being labelled as generic. Footprints, collisions and the floor plan always use catalogue dimensions, so validity never depends on the model.
 
 ## 10. Running locally
 
@@ -397,7 +387,7 @@ No formal model evaluation was carried out, as agreed for this stage: no nDCG, p
 - Market.kz has no data until an authorized export arrives. Mebel.kz is a stand-in for development only.
 - Only 40 turns from each SIMMC set are indexed. Retrieval quality from the dialogue collection is illustrative.
 - ProcTHOR houses are procedurally generated, not designed or measured Kazakhstan apartments. The medians replace hand-set constants; they are not ergonomic standards. Coffee tables and armchairs are too rare in them, so those spacings keep the prototype constants.
-- Spatial wishes and extra constraints are extracted and shown but not enforced.
+- Placement preferences are approximate. The solver enforces bounds, openings and collisions.
 - Sets use a greedy search with a budget reserve. A valid set can be missed when many cheap options fail placement (40 tries per piece).
 - Spelled-out numbers ("four by five metres") are ignored by the digit guard and planner values are used.
 - Mebel.kz lists no styles and rarely materials, so these preferences are often "not confirmed".

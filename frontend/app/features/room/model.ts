@@ -1,6 +1,29 @@
-import { BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial } from "three";
+import { Box3, BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from "three";
+import { fit } from "./generic";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Product } from "../../services/catalog";
+
+/** Measure a detached model in local coordinates. Applying transforms to a wrapper keeps
+ * the source intact and prevents previous room positions from entering the next fit. */
+export function fitModel(object: Object3D, item: Pick<Product, "width" | "height" | "depth">) {
+  const bounds = new Box3().setFromObject(object, true);
+  const placement = fit(bounds.min.toArray(), bounds.max.toArray(), item);
+  const origin = new Group();
+  origin.position.fromArray(placement.offset);
+  origin.add(object);
+  const fitted = new Group();
+  fitted.scale.fromArray(placement.scale);
+  fitted.add(origin);
+  return fitted;
+}
+
+export function genericModel(source: Object3D, item: Product) {
+  const copy = source.clone(true);
+  copy.traverse(child => {
+    if (child instanceof Mesh) child.castShadow = child.receiveShadow = true;
+  });
+  return fitModel(copy, item);
+}
 
 /** Lightweight stand-ins for GLBs, with floor-centred origins and metre units. */
 export function createModel(item: Product) {
@@ -75,5 +98,6 @@ export function createModel(item: Product) {
       box("#fffaf0", side * w / 4, .61, .41 - d / 2, w * .45, .17, .45, .085).rotation.x = .14;
     }
   }
-  return group;
+  // Fixed-size cushions, legs and handles can exceed a small listing's bounds.
+  return fitModel(group, item);
 }

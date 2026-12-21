@@ -14,6 +14,7 @@ from .config import Settings
 from .geometry import anchor, as_placed, existing_problems, order, place, verify
 from .index import Index, Unavailable
 from .lexicon import RUSSIAN
+from .preferences import INTERPRET, Preferences
 from .provider import EXPLAIN, Explanation, Provider, extract
 from .ranking import GROUPS, Candidate, rank
 from .schemas import Document, Intent, Reference, Request, Response, Result
@@ -139,7 +140,7 @@ def retrieve(index: Index, request: Request, intent: Intent, k: int, response: R
     return knowledge
 
 
-def bundle(request: Request, pieces, knowledge, remaining: int):
+def bundle(request: Request, pieces, knowledge, remaining: int, preferences=None):
     """Greedy set search that reserves the cheapest price of every later piece."""
     if any(not options for _, options in pieces):
         return []
@@ -152,7 +153,7 @@ def bundle(request: Request, pieces, knowledge, remaining: int):
         for candidate in options[:TRIES]:
             if candidate.product.price_kzt + reserve > remaining:
                 continue
-            spot = place(request.room, candidate.product, anchors, knowledge)
+            spot = place(request.room, candidate.product, anchors, knowledge, preferences=preferences)
             if spot:
                 item = as_placed(candidate.product, spot)
                 selected.append((need, candidate, spot))
@@ -165,7 +166,7 @@ def bundle(request: Request, pieces, knowledge, remaining: int):
     return selected if verify(request.room, request.existing, new).ok else []
 
 
-def individually(request: Request, ranked, knowledge, k: int, response: Response):
+def individually(request: Request, ranked, knowledge, k: int, response: Response, preferences=None):
     anchors = [anchor(i) for i in request.existing]
     selected, seen = [], set()
     for need, options in ranked:
@@ -174,7 +175,7 @@ def individually(request: Request, ranked, knowledge, k: int, response: Response
         seen.add(need.category)
         added = 0
         for candidate in options[:TRIES]:
-            spot = place(request.room, candidate.product, anchors, knowledge)
+            spot = place(request.room, candidate.product, anchors, knowledge, preferences=preferences)
             if spot and verify(request.room, request.existing, [as_placed(candidate.product, spot)]).ok:
                 selected.append((need, candidate, spot))
                 added += 1
@@ -262,9 +263,17 @@ def recommend(request: Request, index: Index, provider: Provider, cfg: Settings)
     if existing_problems(request.room, request.existing):
         response.warnings.append("Some pieces in the room overlap or block an opening. "
                                  "Suggestions avoid them, but fix the room before buying.")
-    if intent.spatial or intent.constraints or intent.existing_furniture:
-        response.warnings.append("Spatial wishes and extra constraints are not enforced yet. Check them manually. "
-                                 "Only furniture placed in the planner occupies space.")
+    preferences = None
+    if intent.spatial:
+        categories = sorted({n.category for n in intent.needs} | {p.category for p in request.existing})
+        try:
+            found = provider.generate(INTERPRET, dict(request=request.query, categories=categories), Preferences)
+            preferences = found.applicable({n.category for n in intent.needs}, set(categories), request.room)
+            response.warnings.append("Placement preferences are approximate. Check the proposed positions.")
+        except Unavailable:
+            response.warnings.append("Could not interpret the placement preferences. Using standard placement.")
+    if intent.constraints or intent.existing_furniture:
+        response.warnings.append("Check extra constraints manually. Only placed furniture occupies space.")
     knowledge = retrieve(index, request, intent, cfg.top_k, response)
     if not remaining:
         response.status = "empty"
@@ -273,14 +282,14 @@ def recommend(request: Request, index: Index, provider: Provider, cfg: Settings)
     ranked = [(need, rank(index, cfg.source, request, need, remaining, count))
               for need in sorted(intent.needs, key=lambda n: order(n.category))]
     pieces = [(need, options) for need, options in ranked for _ in range(need.quantity)]
-    selected = bundle(request, pieces, knowledge, remaining) if len(pieces) > 1 else []
+    selected = bundle(request, pieces, knowledge, remaining, preferences) if len(pieces) > 1 else []
     if selected:
         response.status = "validated_set"
     else:
         if len(pieces) > 1:
             response.warnings.append("No complete set fits together within the budget. "
                                      "These are alternatives that each fit on their own.")
-        selected = individually(request, ranked, knowledge, cfg.top_k, response)
+        selected = individually(request, ranked, knowledge, cfg.top_k, response, preferences)
         response.status = "individual" if selected else "empty"
     if selected:
         explain(provider, request, intent, knowledge, selected, response)

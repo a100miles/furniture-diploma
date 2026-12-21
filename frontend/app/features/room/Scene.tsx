@@ -1,13 +1,13 @@
 import { Line } from "@react-three/drei/core/Line";
 import { Canvas, createPortal, useFrame, useLoader, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Box3, Mesh, type Object3D, OrthographicCamera, Plane, Scene as Overlay, Vector3 } from "three";
+import { Mesh, OrthographicCamera, Plane, Scene as Overlay, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { PlacedItem, Room } from "../../../src/lib/types";
 import type { Product } from "../../services/catalog";
 import type { Editor } from "../../state/useProject";
-import { fit, genericFor, modelUrl, type GenericIndex, type GenericModel } from "./generic";
-import { createModel } from "./model";
+import { genericFor, modelUrl, type GenericIndex, type GenericModel } from "./generic";
+import { createModel, genericModel } from "./model";
 import { Shell } from "./Shell";
 import { contactShadow } from "./textures";
 import { Daylight } from "./Daylight";
@@ -55,35 +55,13 @@ class Fallback extends Component<{ fallback: ReactNode; children: ReactNode; onE
 /** A generic ABO model stretched to the product's catalogue dimensions. */
 function Generic({ model, product }: { model: GenericModel; product: Product }) {
   const gltf = useLoader(GLTFLoader, modelUrl(model));
-  // Clones share geometry and materials with the loader cache, so they are not disposed here.
-  const object = useMemo(() => {
-    const copy: Object3D = gltf.scene.clone(true);
-    copy.traverse(child => {
-      if (child instanceof Mesh) child.castShadow = child.receiveShadow = true;
-    });
-    return copy;
-  }, [gltf]);
-  const placement = useMemo(() => {
-    object.updateMatrixWorld(true);
-    const box = new Box3().setFromObject(object);
-    return fit(box.min.toArray(), box.max.toArray(), product);
-  }, [object, product]);
-  return (
-    <group scale={placement.scale}>
-      <primitive object={object} position={placement.offset} />
-    </group>
-  );
+  const object = useMemo(() => genericModel(gltf.scene, product), [gltf, product]);
+  // Geometry and materials belong to the loader cache.
+  return <primitive object={object} dispose={null} />;
 }
 
-function Piece({ item, editor, invalid, models, onFail }: {
-  item: PlacedItem; editor: Editor; invalid: boolean; models: GenericIndex; onFail: (asset: string) => void;
-}) {
-  const product = editor.products[item.item_id];
+function Simple({ product }: { product: Product }) {
   const model = useMemo(() => createModel(product), [product]);
-  const generic = genericFor(product, models);
-  const shadow = useMemo(contactShadow, []);
-  const offset = useRef<Vector3 | null>(null);
-  const selected = editor.selected?.uid === item.uid;
   useEffect(() => () => {
     model.traverse(child => {
       if (child instanceof Mesh) {
@@ -91,8 +69,20 @@ function Piece({ item, editor, invalid, models, onFail }: {
         child.material.dispose();
       }
     });
-    shadow.dispose();
-  }, [model, shadow]);
+  }, [model]);
+  return <primitive object={model} />;
+}
+
+function Piece({ item, editor, invalid, models, onFail }: {
+  item: PlacedItem; editor: Editor; invalid: boolean; models: GenericIndex; onFail: (asset: string) => void;
+}) {
+  const product = editor.products[item.item_id];
+  const simple = <Simple product={product} />;
+  const generic = genericFor(product, models, editor.project.style);
+  const shadow = useMemo(contactShadow, []);
+  const offset = useRef<Vector3 | null>(null);
+  const selected = editor.selected?.uid === item.uid;
+  useEffect(() => () => shadow.dispose(), [shadow]);
 
   return (
     <group position={[item.x, 0, item.z]} rotation-y={-item.rotation * Math.PI / 180}
@@ -108,12 +98,12 @@ function Piece({ item, editor, invalid, models, onFail }: {
         if (next) editor.move(item, next.x, next.z);
       }}
       onPointerUp={() => { offset.current = null; }}>
-      {generic ? <Fallback key={generic.id} fallback={<primitive object={model} />}
+      {generic ? <Fallback key={generic.id} fallback={simple}
         onError={() => onFail(generic.id)}>
-        <Suspense fallback={<primitive object={model} />}>
+        <Suspense fallback={simple}>
           <Generic model={generic} product={product} />
         </Suspense>
-      </Fallback> : <primitive object={model} />}
+      </Fallback> : simple}
       <mesh rotation-x={-Math.PI / 2} position-y={.005} raycast={() => {}}>
         <planeGeometry args={[product.width * 1.45, product.depth * 1.45]} />
         <meshBasicMaterial map={shadow} transparent depthWrite={false} />

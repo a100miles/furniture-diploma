@@ -120,3 +120,61 @@ def test_layout_arranges_pieces_given_by_size_and_kind(client):
                                   {"pieces": [{"id": "a", "category": "lamp", "width": 1, "depth": 1, "height": 1}]}])
 def test_layout_rejects_empty_duplicate_or_unknown_pieces(client, body):
     assert client.post("/v1/layout", json={"room": ROOM, **body}).status_code == 422
+
+
+class LayoutProvider:
+    def __init__(self, **extra):
+        self.extra = extra
+
+    def generate(self, task, data, schema):
+        return schema.model_validate(dict(open_center=False, wishes=[
+            dict(category="sofa", location="right_wall", relation="none", target=None),
+            dict(category="coffee_table", location="any", relation="in_front_of", target="sofa"),
+        ], **self.extra))
+
+
+def test_instruction_prioritizes_the_requested_wall_but_respects_door_and_bounds(client):
+    api.app.dependency_overrides[api.get_provider] = lambda: LayoutProvider()
+    pieces = [dict(id="table", category="coffee_table", width=1., depth=.55, height=.44),
+              dict(id="seat", category="sofa", width=1.8, depth=.8, height=.85)]
+    room = dict(width=5., length=5., height=2.7, doors=[dict(wall="right", width=1., offset=2.5)])
+    data = client.post("/v1/layout", json=dict(room=room, pieces=pieces,
+                       instructions="Sofa on the right with the coffee table in front.")).json()
+    assert data["status"] == "validated_set"
+    sofa, table = data["placements"]
+    assert sofa["item_id"] == "seat" and sofa["rotation"] == 90
+    assert sofa["x"] == pytest.approx(4.6)
+    assert .9 <= sofa["z"] <= 4.1 and abs(sofa["z"] - 2.5) >= 1.4 - 1e-6
+    assert table["x"] < sofa["x"] and abs(table["z"] - sofa["z"]) < .11
+
+
+def test_plan_checks_model_choices_prices_and_room_size(client):
+    api.app.dependency_overrides[api.get_provider] = lambda: LayoutProvider(
+        style="loft", choices=["fake", "sofa", "sofa", "large"])
+    options = [dict(id="sofa", name="Sample", finish="Oak", price_kzt=150000, styles=["loft"],
+                    category="sofa", width=2., depth=.8, height=.8),
+               dict(id="large", name="Large", finish="Wood", price_kzt=5000, styles=[],
+                    category="bed", width=4.8, depth=4.7, height=.9)]
+    data = client.post("/v1/plan", json=dict(room=ROOM, instructions="Loft seating",
+                       budget=160000, options=options)).json()
+    assert data["style"] == "loft" and data["status"] == "partial"
+    assert [p["item_id"] for p in data["placements"]] == ["sofa"]
+    assert data["unplaced"] == ["large"] and len(data["warnings"]) == 2
+
+
+def test_quick_layout_never_calls_qwen_and_unrelated_instructions_do_not_move_items(client):
+    body = dict(room=ROOM, pieces=[dict(id="s", category="desk", width=1.25, depth=.6, height=.75)])
+    assert client.post("/v1/layout", json=body).json()["status"] == "validated_set"
+    api.app.dependency_overrides[api.get_provider] = lambda: LayoutProvider()
+    assert client.post("/v1/layout", json={**body, "instructions": "Move the sofa."}).status_code == 422
+
+
+def test_plan_places_repeated_samples_as_separate_non_overlapping_pieces(client):
+    api.app.dependency_overrides[api.get_provider] = lambda: LayoutProvider(style=None, choices=["stand", "stand"])
+    options = [dict(id="stand", name="Night", finish="Oak", price_kzt=20000, styles=[],
+                    category="nightstand", width=.45, depth=.4, height=.55)]
+    data = client.post("/v1/plan", json=dict(room=ROOM, instructions="Two nightstands",
+                       budget=50000, options=options)).json()
+    assert data["status"] == "validated_set" and [p["item_id"] for p in data["placements"]] == ["stand", "stand"]
+    a, b = data["placements"]
+    assert (a["x"], a["z"]) != (b["x"], b["z"])

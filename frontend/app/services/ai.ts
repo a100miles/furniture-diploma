@@ -1,5 +1,6 @@
-import type { Placement } from "../../src/lib/types";
-import type { Category, Product } from "./catalog";
+import { STYLES, type Placement, type Style } from "../../src/lib/types";
+import { products as demo, samples, type Category, type Product } from "./catalog";
+import { fitsAt } from "../state/edit";
 import { listingCategories, listingProduct, serviceCategory, type Listing, type Store } from "./listing";
 import { serviceRoom } from "./openings";
 import type { Project } from "./projects";
@@ -124,21 +125,49 @@ export interface Arranged extends Placement { relationships: string[] }
 export const ARRANGE_LIMIT = 30;
 
 /**
- * Lays out every piece in the room again with the service's placement rules (no language model).
+ * Qwen interprets optional preferences. The solver owns the coordinates.
  * Pieces go by size and kind, so demo samples and marketplace products are arranged alike.
  */
-export async function arrangeRoom(project: Project, products: Record<string, Product>, signal: AbortSignal) {
+export async function arrangeRoom(project: Project, products: Record<string, Product>, signal: AbortSignal,
+  instructions = "") {
   const pieces = project.items.map(({ uid, item_id }) => {
     const item = products[item_id];
     return { id: uid, category: serviceCategory(item), width: item.width, depth: item.depth, height: item.height };
   });
   const data = await call<{ placements: Arranged[]; unplaced: string[]; warnings: string[] }>("layout", signal,
-    { room: serviceRoom(project.room), pieces });
+    { room: serviceRoom(project.room), pieces, instructions: instructions.trim() || undefined });
   const uids = new Set(pieces.map(p => p.id));
   const valid = Array.isArray(data.placements) && Array.isArray(data.unplaced) && data.placements.every(p =>
     uids.has(p.item_id) && [p.x, p.z].every(Number.isFinite) && [0, 90, 180, 270].includes(p.rotation));
   if (!valid) throw new ServiceError("The AI service returned an unexpected layout.");
   return { placements: data.placements, unplaced: data.unplaced.filter(id => uids.has(id)) };
+}
+
+/** Only confirmed measurements and the user's brief leave the browser. */
+export async function furnishPlan(project: Project, instructions: string, signal: AbortSignal) {
+  const options = samples.map(p => ({
+    id: p.id, name: p.name, category: serviceCategory(p), styles: p.styles, finish: p.finish,
+    width: p.width, depth: p.depth, height: p.height, price_kzt: p.price,
+  }));
+  const data = await call<{ placements: Arranged[]; unplaced: string[]; style: Style | null; warnings: string[] }>(
+    "plan", signal, { room: serviceRoom(project.room), instructions, options, budget: project.budget,
+      style: project.style || null });
+  if (!Array.isArray(data.placements) || !data.placements.length) {
+    throw new ServiceError("No sample pieces fit this request. Check the budget, dimensions and furniture list.");
+  }
+  const items: Project["items"] = [];
+  let total = 0;
+  for (const spot of data.placements) {
+    const item = demo[spot.item_id];
+    if (!item || !fitsAt(item, spot, project.room, items, demo) || total + item.price > project.budget) {
+      throw new ServiceError("The proposed plan failed its size or budget checks. Try fewer pieces.");
+    }
+    total += item.price;
+    items.push({ uid: crypto.randomUUID(), item_id: item.id, x: spot.x, z: spot.z, rotation: spot.rotation });
+  }
+  const style = data.style && STYLES.includes(data.style) ? data.style : project.style;
+  const warnings = [...data.warnings, ...data.unplaced.map(id => `${demo[id]?.name ?? "A piece"} didn’t fit.`)];
+  return { plan: { ...project, items, style }, total, warnings };
 }
 
 const plainWords: Record<Category, string> = {

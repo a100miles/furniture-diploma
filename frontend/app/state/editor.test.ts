@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { invalidIndices } from "../../src/lib/geometry";
 import { products, sampleRecommendations, samples } from "../services/catalog";
 import { emptyProject, readProject } from "../services/projects";
-import { newItem, position } from "./edit";
+import { arranged, newItem, position } from "./edit";
 
 const { room } = emptyProject;
 const sofa = newItem(products.oslo, room, [], "first")!;
@@ -26,7 +26,7 @@ describe("sample catalog", () => {
   });
 
   it("checks ceiling height and considers both orientations", () => {
-    const small = { ...room, width: 1, length: 2.2, height: 1.5 };
+    const small = { width: 1, length: 2.2, height: 1.5, doors: [], windows: [] };
     const matches = sampleRecommendations({ ...request, room: small });
     expect(matches).toContain(products.oslo);
     expect(matches).not.toContain(products.alma);
@@ -35,6 +35,28 @@ describe("sample catalog", () => {
 });
 
 describe("project edits", () => {
+  it("starts with a door, respects explicit door removal and never fills a blocked room", () => {
+    expect(room.doors).toHaveLength(1);
+    const bare = { ...room, doors: [], windows: [] };
+    expect(readProject(JSON.stringify({ ...emptyProject, room: bare })).room.doors).toEqual([]);
+    const tiny = { ...bare, width: 1, length: 1 };
+    expect(newItem(products.lund, tiny, [], "chair")).toBeTruthy();
+    expect(newItem(products.lund, { ...tiny, doors: [{ wall: "back", width: .9, offset: .5 }] },
+      [], "chair")).toBeNull();
+    expect(newItem(products.lund, { ...tiny, windows: [{ wall: "left", width: .9, offset: .5, height: .4, sill: .3 }] },
+      [], "chair")).toBeNull();
+  });
+
+  it("rejects out-of-bounds rotations, tall pieces, duplicate IDs and non-finite coordinates atomically", () => {
+    const spot = { item_id: sofa.uid, x: 2.5, z: 2, rotation: 90 };
+    const layout = (positions: typeof spot[]) => arranged(room, [sofa], products, positions, []);
+    for (const outside of [{ x: .4 }, { x: 4.6 }, { z: 1 }, { z: 3 }, { x: NaN }, { rotation: 45 }]) {
+      expect(layout([{ ...spot, ...outside }])).toEqual({ invalid: true });
+    }
+    expect(layout([spot, spot])).toEqual({ invalid: true });
+    expect(arranged({ ...room, height: .7 }, [sofa], products, [spot], [])).toEqual({ invalid: true });
+  });
+
   it("adds separate copies without stacking them", () => {
     const copy = newItem(products.oslo, room, [sofa], "second")!;
     expect(copy.uid).not.toBe(sofa.uid);

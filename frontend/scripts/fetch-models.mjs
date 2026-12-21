@@ -112,7 +112,7 @@ for (const [category, models] of Object.entries(manifest.models)) {
       throw new Error(`${model.id}: bounds ${size} (floor at ${min[1].toFixed(3)}) do not match the manifest ${model.size}`);
     }
     installed[category].push({
-      id: model.id, name: model.name, size, file: `${model.id}.glb`, license: "CC BY 4.0",
+      id: model.id, name: model.name, size, styles: model.styles, file: `${model.id}.glb`, license: "CC BY 4.0",
       page: "https://amazon-berkeley-objects.s3.amazonaws.com/index.html",
     });
     console.log(`${category}: ${model.id} ${status}, ${(data.length / 1e6).toFixed(1)} MB, ${size.join(" x ")} m`);

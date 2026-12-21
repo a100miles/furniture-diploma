@@ -30,6 +30,7 @@ from backend.app.layout import ORDER, Placed as Anchor, front_dir, is_valid, sco
 from backend.app.models import FurnitureItem, Placement as Spot
 from . import layout_stats
 from .datasets import ROOMS
+from .preferences import Preferences, preference_score
 from .schemas import Arranged, Document, Piece, Placed, Placement, Product, Room
 
 # Matches against_wall in backend/data/catalog.json and the frontend models.
@@ -221,25 +222,28 @@ def relationships(item: FurnitureItem, spot: Spot, placed: list[Anchor], example
 
 
 def place(room: Room, product: Product | Piece, placed: list[Anchor], examples: list[Document],
-          stats: dict | None = None) -> Placement | None:
+          stats: dict | None = None, preferences: Preferences | None = None) -> Placement | None:
     """Best-scoring valid position, or None. Never returns an unchecked placement."""
     if not fits_room(product, room):
         return None
     stats = spacing() if stats is None else stats
     item = furniture(product)
     doors, blocks = door_zones(room), exclusions(room, product.height)
-    pools = [wall_candidates(item, room), free_candidates(item, room)] if item.against_wall else [
-        free_candidates(item, room)]
+    # A requested location may require leaving the usual wall (e.g. a desk by a low sill).
+    requested = preferences and any(w.category == item.category for w in preferences.wishes)
+    pools = [wall_candidates, free_candidates] if item.against_wall else [free_candidates]
+    best = None
     for pool in pools:
-        best = None
-        for spot in pool:
+        for spot in pool(item, room):
             rect = footprint(item, spot)
             if not is_valid(room, rect, placed, blocks):
                 continue
             value = score(item, spot, rect, room, placed, doors) + prior(item, spot, rect, placed, stats)
+            if preferences:
+                value += preference_score(preferences, product.category, room, spot, rect, placed)
             if best is None or value > best[0] + 1e-9:
                 best = (value, spot)
-        if best:
+        if best and (not requested or pool is free_candidates):
             spot = best[1]
             return Placement(item_id=product.id, width=product.width, depth=product.depth, height=product.height,
                              x=spot.x, z=spot.z, rotation=solver(spot.rotation),

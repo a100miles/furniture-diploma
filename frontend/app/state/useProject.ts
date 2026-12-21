@@ -3,7 +3,7 @@ import type { Door, PlacedItem, Placement, Room, Style } from "../../src/lib/typ
 import type { Product } from "../services/catalog";
 import { conflicts as findConflicts, openingProblem, refit, type Window } from "../services/openings";
 import { catalogFor, localProjects, type Project } from "../services/projects";
-import { arranged, fitsAt, newItem, position } from "./edit";
+import { arranged, blocksDoor, fitsAt, newItem, position } from "./edit";
 
 const newUid = () => crypto.getRandomValues(new Uint32Array(2)).join("-");
 
@@ -14,8 +14,8 @@ export function useProject() {
   const [message, setMessage] = useState(initial.error);
   const [resizeError, setResizeError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  // The placements before the last automatic arrangement, while nothing else has changed.
-  const [beforeArrange, setBeforeArrange] = useState<PlacedItem[] | null>(null);
+  // A whole-room snapshot also allows undoing a floor plan import.
+  const [beforeArrange, setBeforeArrange] = useState<Project | null>(null);
   const { room, items, listings } = project;
   // Every product the room can show: the samples plus saved marketplace snapshots.
   const products = useMemo(() => catalogFor({ listings }), [listings]);
@@ -49,6 +49,10 @@ export function useProject() {
         setResizeError(`${products[item.item_id].name} won’t fit. Enter a larger dimension or remove the piece first.`);
         return false;
       }
+      if (blocksDoor(placed, next, products)) {
+        setResizeError("Move the furniture or door before resizing the room.");
+        return false;
+      }
       adjusted.push(placed);
     }
     update({ room: next, items: adjusted });
@@ -62,6 +66,13 @@ export function useProject() {
     const added: PlacedItem[] = [];
     let moved = false;
     for (const { product, spot } of entries) {
+      // A refreshed listing may share an ID with a saved snapshot. Never resize
+      // earlier copies under their existing placements while adding another.
+      const previous = catalog[product.id];
+      if (previous && placed.some(i => i.item_id === product.id) &&
+          (previous.width !== product.width || previous.depth !== product.depth || previous.height !== product.height)) {
+        return null;
+      }
       catalog[product.id] = product;
       const uid = newUid();
       const fits = spot && fitsAt(product, spot, room, placed, catalog);
@@ -108,6 +119,9 @@ export function useProject() {
       const problem = openingProblem(room, kind, o, all.filter((_, j) => j !== i).map(([, x]) => x));
       if (problem) return problem;
     }
+    if (items.some(item => blocksDoor(item, { ...room, doors }, products))) {
+      return "Move furniture out of the door swing first.";
+    }
     update({ room: { ...room, doors, windows } });
     return "";
   }
@@ -128,16 +142,28 @@ export function useProject() {
       return false;
     }
     const next = result.items;
-    const previous = items;
+    const previous = project;
     update({ items: next });
     setBeforeArrange(previous);
     setMessage(`Arranged ${next.length} ${next.length === 1 ? "piece" : "pieces"}.`);
     return true;
   }
 
+  function importPlan(plan: Project) {
+    const catalog = catalogFor(plan);
+    if (findConflicts(plan.room, plan.items, catalog).size ||
+        plan.items.some(i => catalog[i.item_id].height > plan.room.height)) return false;
+    update(plan);
+    setSelectedId(null);
+    setBeforeArrange(project);
+    setMessage("Applied the new floor plan.");
+    return true;
+  }
+
   function undoArrangement() {
     if (!beforeArrange) return;
-    update({ items: beforeArrange });
+    update(beforeArrange);
+    setSelectedId(null);
     setMessage("Arrangement undone.");
   }
 
@@ -145,6 +171,10 @@ export function useProject() {
     const next = position(item, room, x, z, rotation, products);
     if (!next) {
       setMessage("This piece is too wide to rotate. Increase the room size first.");
+      return;
+    }
+    if (blocksDoor(next, room, products)) {
+      setMessage("Keep the door swing clear.");
       return;
     }
     if (item.x === next.x && item.z === next.z && item.rotation === rotation) return;
@@ -167,7 +197,7 @@ export function useProject() {
   }
 
   return { project, products, selected, select, total, conflicts, message, resizeError, resize, add, addSet,
-    move, remove, save, setOpenings, applyArrangement, undoArrangement, canUndoArrangement: Boolean(beforeArrange),
+    move, remove, save, setOpenings, importPlan, applyArrangement, undoArrangement, canUndoArrangement: Boolean(beforeArrange),
     say: setMessage,
     isSaved: saved === project,
     setBudget: (budget: number) => update({ budget }),

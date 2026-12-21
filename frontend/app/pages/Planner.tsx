@@ -3,6 +3,7 @@ import { Wordmark } from "../ui/Wordmark";
 import { Icon, IconButton } from "../ui/Icon";
 import { Drawer } from "../ui/Drawer";
 import { Settings } from "../features/Settings";
+import { PlanAnalyzer } from "../features/PlanAnalyzer";
 import { Discovery, Search } from "../features/Discovery";
 import { AiDiscovery } from "../features/AiDiscovery";
 import { CatalogDiscovery } from "../features/CatalogDiscovery";
@@ -27,6 +28,7 @@ export default function Planner() {
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState<"setup" | "browse" | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
   const ai = useDiscovery(editor, category);
   const catalog = useCatalog(editor.project, category, ai.mode === "catalog");
   const closeDrawer = () => setDrawer(null);
@@ -37,7 +39,7 @@ export default function Planner() {
     else setCollapsed(false);
   }
 
-  const setup = <Settings editor={editor} category={category}
+  const setup = <Settings editor={editor} category={category} analyze={() => { closeDrawer(); setAnalyzing(true); }}
     filter={c => { setCategory(c); browse(); }} />;
   const close = mobile ? undefined : () => setCollapsed(true);
   // The demo catalogue stays available and is labelled as such. AI results are never mixed in.
@@ -69,6 +71,7 @@ export default function Planner() {
           </button>
         </div>
       </header>
+      {analyzing && <PlanAnalyzer editor={editor} close={() => setAnalyzing(false)} />}
       <div className="desk">
         {!mobile && <aside aria-label="Room settings">{setup}</aside>}
         <main>

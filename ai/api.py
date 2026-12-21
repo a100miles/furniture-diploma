@@ -14,7 +14,9 @@ from pydantic import ValidationError
 from .config import Settings
 from .geometry import anchor, as_placed, order, place, verify
 from .index import E5, Index, Unavailable
+from .preferences import INTERPRET, SELECT, Preferences, Selection, preferred_order
 from .provider import Qwen
+from .schemas import PlanRequest, PlanResponse
 from .schemas import Category, LayoutRequest, LayoutResponse, Product, Request, Response, Store
 from .service import recommend, reference
 
@@ -105,12 +107,8 @@ def suggestions(body: Request, index: Index = Depends(get_index), provider=Depen
 
 
 @app.post("/v1/layout", response_model=LayoutResponse)
-def layout(body: LayoutRequest, index: Index = Depends(get_index)):
-    """Place catalogue products, and pieces given by size and kind, around the current room.
-
-    No language model is involved. Pieces are how the planner rearranges a whole room,
-    demo samples included; their ids are echoed back unchanged.
-    """
+def layout(body: LayoutRequest, index: Index = Depends(get_index), provider=Depends(get_provider)):
+    """Arrange all pieces. Only a nonempty instruction invokes Qwen."""
     keys = [tuple(i.split(":", 1)) if ":" in i else (i, "") for i in body.product_ids]
     docs = index.get("catalog", keys) if keys else {}
     response = LayoutResponse(status="empty")
@@ -121,20 +119,54 @@ def layout(body: LayoutRequest, index: Index = Depends(get_index)):
         else:
             response.unplaced.append(given)
             response.warnings.append(f"{given} is not in the indexed catalogue.")
+    preferences = Preferences(wishes=[], open_center=False)
+    if body.instructions:
+        categories = {p.category for p in products}
+        targets = categories | {p.category for p in body.existing}
+        found = provider.generate(INTERPRET, dict(request=body.instructions, categories=sorted(targets)), Preferences)
+        preferences = found.applicable(categories, targets, body.room)
+        if not preferences.wishes and not preferences.open_center:
+            raise HTTPException(422, "Choose a piece and location in the room, such as ‘sofa against the back wall’.")
+    return solve(body.room, body.existing, products, index, preferences, response)
+
+
+@app.post("/v1/plan", response_model=PlanResponse)
+def floor_plan(body: PlanRequest, index: Index = Depends(get_index), provider=Depends(get_provider)):
+    """Furnish a confirmed image region with the planner's supplied demo catalogue."""
+    options = {p.id: p for p in body.options}
+    selection = provider.generate(SELECT, body.model_dump(), Selection)
+    response = PlanResponse(status="empty", style=body.style or selection.style)
+    remaining = body.budget
+    products = []
+    for key in selection.choices:
+        item = options.get(key)
+        if not item:
+            response.warnings.append("An unknown sample was omitted.")
+        elif item.price_kzt > remaining:
+            response.warnings.append(f"{item.name} exceeds the remaining budget.")
+        else:
+            products.append(item)
+            remaining -= item.price_kzt
+    categories = {p.category for p in products}
+    return solve(body.room, [], products, index, selection.applicable(categories, categories, body.room), response)
+
+
+def solve(room, existing, products, index: Index, preferences: Preferences, response: LayoutResponse):
     query = " ".join(p.category.replace("_", " ") for p in products) or "room layout"
     examples = [doc for doc, _ in index.search(query, "spatial", settings.top_k)] if products else []
     response.references = [reference(doc, snippet=True) for doc in examples]
-    anchors = [anchor(i) for i in body.existing]
+    anchors = [anchor(i) for i in existing]
     placed = []
-    for item in sorted(products, key=lambda p: order(p.category)):
-        spot = place(body.room, item, anchors, examples)
+    ordered = sorted(products, key=lambda p: order(p.category))
+    for item in preferred_order(ordered, preferences):
+        spot = place(room, item, anchors, examples, preferences=preferences)
         if spot:
             response.placements.append(spot)
             placed.append(as_placed(item, spot))
             anchors.append(anchor(placed[-1]))
         else:
             response.unplaced.append(item.id)
-    if placed and not verify(body.room, body.existing, placed).ok:
+    if placed and not verify(room, existing, placed).ok:
         raise Unavailable("Layout failed its final validation. Nothing was placed.")
     response.status = "empty" if not placed else "partial" if response.unplaced else "validated_set"
     return response

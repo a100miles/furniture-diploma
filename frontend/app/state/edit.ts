@@ -1,7 +1,7 @@
-import { footprint, footprintSize, inside, intersects, snapInside } from "../../src/lib/geometry";
+import { doorZone, footprint, footprintSize, inside, intersects, snapInside } from "../../src/lib/geometry";
 import type { PlacedItem, Placement, Room } from "../../src/lib/types";
 import { products, type Product } from "../services/catalog";
-import { blocked, conflicts, type PlannerRoom } from "../services/openings";
+import { blocked, type PlannerRoom } from "../services/openings";
 
 /** Sample products plus any real listings in the project. Defaults to the samples. */
 export type Registry = Record<string, Product>;
@@ -15,26 +15,27 @@ export function position(item: PlacedItem, room: Room, x: number, z: number, rot
   return { ...item, x: nextX, z: nextZ, rotation };
 }
 
-export function newItem(product: Product, room: Room, items: PlacedItem[], uid: string, catalog: Registry = products) {
-  const lookup = { ...catalog, [product.id]: product };
-  const rotation = product.width > room.width || product.depth > room.length ? 90 : 0;
-  const [width, depth] = footprintSize(product, rotation);
-  const item = { uid, item_id: product.id, rotation, x: 0, z: 0 };
-  const occupied = items.map(i => footprint(lookup[i.item_id], i));
-  // Prefer the centre, then a free spot alongside an existing piece.
-  const xs = [room.width / 2, width / 2, room.width - width / 2];
-  const zs = [room.length / 2, depth / 2, room.length - depth / 2];
-  for (const other of items) {
-    const [w, d] = footprintSize(lookup[other.item_id], other.rotation);
-    xs.push(other.x + (w + width) / 2 + .1, other.x - (w + width) / 2 - .1);
-    zs.push(other.z + (d + depth) / 2 + .1, other.z - (d + depth) / 2 - .1);
-  }
-  for (const z of zs) {
-    for (const x of xs) {
-      const candidate = position(item, room, x, z, rotation, lookup);
-      if (!candidate) return null;
+export function blocksDoor(item: PlacedItem, room: Room, catalog: Registry) {
+  const bounds = footprint(catalog[item.item_id], item);
+  return room.doors.some(door => intersects(bounds, doorZone(room, door)));
+}
+
+export function newItem(product: Product, room: PlannerRoom, items: PlacedItem[], uid: string, catalog: Registry = products) {
+  const occupied = [...blocked(room, product.height), ...items.map(i => footprint(catalog[i.item_id], i))];
+  for (const rotation of [0, 90]) {
+    const [width, depth] = footprintSize(product, rotation);
+    if (width > room.width || depth > room.length || product.height > room.height) continue;
+    const xs = [room.width / 2, width / 2, room.width - width / 2];
+    const zs = [room.length / 2, depth / 2, room.length - depth / 2];
+    for (const other of occupied) {
+      xs.push(other.x1 + width / 2 + .1, other.x0 - width / 2 - .1);
+      zs.push(other.z1 + depth / 2 + .1, other.z0 - depth / 2 - .1);
+    }
+    for (const z of zs) for (const x of xs) {
+      const [cx, cz] = snapInside(product, room, x, z, rotation);
+      const candidate = { uid, item_id: product.id, rotation, x: cx, z: cz };
       const bounds = footprint(product, candidate);
-      if (!occupied.some(rect => intersects(rect, bounds))) return candidate;
+      if (inside(bounds, room) && !occupied.some(rect => intersects(rect, bounds))) return candidate;
     }
   }
   return null;
@@ -46,7 +47,7 @@ export function newItem(product: Product, room: Room, items: PlacedItem[], uid: 
  * and clear of every placed piece.
  */
 export function fitsAt(product: Product, spot: Placement, room: PlannerRoom, items: PlacedItem[], catalog: Registry) {
-  if (![0, 90, 180, 270].includes(spot.rotation) || product.height > room.height) return false;
+  if (![spot.x, spot.z].every(Number.isFinite) || ![0, 90, 180, 270].includes(spot.rotation) || product.height > room.height) return false;
   const bounds = footprint(product, spot);
   return inside(bounds, room) && !blocked(room, product.height).some(zone => intersects(bounds, zone)) &&
     !items.some(i => intersects(bounds, footprint(catalog[i.item_id], i)));
@@ -61,9 +62,13 @@ export function arranged(room: PlannerRoom, items: PlacedItem[], catalog: Regist
   const spots = new Map(placements.map(p => [p.item_id, p]));
   const missing = items.filter(i => unplaced.includes(i.uid) || !spots.has(i.uid));
   if (missing.length) return { missing };
-  const next = items.map(i => {
+  if (spots.size !== items.length || placements.length !== items.length) return { invalid: true };
+  const next: PlacedItem[] = [];
+  for (const i of items) {
     const { x, z, rotation } = spots.get(i.uid)!;
-    return { ...i, x, z, rotation };
-  });
-  return conflicts(room, next, catalog).size ? { invalid: true } : { items: next };
+    const candidate = { ...i, x, z, rotation };
+    if (!catalog[i.item_id] || !fitsAt(catalog[i.item_id], candidate, room, next, catalog)) return { invalid: true };
+    next.push(candidate);
+  }
+  return { items: next };
 }

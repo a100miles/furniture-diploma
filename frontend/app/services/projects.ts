@@ -18,7 +18,10 @@ export interface Project {
   listings?: Record<string, Listing>;
 }
 
-const emptyRoom = { width: 5, length: 4, height: 2.7, doors: [] };
+const emptyRoom: PlannerRoom = {
+  width: 5, length: 4, height: 2.7,
+  doors: [{ wall: "back", offset: 4.3, width: .9 }],
+};
 export const emptyProject: Project = {
   room: { ...emptyRoom, windows: [defaultWindow(emptyRoom)] },
   budget: 600000,

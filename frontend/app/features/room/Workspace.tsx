@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { aiUrl, ARRANGE_LIMIT, arrangeRoom, ServiceError } from "../../services/ai";
 import type { Editor } from "../../state/useProject";
 import { Icon, IconButton } from "../../ui/Icon";
@@ -72,19 +72,22 @@ function useEditingKeys(editor: Editor) {
   }, [editor]);
 }
 
-/** Rearranges the whole room through the AI service's placement rules. No language model is used. */
+/** A pending result belongs to one exact room, product list and set of placements. */
 function useArrange(editor: Editor) {
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
-  async function arrange() {
+  useLayoutEffect(() => {
+    setBusy(false);
+    return () => request.current?.abort();
+  }, [editor.project]);
+  async function arrange(instructions = "") {
     const { items } = editor.project;
     if (items.length > ARRANGE_LIMIT) return editor.say(`Automatic arrangement handles up to ${ARRANGE_LIMIT} pieces.`);
     request.current?.abort();
     const controller = request.current = new AbortController();
     setBusy(true);
     try {
-      const { placements, unplaced } = await arrangeRoom(editor.project, editor.products, controller.signal);
+      const { placements, unplaced } = await arrangeRoom(editor.project, editor.products, controller.signal, instructions);
       if (!controller.signal.aborted) editor.applyArrangement(placements, unplaced);
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -113,8 +116,10 @@ export function Workspace({ editor, showPanel }: { editor: Editor; showPanel: Re
   const models = useGenericModels();
   useEditingKeys(editor);
   const arranging = useArrange(editor);
+  const prompt = useRef<HTMLDialogElement>(null);
+  const [instructions, setInstructions] = useState("");
   const shown = view === "3D" ? models.index : {};
-  const generic = selected ? genericFor(editor.products[selected.item_id], shown) : undefined;
+  const generic = selected ? genericFor(editor.products[selected.item_id], shown, editor.project.style) : undefined;
   const credited = view === "3D" && items.some(entry => genericFor(editor.products[entry.item_id], shown));
   const warning = editor.conflicts.size ? "Marked pieces overlap or block a door or window. Move them."
     : editor.total > editor.project.budget ? "The room is over budget." : "";
@@ -127,7 +132,7 @@ export function Workspace({ editor, showPanel }: { editor: Editor; showPanel: Re
           }}>{mode}</button>)}
         </div> : <p>3D needs WebGL 2. Editing in 2D.</p>}
         {view === "3D" && models.available && <div className="modes" role="group" aria-label="Furniture models">
-          {[["Simple", false], ["Detailed", true]].map(([label, detailed]) => <button key={String(label)}
+          {[["Simple", false], ["ABO", true]].map(([label, detailed]) => <button key={String(label)}
             aria-pressed={models.detailed === detailed} onClick={() => models.choose(detailed as boolean)}
             title={detailed ? "Generic 3D models at each product's real size" : "Simple shapes in the listed colour"}>
             {label}</button>)}
@@ -139,11 +144,32 @@ export function Workspace({ editor, showPanel }: { editor: Editor; showPanel: Re
           </button>
           {!!room.windows?.length && <LightControls angles={angles} change={setAngles} />}
         </div>}
-        {aiUrl && items.length > 0 && <button className="arrange" onClick={arranging.arrange}
-          aria-label={arranging.busy ? "Arranging…" : "Arrange"}
-          disabled={arranging.busy}
-          title="Place every piece again by the planner’s layout rules: walls, walkways, doors, windows and pairings such as sofa and coffee table. No language model is used.">
-          <Icon name="arrange" size={18} /> <span>{arranging.busy ? "Arranging…" : "Arrange"}</span></button>}
+        {aiUrl && items.length > 0 && <div className="arrange-tools">
+          <button className="arrange" onClick={() => arranging.arrange()} disabled={arranging.busy}
+            aria-label={arranging.busy ? "Arranging…" : "Arrange"} title="Arrange all pieces automatically">
+            <Icon name="arrange" size={18} /><span>{arranging.busy ? "Arranging…" : "Arrange"}</span>
+          </button>
+          <IconButton icon="write" label="Arrange with instructions" disabled={arranging.busy}
+            onClick={() => prompt.current?.showModal()} />
+          <dialog ref={prompt} className="layout-prompt" aria-labelledby="arrange-title">
+            <form onSubmit={event => {
+              event.preventDefault();
+              prompt.current?.close();
+              arranging.arrange(instructions);
+            }}>
+              <div className="panel-title">
+                <h2 id="arrange-title">Arrange with instructions</h2>
+                <IconButton icon="close" label="Close instructions" onClick={() => prompt.current?.close()} />
+              </div>
+              <label>Where should your furniture go?
+                <textarea required maxLength={1000} value={instructions} onChange={e => setInstructions(e.target.value)}
+                  placeholder="Put the sofa along the back wall and the desk near the window." />
+              </label>
+              <p className="note">Qwen interprets your preferences. The planner prioritizes fit and clear openings.</p>
+              <button className="primary" disabled={!instructions.trim()}>Arrange room</button>
+            </form>
+          </dialog>
+        </div>}
         <div className="zoom">
           <IconButton icon="minus" label="Zoom out" disabled={zoom <= .6}
             onClick={() => setZoom(n => Math.max(.6, n - .2))} />

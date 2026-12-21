@@ -78,7 +78,7 @@ export function Discovery({ results, query, clear, add, close }: PanelProps) {
           <dt>Style</dt><dd>{active.styles.map(label).join(", ")}</dd>
         </dl>
         <button className="primary" onClick={() => add(active)}><Icon name="plus" size={18} /> Add to room</button>
-        <p className="note">Sample product and price. The 3D model is simplified.</p>
+        <p className="note">Sample product and price. The 3D model illustrates the size and style.</p>
       </div>
     );
   }

@@ -45,8 +45,8 @@ function NumberField({ name, value, onCommit, money = false }: NumberFieldProps)
   );
 }
 
-export function Settings({ editor, category, filter }: {
-  editor: Editor; category: Category | ""; filter: (category: Category | "") => void;
+export function Settings({ editor, category, filter, analyze }: {
+  editor: Editor; category: Category | ""; filter: (category: Category | "") => void; analyze: () => void;
 }) {
   const { room, style, budget } = editor.project;
   const left = budget - editor.total;
@@ -60,6 +60,7 @@ export function Settings({ editor, category, filter }: {
               onCommit={n => editor.resize({ ...room, [key]: n })} />)}
         </div>
         {editor.resizeError && <p className="dimension-error" role="alert">{editor.resizeError}</p>}
+        <button className="analyze-plan" onClick={analyze}><Icon name="plan" size={18} />Floor plan analyzer</button>
       </section>
       <Openings editor={editor} />
       <section>

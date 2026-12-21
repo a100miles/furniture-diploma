@@ -203,6 +203,7 @@ class Arranged(Piece):
 
 class LayoutRequest(Schema):
     room: Room
+    instructions: str | None = Field(default=None, min_length=1, max_length=1000)
     existing: list[Placed] = Field(default_factory=list,max_length=50)
     product_ids: list[str] = Field(default_factory=list,max_length=12)
     pieces: list[Piece] = Field(default_factory=list,max_length=30)
@@ -223,3 +224,22 @@ class LayoutResponse(Schema):
     unplaced: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     references: list[Reference] = Field(default_factory=list)
+
+
+class Sample(Piece):
+    name: Short
+    finish: Short
+    price_kzt: Money
+    styles: list[Style] = Field(max_length=5)
+
+
+class PlanRequest(Schema):
+    room: Room
+    instructions: str = Field(min_length=1, max_length=1000)
+    options: list[Sample] = Field(min_length=1, max_length=30)
+    budget: Money
+    style: Style | None = None
+
+
+class PlanResponse(LayoutResponse):
+    style: Style | None = None

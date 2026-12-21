@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { Box3, BoxGeometry, Group, Mesh } from "three";
+import { footprint } from "../../../src/lib/geometry";
 import { samples } from "../../services/catalog";
+import { createModel, genericModel } from "./model";
 import { distortion, fit, genericFor, modelUrl, readIndex, type GenericModel } from "./generic";
 
 const entry = (id: string, size: [number, number, number] = [1, 1, 1]): GenericModel => ({
@@ -8,6 +11,15 @@ const entry = (id: string, size: [number, number, number] = [1, 1, 1]): GenericM
 });
 
 describe("generic model index", () => {
+  it("uses preferred styles when present and keeps size matching within a style", () => {
+    const loft = { ...entry("B07J2JGT7Y"), styles: ["loft"] };
+    const modern = { ...entry("B07B4M6CN1", [2.1, .82, .9]), styles: ["modern"] };
+    const index = readIndex({ models: { sofa: [loft, modern] } });
+    expect(genericFor(samples[0], index, "loft")).toBe(loft);
+    expect(genericFor(samples[0], index, "modern")).toBe(modern);
+    expect(genericFor(samples[0], index, "minimalist")).toBe(modern);
+  });
+
   it("keeps well-formed entries and drops the rest", () => {
     const index = readIndex({ models: {
       armchair: [entry("B07B4MRLRJ"), { ...entry("B07DBH52YB"), file: "../../secret.glb" }],
@@ -38,6 +50,33 @@ describe("generic model index", () => {
 });
 
 describe("fit", () => {
+  it.each([0, 90, 180, 270])("keeps model vertices inside the rotated catalogue footprint at %i°", rotation => {
+    const source = new Group();
+    const mesh = new Mesh(new BoxGeometry(2, 1, .7));
+    mesh.position.set(.4, .5, -.3);
+    source.add(mesh);
+    const item = { ...samples[0], width: 4.18, depth: .95 };
+    const first = genericModel(source, item);
+    first.position.set(12, 0, 20);
+    first.updateMatrixWorld();
+    const spot = { x: 2.5, z: 2.5, rotation, item_id: item.id };
+    const rect = footprint(item, spot);
+    for (const visual of [genericModel(source, { ...item }), createModel(item)]) {
+      const placed = new Group();
+      placed.position.set(spot.x, 0, spot.z);
+      placed.rotation.y = -rotation * Math.PI / 180;
+      placed.add(visual);
+      placed.updateMatrixWorld();
+      const box = new Box3().setFromObject(placed, true);
+      expect(box.min.x).toBeCloseTo(rect.x0, 6);
+      expect(box.max.x).toBeCloseTo(rect.x1, 6);
+      expect(box.min.z).toBeCloseTo(rect.z0, 6);
+      expect(box.max.z).toBeCloseTo(rect.z1, 6);
+      expect(box.min.y).toBeCloseTo(0, 6);
+      expect(box.max.y).toBeCloseTo(item.height, 6);
+    }
+  });
+
   it("stretches the model to the catalogue size and stands it on the floor", () => {
     const { scale, offset } = fit([-.74, 0, -.227], [.74, .506, .227], { width: 1.6, height: .5, depth: .4 });
     expect(scale[0] * 1.48).toBeCloseTo(1.6);
