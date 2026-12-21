@@ -10,6 +10,7 @@ htmlcov/
 # Node / frontend
 node_modules/
 frontend/dist/
+/.impeccable/review/
 *.tsbuildinfo
 
 # Environment and secrets (use .env.example with placeholders)

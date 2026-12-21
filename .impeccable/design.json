@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T09:26:45Z",
+  "title": "aula design system",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Warm paper",
+        "tonalRamp": ["oklch(15% 0.0068 94.2)", "oklch(26% 0.0109 94.2)", "oklch(38% 0.0139 94.2)", "oklch(49% 0.0149 94.2)", "oklch(61% 0.0140 94.2)", "oklch(72% 0.0115 94.2)", "oklch(84% 0.0072 94.2)", "oklch(95% 0.0023 94.2)"]
+      },
+      "ivory": {
+        "role": "neutral",
+        "displayName": "Ivory",
+        "tonalRamp": ["oklch(15% 0.0049 95.2)", "oklch(26% 0.0079 95.2)", "oklch(38% 0.0101 95.2)", "oklch(49% 0.0108 95.2)", "oklch(61% 0.0102 95.2)", "oklch(72% 0.0083 95.2)", "oklch(84% 0.0052 95.2)", "oklch(95% 0.0017 95.2)"]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Charcoal",
+        "tonalRamp": ["oklch(15% 0.0043 124.8)", "oklch(26% 0.0069 124.8)", "oklch(38% 0.0088 124.8)", "oklch(49% 0.0095 124.8)", "oklch(61% 0.0089 124.8)", "oklch(72% 0.0073 124.8)", "oklch(84% 0.0046 124.8)", "oklch(95% 0.0015 124.8)"]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Body text",
+        "tonalRamp": ["oklch(15% 0.0089 118.6)", "oklch(26% 0.0143 118.6)", "oklch(38% 0.0182 118.6)", "oklch(49% 0.0195 118.6)", "oklch(61% 0.0184 118.6)", "oklch(72% 0.0151 118.6)", "oklch(84% 0.0094 118.6)", "oklch(95% 0.0031 118.6)"]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted text",
+        "tonalRamp": ["oklch(15% 0.0072 120.6)", "oklch(26% 0.0115 120.6)", "oklch(38% 0.0147 120.6)", "oklch(49% 0.0158 120.6)", "oklch(61% 0.0149 120.6)", "oklch(72% 0.0122 120.6)", "oklch(84% 0.0076 120.6)", "oklch(95% 0.0025 120.6)"]
+      },
+      "green": {
+        "role": "primary",
+        "displayName": "Deep green",
+        "tonalRamp": ["oklch(15% 0.0200 140.2)", "oklch(26% 0.0322 140.2)", "oklch(38% 0.0410 140.2)", "oklch(49% 0.0441 140.2)", "oklch(61% 0.0415 140.2)", "oklch(72% 0.0340 140.2)", "oklch(84% 0.0213 140.2)", "oklch(95% 0.0069 140.2)"]
+      },
+      "sage": {
+        "role": "secondary",
+        "displayName": "Sage",
+        "tonalRamp": ["oklch(15% 0.0192 129.1)", "oklch(26% 0.0308 129.1)", "oklch(38% 0.0392 129.1)", "oklch(49% 0.0422 129.1)", "oklch(61% 0.0397 129.1)", "oklch(72% 0.0325 129.1)", "oklch(84% 0.0203 129.1)", "oklch(95% 0.0066 129.1)"]
+      },
+      "wash": {
+        "role": "secondary",
+        "displayName": "Sage wash",
+        "tonalRamp": ["oklch(15% 0.0075 121.8)", "oklch(26% 0.0120 121.8)", "oklch(38% 0.0154 121.8)", "oklch(49% 0.0165 121.8)", "oklch(61% 0.0155 121.8)", "oklch(72% 0.0127 121.8)", "oklch(84% 0.0080 121.8)", "oklch(95% 0.0026 121.8)"]
+      },
+      "sky": {
+        "role": "tertiary",
+        "displayName": "Sky",
+        "tonalRamp": ["oklch(15% 0.0069 229.0)", "oklch(26% 0.0112 229.0)", "oklch(38% 0.0142 229.0)", "oklch(49% 0.0153 229.0)", "oklch(61% 0.0144 229.0)", "oklch(72% 0.0118 229.0)", "oklch(84% 0.0074 229.0)", "oklch(95% 0.0024 229.0)"]
+      },
+      "wood": {
+        "role": "secondary",
+        "displayName": "Wood",
+        "tonalRamp": ["oklch(15% 0.0194 70.7)", "oklch(26% 0.0311 70.7)", "oklch(38% 0.0397 70.7)", "oklch(49% 0.0427 70.7)", "oklch(61% 0.0402 70.7)", "oklch(72% 0.0329 70.7)", "oklch(84% 0.0206 70.7)", "oklch(95% 0.0067 70.7)"]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Divider",
+        "tonalRamp": ["oklch(15% 0.0061 106.7)", "oklch(26% 0.0098 106.7)", "oklch(38% 0.0125 106.7)", "oklch(49% 0.0134 106.7)", "oklch(61% 0.0126 106.7)", "oklch(72% 0.0103 106.7)", "oklch(84% 0.0065 106.7)", "oklch(95% 0.0021 106.7)"]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "Rust",
+        "tonalRamp": ["oklch(15% 0.0526 36.0)", "oklch(26% 0.0845 36.0)", "oklch(38% 0.1078 36.0)", "oklch(49% 0.1159 36.0)", "oklch(61% 0.1091 36.0)", "oklch(72% 0.0894 36.0)", "oklch(84% 0.0559 36.0)", "oklch(95% 0.0181 36.0)"]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "tonalRamp": ["oklch(15% 0.0030 97.3)", "oklch(26% 0.0049 97.3)", "oklch(38% 0.0062 97.3)", "oklch(49% 0.0067 97.3)", "oklch(61% 0.0063 97.3)", "oklch(72% 0.0051 97.3)", "oklch(84% 0.0032 97.3)", "oklch(95% 0.0010 97.3)"]
+      },
+      "action": {
+        "role": "primary",
+        "displayName": "Action green",
+        "tonalRamp": ["oklch(15% 0.0122 140.8)", "oklch(26% 0.0196 140.8)", "oklch(38% 0.0250 140.8)", "oklch(49% 0.0269 140.8)", "oklch(61% 0.0253 140.8)", "oklch(72% 0.0207 140.8)", "oklch(84% 0.0129 140.8)", "oklch(95% 0.0042 140.8)"]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Room canvas",
+        "tonalRamp": ["oklch(15% 0.0042 100.0)", "oklch(26% 0.0068 100.0)", "oklch(38% 0.0087 100.0)", "oklch(49% 0.0094 100.0)", "oklch(61% 0.0088 100.0)", "oklch(72% 0.0072 100.0)", "oklch(84% 0.0045 100.0)", "oklch(95% 0.0015 100.0)"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Invitation",
+        "purpose": "Wide-screen landing headline."
+      },
+      "planner": {
+        "displayName": "Planner body",
+        "purpose": "Compact measurements and controls with tabular numerals."
+      }
+    },
+    "shadows": [
+      {
+        "name": "search",
+        "value": "0 4px 18px #373a2612",
+        "purpose": "Separate search from the room canvas."
+      }
+    ],
+    "motion": [
+      {
+        "name": "arrive",
+        "value": "750ms cubic-bezier(.18,.8,.22,1)",
+        "purpose": "Fade the invitation in and move it up 12px."
+      },
+      {
+        "name": "action",
+        "value": "180ms",
+        "purpose": "Button background and text changes."
+      },
+      {
+        "name": "arrow",
+        "value": "220ms ease-out",
+        "purpose": "Move the invitation arrow on hover."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "planner-drawers",
+        "value": "980px"
+      },
+      {
+        "name": "bottom-sheet",
+        "value": "640px"
+      },
+      {
+        "name": "compact-landing",
+        "value": "540px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Start planning",
+      "kind": "button",
+      "refersTo": "button-start",
+      "description": "Landing page link to the planner.",
+      "html": "<a href=\"/planner\" class=\"ds-start\">Start planning <svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 12h18m-7-7 7 7-7 7\"/></svg></a>",
+      "css": ".ds-start{display:inline-flex;align-items:center;justify-content:center;gap:26px;min-height:56px;padding:0 22px 0 26px;border:0;border-radius:6px;background:#2e392c;color:var(--panel,#fffef9);font:500 1.0625rem/1.5 \"Google Sans\",sans-serif;text-decoration:none;cursor:pointer;transition:background-color 180ms,color 180ms}.ds-start:hover{background:var(--green,#41543d)}.ds-start:active{background:var(--ink,#262823)}.ds-start:focus-visible{outline:3px solid #526b49;outline-offset:3px}.ds-start svg{transition:transform 220ms ease-out}.ds-start:hover svg{transform:translateX(4px)}@media(prefers-reduced-motion:reduce){.ds-start,.ds-start svg{transition:none}}"
+    },
+    {
+      "name": "Save project",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Save the plan in this browser.",
+      "html": "<button class=\"ds-save\">Save project</button>",
+      "css": ".ds-save{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:42px;padding:0 20px;border:0;border-radius:6px;background:#2e392c;color:var(--panel,#fffef9);font:500 .9375rem/1.5 \"Google Sans\",sans-serif;text-decoration:none;cursor:pointer;transition:background-color 180ms,color 180ms}.ds-save:hover{background:var(--green,#41543d)}.ds-save:active{background:var(--ink,#262823)}.ds-save:focus-visible{outline:3px solid #526b49;outline-offset:3px}.ds-save{min-width:128px}@media(prefers-reduced-motion:reduce){.ds-save{transition:none}}"
+    },
+    {
+      "name": "Room Planner",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Header navigation.",
+      "html": "<nav><a class=\"ds-nav\" href=\"/planner\">Room Planner</a></nav>",
+      "css": ".ds-nav{display:block;padding:10px 0;color:var(--ink,#262823);font:500 1.0625rem/1.5 \"Google Sans\",sans-serif;text-decoration:none;text-underline-offset:5px}.ds-nav:hover{text-decoration:underline}.ds-nav:focus-visible{outline:3px solid #526b49;outline-offset:3px}"
+    },
+    {
+      "name": "Room width",
+      "kind": "input",
+      "refersTo": "dimension-field",
+      "description": "Measurements keep the unit inside the border.",
+      "html": "<label class=\"ds-label\">Width<span class=\"ds-field\"><input aria-label=\"Width\" inputmode=\"decimal\" value=\"5\">m</span></label>",
+      "css": ".ds-label{display:grid;gap:6px;color:var(--text,#505347);font:400 .84375rem/1.5 \"Google Sans\",sans-serif}.ds-field{display:flex;align-items:center;gap:2px;color:var(--muted,#66695f);height:42px;padding:0 10px;border:1px solid #c7c9bd;border-radius:5px}.ds-field input{width:100%;min-width:0;outline:0;padding:0;border:0;background:none;font:inherit;font-size:.9375rem;font-variant-numeric:tabular-nums;color:var(--ink,#262823);caret-color:var(--green,#41543d)}.ds-field:focus-within{outline:2px solid var(--green,#41543d);outline-offset:1px}"
+    },
+    {
+      "name": "Furniture category",
+      "kind": "button",
+      "refersTo": "category-selected",
+      "description": "The active category has a check and a sage background.",
+      "html": "<button class=\"ds-category\" aria-pressed=\"true\">All furniture <svg viewBox=\"0 0 24 24\" width=\"17\" height=\"17\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m4 12 5 5L20 6\"/></svg></button>",
+      "css": ".ds-category{display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 12px;color:var(--text,#505347);background:transparent;border:0;border-radius:4px;font:400 .9375rem/1.5 \"Google Sans\",sans-serif;cursor:pointer;transition:background-color 150ms}.ds-category:hover{background:var(--ivory,#f5f3eb)}.ds-category[aria-pressed=true]{color:var(--green,#41543d);background:var(--wash,#e7ebdf);font-weight:500}.ds-category:focus-visible{outline:3px solid #526b49;outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-category{transition:none}}"
+    },
+    {
+      "name": "Room view",
+      "kind": "custom",
+      "refersTo": "view-selected",
+      "description": "Switch between the cutaway and the floor plan.",
+      "html": "<div class=\"ds-view\" role=\"group\" aria-label=\"Room view\"><button aria-pressed=\"true\">3D</button><button aria-pressed=\"false\">2D</button></div>",
+      "css": ".ds-view{display:inline-flex;padding:3px;border-radius:6px;background:var(--panel,#fffef9)}.ds-view button{border:0;padding:0;color:var(--ink,#262823);background:transparent;min-width:46px;height:32px;border-radius:4px;font:500 .9375rem/1.5 \"Google Sans\",sans-serif;cursor:pointer}.ds-view button:hover{background:var(--wash,#e7ebdf)}.ds-view button[aria-pressed=true]{background:var(--green,#41543d);color:var(--panel,#fffef9)}.ds-view button:focus-visible{outline:3px solid #526b49;outline-offset:3px}"
+    },
+    {
+      "name": "Zoom in",
+      "kind": "button",
+      "refersTo": "button-icon",
+      "description": "Compact workspace tool.",
+      "html": "<button aria-label=\"Zoom in\" class=\"ds-zoom\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14M12 5v14\"/></svg></button>",
+      "css": ".ds-zoom{display:inline-flex;align-items:center;justify-content:center;background:var(--panel,#fffef9);border:0;border-radius:6px;width:38px;height:38px;color:var(--ink,#262823);cursor:pointer;transition:background-color 180ms,color 180ms}.ds-zoom:hover{background:var(--wash,#e7ebdf);color:var(--green,#41543d)}.ds-zoom:focus-visible{outline:3px solid #526b49;outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-zoom{transition:none}}"
+    },
+    {
+      "name": "Find furniture",
+      "kind": "input",
+      "refersTo": "search-form",
+      "description": "Sample keyword search below the room.",
+      "html": "<form role=\"search\" class=\"ds-search\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.3 15.3 21 21\"/></svg><input type=\"search\" aria-label=\"Find furniture\" placeholder=\"Find furniture that fits a modern living room...\"><button type=\"submit\" aria-label=\"Find furniture\"><svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 21V3m-7 7 7-7 7 7\"/></svg></button></form>",
+      "css": ".ds-search{display:flex;align-items:center;gap:12px;background:var(--panel,#fffef9);padding:10px 10px 10px 18px;border-radius:10px;box-shadow:0 4px 18px #373a2612;color:var(--muted,#66695f)}.ds-search input{flex:1;min-width:0;padding:0;height:38px;background:none;border:0;outline:none;color:var(--ink,#262823);caret-color:var(--green,#41543d);font:400 .9375rem/1.5 \"Google Sans\",sans-serif}.ds-search input::placeholder{color:var(--muted,#66695f);opacity:1}.ds-search:focus-within{outline:2px solid var(--green,#41543d);outline-offset:1px}.ds-search button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:40px;width:40px;padding:0;border:0;border-radius:6px;background:#2e392c;color:var(--panel,#fffef9);font:500 .9375rem/1.5 \"Google Sans\",sans-serif;text-decoration:none;cursor:pointer;transition:background-color 180ms,color 180ms}.ds-search button:hover{background:var(--green,#41543d)}.ds-search button:active{background:var(--ink,#262823)}.ds-search button:focus-visible{outline:3px solid #526b49;outline-offset:3px}@media(prefers-reduced-motion:reduce){.ds-search button{transition:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "An architectural watercolor on warm paper",
+    "overview": "The timber house sets the scale and warmth of the landing page. Open space separates the two-line invitation from the painted detail.\n\nIn the planner, the room takes the place of the illustration. Fine dividers and compact controls keep measurements, prices and furniture choices close to the plan.",
+    "keyCharacteristics": [
+      "Charcoal type on warm ivory",
+      "Regular and medium Google Sans",
+      "Dark green actions and pale sage selections"
+    ],
+    "rules": [
+      {
+        "name": "Type weights",
+        "body": "Use 400 for the invitation and reading text. Use 500 for planner headings and actions.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do preserve the complete house and trees when resizing the watercolor.",
+      "Do keep units visible beside room dimensions and budget values."
+    ],
+    "donts": [
+      "Don't edit or recolor the supplied JPEG.",
+      "Don't prefill a new room with sample furniture."
+    ]
+  }
+}

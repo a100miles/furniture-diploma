@@ -1,10 +1,10 @@
-# Arca: Web-Based System for AI-Assisted Furniture Selection and 3D Room Planning
+# aula — Web-Based System for AI-Assisted Furniture Selection and 3D Room Planning
 
 **Diploma Project** · Astana IT University · Software Engineering, group SE-2420 · 2026–2027
 
 *Thesis title: Development of a Web-Based System for AI-Assisted Furniture Selection and 3D Room Planning*
 
-Arca is a web application that collects furniture from several Kazakhstan online stores into one catalogue, recommends furniture fitting a user's room, style and budget, explains each recommendation, arranges the furniture automatically without collisions, and lets the user refine the result in an interactive 3D view.
+aula is a web application that collects furniture from several Kazakhstan online stores into one catalogue, recommends furniture fitting a user's room, style and budget, explains each recommendation, arranges the furniture automatically without collisions, and lets the user refine the result in an interactive 3D view.
 
 ![Prototype: auto-arranged living room](docs/assets/prototype/03-auto-layout.png)
 
@@ -107,6 +107,10 @@ project-management/ YouTrack backlog import
 ```
 
 ## Setup and running
+
+The [MVP frontend](frontend/README.md) runs on its own. From `frontend/`, run `npm ci` and `npm run dev`. Open `/` for the landing page or `/planner` for the room editor. It uses sample products, keyword search and a browser-local save.
+
+The original proof of concept remains available at `/prototype.html` on the Vite development server. Use the steps below to run it with FastAPI.
 
 Requirements for the prototype: Python 3.11+, Node.js 20+.
 

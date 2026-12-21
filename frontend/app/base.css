@@ -1,0 +1,82 @@
+@font-face {
+  font-family: "Google Sans";
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+  src: url("@fontsource-variable/google-sans/files/google-sans-latin-wght-normal.woff2") format("woff2");
+}
+
+:root {
+  --paper: #f6f3e8;
+  --ivory: #f5f3eb;
+  --ink: #262823;
+  --text: #505347;
+  --muted: #66695f;
+  --green: #41543d;
+  --sage: #a4b296;
+  --wash: #e7ebdf;
+  --sky: #d6e2e8;
+  --wood: #c9b39a;
+  --line: #dfdfd5;
+  --warning: #96442e;
+  --panel: #fffef9;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 100%/1.5 "Google Sans", sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  accent-color: var(--green);
+  caret-color: var(--green);
+  scrollbar-color: #bdbfb3 transparent;
+  scrollbar-width: thin;
+}
+
+* { box-sizing: border-box; }
+body, h1, h2, h3, p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button, a, select { touch-action: manipulation; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button, select { cursor: pointer; }
+button { padding: 0; background: transparent; border: 0; }
+button:disabled { cursor: default; opacity: .5; }
+a { color: inherit; text-decoration: none; }
+svg { flex: none; display: block; }
+::selection { background: var(--sky); color: var(--ink); }
+:focus-visible { outline: 3px solid #526b49; outline-offset: 3px; }
+
+.wordmark {
+  display: block;
+  flex: none;
+  width: var(--logo-size, 64px);
+}
+
+.wordmark img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.primary, .icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: background-color 180ms, color 180ms;
+}
+.primary {
+  background: #2e392c;
+  color: #fffef9;
+  font-weight: 500;
+  min-height: 42px;
+  padding: 0 20px;
+  gap: 10px;
+}
+.primary:not(:disabled):hover { background: var(--green); }
+.primary:not(:disabled):active { background: var(--ink); }
+.icon-button { width: 38px; height: 38px; flex: none; }
+.icon-button:enabled:hover { background: var(--wash); color: var(--green); }
+.loading { display: grid; min-height: 45vh; place-items: center; color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
