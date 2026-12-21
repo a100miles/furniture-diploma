@@ -7,3 +7,4 @@ onnxruntime>=1.20,<2
 tokenizers==0.21.4
 pillow>=11,<13
 scipy>=1.14,<2
+rapidocr_onnxruntime==1.4.4

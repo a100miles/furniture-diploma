@@ -176,17 +176,17 @@ describe("AI service client", () => {
   it("sends the preview to the floor plan CNN and reads rooms in its pixels", async () => {
     const door = { kind: "door", wall: "right", centre: .4, span: .2, guessed: true };
     const plan = { model: "DeepFloorplan", image_width: 600, image_height: 400, warnings: ["Check sizes."],
-      scale: { metres_per_pixel: .02, doors_used: 3, confidence: "medium", basis: "Median of 3 interior doors." },
+      scale: { metres_per_pixel: .02, source: "printed", labels_used: 2, doors_used: 0, confidence: "high", basis: "Read from 2 printed room sizes." },
       rooms: [{ id: "r1", type: "bedroom", x: 10, y: 20, width: 150, height: 200, rectangular: true,
-        width_m: 3, length_m: 4, openings: [door, { ...door, kind: "window", wall: "back" }] }] };
+        width_m: 3, length_m: 4, printed: true, openings: [door, { ...door, kind: "window", wall: "back" }] }] };
     const fetch = stub(200, plan);
     const result = await ai.recognizeFloorPlan("data:image/png;base64,AAAA", 600, 400, new AbortController().signal);
     const [url, init] = fetch.mock.calls[0];
     expect(url).toBe("http://ai.test/v1/floorplan");
     expect(JSON.parse(init.body)).toEqual({ image: "data:image/png;base64,AAAA" });
-    expect(result.scale).toEqual({ metresPerPixel: .02, confidence: "medium", basis: "Median of 3 interior doors." });
+    expect(result.scale).toEqual({ metresPerPixel: .02, source: "printed", confidence: "high", basis: "Read from 2 printed room sizes." });
     expect(result.rooms[0]).toMatchObject({ x: 10, y: 20, width: 150, height: 200, type: "bedroom", widthM: 3,
-      lengthM: 4, entrance: { wall: "right", fraction: .4, span: .2 } });
+      lengthM: 4, printed: true, entrance: { wall: "right", fraction: .4, span: .2 } });
     expect(result.rooms[0].openings).toHaveLength(2);
     stub(200, { ...plan, image_width: 599 });
     await expect(ai.recognizeFloorPlan("x", 600, 400, new AbortController().signal)).rejects.toThrow("unexpected");

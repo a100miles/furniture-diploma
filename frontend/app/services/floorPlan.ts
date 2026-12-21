@@ -9,6 +9,8 @@ export type RoomType = typeof ROOM_TYPES[number];
 /** A room found in the preview image. CNN results add a type, estimated metres and openings. */
 export type DetectedRoom = Region & {
   entrance?: Entrance; type?: RoomType; widthM?: number; lengthM?: number; openings?: PlanOpening[];
+  /** The size was printed on the plan inside this room and read by OCR. */
+  printed?: boolean;
 };
 type Gap = { horizontal: boolean; line: number; start: number; end: number };
 

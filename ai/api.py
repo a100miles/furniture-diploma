@@ -16,7 +16,7 @@ from .geometry import anchor, as_placed, order, place, verify
 from .index import E5, Index, Unavailable
 from .preferences import INTERPRET, SELECT, Preferences, Selection, preferred_order
 from .provider import Qwen
-from .floorplan import Segmenter, analyze, decode
+from .floorplan import Reader, Segmenter, analyze, decode
 from .schemas import FloorPlanAnalysis, FloorPlanRequest, PlanRequest, PlanResponse
 from .schemas import Category, LayoutRequest, LayoutResponse, Product, Request, Response, Store
 from .service import recommend, reference
@@ -36,6 +36,15 @@ def get_index() -> Index:
 @lru_cache(maxsize=1)
 def get_segmenter() -> Segmenter:
     return Segmenter(settings.data / "dfp" / "floorplan.onnx")
+
+
+@lru_cache(maxsize=1)
+def get_reader() -> Reader | None:
+    """OCR is optional: without it, sizes come from doorways and room areas."""
+    try:
+        return Reader()
+    except Unavailable:
+        return None
 
 
 def get_provider():
@@ -138,16 +147,18 @@ def layout(body: LayoutRequest, index: Index = Depends(get_index), provider=Depe
 
 
 @app.post("/v1/floorplan", response_model=FloorPlanAnalysis)
-def floorplan(body: FloorPlanRequest, segmenter: Segmenter = Depends(get_segmenter)):
+def floorplan(body: FloorPlanRequest, segmenter: Segmenter = Depends(get_segmenter),
+              reader: Reader | None = Depends(get_reader)):
     """Recognise rooms, doors and windows in a plan image with the DeepFloorplan CNN.
 
-    Sizes come from a door-width estimate and must be confirmed by the user. The image is not stored.
+    Sizes come from printed room sizes (OCR) when found, else doorways or room areas, and must be
+    confirmed by the user. The image is not stored.
     """
     try:
         image = decode(body.image)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
-    return analyze(image, segmenter)
+    return analyze(image, segmenter, reader)
 
 
 @app.post("/v1/plan", response_model=PlanResponse)

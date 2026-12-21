@@ -252,8 +252,11 @@ class FloorPlanRequest(Schema):
 
 class PlanScale(Schema):
     metres_per_pixel: float | None = Field(default=None, gt=0)
+    # printed: room sizes read from the plan by OCR; doors: interior doorway widths; typical: room areas.
+    source: Literal["printed", "doors", "typical", "none"] = "none"
+    labels_used: int = Field(default=0, ge=0)
     doors_used: int = Field(ge=0)
-    confidence: Literal["none", "low", "medium"]
+    confidence: Literal["none", "low", "medium", "high"]
     basis: str
 
 
@@ -277,6 +280,8 @@ class PlanRoom(Schema):
     rectangular: bool
     width_m: float | None = None
     length_m: float | None = None
+    # The size above was printed on the plan inside this room, not derived from a scale.
+    printed: bool = False
     openings: list[PlanOpening] = Field(default_factory=list)
 
 

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import dimensions
 from .index import Unavailable
 from .schemas import FloorPlanAnalysis, PlanOpening, PlanRoom, PlanScale
 
@@ -57,6 +58,29 @@ class Segmenter:
         except Exception as exc:
             raise Unavailable("Floor plan inference failed.") from exc
         return rooms[0].argmax(-1), boundary[0].argmax(-1)
+
+
+class Reader:
+    """RapidOCR (PaddleOCR PP-OCR models in ONNX, Apache-2.0) for printed room sizes."""
+    name = "RapidOCR 1.4 (PP-OCR, ONNX)"
+
+    def __init__(self):
+        try:
+            from rapidocr_onnxruntime import RapidOCR
+
+            # More threads oversubscribe this laptop's CPU and are several times slower.
+            self.engine = RapidOCR(intra_op_num_threads=4, inter_op_num_threads=1)
+        except Exception as exc:
+            raise Unavailable("OCR is not installed. Install rapidocr_onnxruntime.") from exc
+
+    def __call__(self, image) -> list[tuple[str, float, float]]:
+        """Text lines with the centre of their box, in image pixels."""
+        try:
+            found, _ = self.engine(np.asarray(image), use_cls=False)
+        except Exception as exc:
+            raise Unavailable("OCR failed.") from exc
+        return [(text, sum(p[0] for p in box) / 4, sum(p[1] for p in box) / 4)
+                for box, text, confidence in found or [] if confidence >= .5]
 
 
 def decode(data: str):
@@ -288,12 +312,12 @@ def estimate_scale(gaps: list[Gap], rooms: list[dict], sx: float, sy: float) -> 
     plural = "s" if count != 1 else ""
     if doors and (not typical or 1 / 1.6 <= doors / typical <= 1.6):
         confidence = "medium" if count >= 3 and spread < .6 else "low"
-        return PlanScale(metres_per_pixel=doors, doors_used=count, confidence=confidence,
+        return PlanScale(metres_per_pixel=doors, source="doors", doors_used=count, confidence=confidence,
                          basis=f"Median of {count} interior door{plural}, assuming {DOOR_M} m each.")
     if typical:
         reason = (f"The {count} door{plural} found disagreed with typical room sizes" if doors
                   else "No interior doors were found")
-        return PlanScale(metres_per_pixel=typical, doors_used=0, confidence="low",
+        return PlanScale(metres_per_pixel=typical, source="typical", doors_used=0, confidence="low",
                          basis=f"{reason}, so typical room areas were used. Measure one wall.")
     return PlanScale(metres_per_pixel=None, doors_used=0, confidence="none",
                      basis="No interior doors were found. Enter the room width.")
@@ -332,8 +356,31 @@ def tidy(openings: list[PlanOpening], walls_m: dict[str, float]) -> list[PlanOpe
     return doors + [o for o in kept if o.kind == "window"][:6]
 
 
-def analyze(image, segmenter) -> FloorPlanAnalysis:
-    """Coordinates in the response are pixels of the image as sent."""
+def printed_sizes(lines, rooms: list[dict], labels: np.ndarray, sx: float, sy: float) -> dict[int, dimensions.Fit]:
+    """Room index -> the printed size that lies inside that room and matches its drawn proportions.
+    Metric labels win over imperial ones in the same room, then the closer fit."""
+    by_index = {r["index"]: r for r in rooms}
+    found: dict[int, dimensions.Fit] = {}
+    for label in dimensions.labels(lines):
+        row, col = min(SIZE - 1, int(label.y / sy)), min(SIZE - 1, int(label.x / sx))
+        window = labels[max(0, row - 3):row + 4, max(0, col - 3):col + 4]
+        hits = [int(v) for v in np.unique(window) if int(v) in by_index]
+        if len(hits) != 1:
+            continue  # on a wall between rooms, or outside every room
+        room = by_index[hits[0]]
+        rect = room["rect"]
+        if room["fill"] < .92:
+            continue  # printed sizes of L-shaped rooms describe the outline, not the inner rectangle
+        match = dimensions.fit(label, (rect.x1 - rect.x0) * sx, (rect.y1 - rect.y0) * sy)
+        current = found.get(room["index"])
+        if match and (not current or (match.label.metric, -match.skew) > (current.label.metric, -current.skew)):
+            found[room["index"]] = match
+    kept = dimensions.consensus(list(found.values()))
+    return {index: f for index, f in found.items() if f in kept}
+
+
+def analyze(image, segmenter, reader=None) -> FloorPlanAnalysis:
+    """Coordinates in the response are pixels of the image as sent. reader is optional OCR."""
     width, height = image.size
     sx, sy = width / SIZE, height / SIZE
     room_map, boundary = segmenter(prepare(image))
@@ -343,6 +390,21 @@ def analyze(image, segmenter) -> FloorPlanAnalysis:
     for gap in gaps:
         gap.interior = sides(gap, room_map, thickness + 6)
     scale = estimate_scale(gaps, rooms, sx, sy)
+    printed, notes = {}, []
+    if reader:
+        try:
+            printed = printed_sizes(reader(image), rooms, labels, sx, sy)
+        except Unavailable as exc:
+            notes.append(f"{exc} Sizes come from doorways and room areas.")
+    if printed:
+        fits = list(printed.values())
+        metric = [f for f in fits if f.label.metric] or fits
+        count = len(metric)
+        sample = metric[0].label.text
+        scale = PlanScale(metres_per_pixel=float(np.median([f.mpp for f in metric])), source="printed",
+                          labels_used=count, doors_used=0, confidence="high" if count >= 2 else "medium",
+                          basis=f"Read from {count} printed room size{'s' if count != 1 else ''} "
+                                f"(for example “{sample}”).")
     mpp = scale.metres_per_pixel
     result = FloorPlanAnalysis(model=segmenter.name, image_width=width, image_height=height, scale=scale)
     for number, room in enumerate(rooms[:30], start=1):
@@ -360,11 +422,14 @@ def analyze(image, segmenter) -> FloorPlanAnalysis:
                 openings.append(PlanOpening(kind=kind, wall=wall, centre=round(centre, 4), span=round(span, 4)))
         openings = tidy(openings, sides_m)
         metres = (lambda v: round(v * mpp, 2)) if mpp else (lambda v: None)
+        own = printed.get(room["index"])
         result.rooms.append(PlanRoom(
             id=f"r{number}", type=room["kind"], x=round(rect.x0 * sx, 1), y=round(rect.y0 * sy, 1),
             width=round(px_w, 1), height=round(px_h, 1), rectangular=room["fill"] >= .92,
-            width_m=metres(px_w), length_m=metres(px_h), openings=openings))
-    if mpp and not all(1 <= r.width_m <= 50 and 1 <= r.length_m <= 50 for r in result.rooms[:3]):
+            width_m=own.width_m if own else metres(px_w), length_m=own.length_m if own else metres(px_h),
+            printed=bool(own), openings=openings))
+    if mpp and scale.source != "printed" and not all(
+            1 <= r.width_m <= 50 and 1 <= r.length_m <= 50 for r in result.rooms[:3]):
         result.scale = PlanScale(metres_per_pixel=None, doors_used=scale.doors_used, confidence="none",
                                  basis="The doorway-based scale gave implausible room sizes. Enter the room width.")
         for r in result.rooms:
@@ -373,8 +438,11 @@ def analyze(image, segmenter) -> FloorPlanAnalysis:
         result.warnings.append("No enclosed rooms were recognised. Draw the room by hand.")
     if any(not r.rectangular for r in result.rooms):
         result.warnings.append("Some rooms are not rectangular. The largest rectangle inside them is used.")
-    if result.scale.metres_per_pixel:
-        result.warnings.append("Sizes are estimated from doorway widths. Check them against a tape measure.")
+    result.warnings.extend(notes)
+    if result.scale.source == "printed":
+        result.warnings.append("Sizes were read from text on the plan. Check them against the drawing.")
+    elif result.scale.metres_per_pixel:
+        result.warnings.append("Sizes are estimated from doorway widths or room areas. Check them with a tape measure.")
     if any(r.openings for r in result.rooms):
         result.warnings.append("Doors and windows are guessed from the drawing. Check each one.")
     return result

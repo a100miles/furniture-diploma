@@ -298,10 +298,11 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
                 {!image.rooms.includes(region) && <option value="-1">Drawn area</option>}
                 {image.rooms.map((r, i) => <option key={i} value={i}>
                   Room {i + 1}{r.type && r.type !== "room" ? ` · ${label(r.type)}` : ""}
-                  {r.widthM && r.lengthM ? ` · ≈${r.widthM} × ${r.lengthM} m` : ""}</option>)}
+                  {r.widthM && r.lengthM ? ` · ${r.printed ? "" : "≈"}${r.widthM} × ${r.lengthM} m` : ""}</option>)}
               </select>
             </label>}
-            <p>{region.widthM && recognition
+            <p>{region.printed ? "Size printed on the plan inside this room. Check it against the drawing."
+              : region.widthM && recognition
               ? `Estimated size. ${recognition.scale.basis} Correct it with a measured width.`
               : "Enter the real width to scale the drawing. Check the estimated length."}</p>
             <div className="plan-fields">

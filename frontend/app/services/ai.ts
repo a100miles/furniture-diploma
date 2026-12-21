@@ -175,15 +175,17 @@ export interface Recognition {
   model: string;
   rooms: DetectedRoom[];
   /** How the scale was found, and how far to trust it. Sizes are always confirmed by the user. */
-  scale: { metresPerPixel: number | null; confidence: "none" | "low" | "medium"; basis: string };
+  scale: { metresPerPixel: number | null; source: "printed" | "doors" | "typical" | "none";
+    confidence: "none" | "low" | "medium" | "high"; basis: string };
   warnings: string[];
 }
 
 type RawPlan = {
   model: string; image_width: number; image_height: number; warnings: string[];
-  scale: { metres_per_pixel: number | null; confidence: Recognition["scale"]["confidence"]; basis: string };
+  scale: { metres_per_pixel: number | null; source?: Recognition["scale"]["source"];
+    confidence: Recognition["scale"]["confidence"]; basis: string };
   rooms: { type: string; x: number; y: number; width: number; height: number; width_m: number | null;
-    length_m: number | null; openings: PlanOpening[] }[];
+    length_m: number | null; printed?: boolean; openings: PlanOpening[] }[];
 };
 
 const fraction = (v: unknown) => typeof v === "number" && v >= 0 && v <= 1;
@@ -201,12 +203,13 @@ export async function recognizeFloorPlan(preview: string, width: number, height:
     const door = r.openings.find(o => o.kind === "door");
     return {
       x: r.x, y: r.y, width: r.width, height: r.height, type: r.type as DetectedRoom["type"],
-      widthM: r.width_m ?? undefined, lengthM: r.length_m ?? undefined, openings: r.openings,
+      widthM: r.width_m ?? undefined, lengthM: r.length_m ?? undefined, openings: r.openings, printed: !!r.printed,
       entrance: door && { wall: door.wall, fraction: door.centre, span: door.span },
     };
   });
   return { model: data.model, rooms, warnings: data.warnings ?? [],
-    scale: { metresPerPixel: data.scale.metres_per_pixel, confidence: data.scale.confidence, basis: data.scale.basis } };
+    scale: { metresPerPixel: data.scale.metres_per_pixel, source: data.scale.source ?? "none",
+      confidence: data.scale.confidence, basis: data.scale.basis } };
 }
 
 const plainWords: Record<Category, string> = {

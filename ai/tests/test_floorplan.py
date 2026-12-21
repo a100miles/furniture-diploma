@@ -66,6 +66,43 @@ def test_rooms_doorway_window_and_scale_from_the_door():
     assert [o.wall for o in living.openings if o.kind == "door"] == ["left"]
 
 
+class FakeReader:
+    def __init__(self, lines):
+        self.lines = lines
+
+    def __call__(self, image):
+        return self.lines
+
+
+def test_printed_sizes_set_the_scale_and_their_own_rooms():
+    # Bedroom is 192 x 284 model px = 384 x 284 image px. "3.84 x 2.84" in mm, rotated, inside it.
+    lines = [("BEDROOM", 300, 240), ("2840 x 3840", 300, 252), ("ENTRANCE", 900, 480)]
+    result = floorplan.analyze(Image.new("RGB", (1024, 512), "white"), FakeSegmenter(), FakeReader(lines))
+    bedroom, living = result.rooms
+    assert result.scale.source == "printed" and result.scale.labels_used == 1
+    assert result.scale.confidence == "medium" and "2840 x 3840" in result.scale.basis
+    assert result.scale.metres_per_pixel == pytest.approx(.01)
+    assert bedroom.printed and (bedroom.width_m, bedroom.length_m) == (3.84, 2.84)
+    assert not living.printed and living.width_m == pytest.approx(3.76)
+    assert any("read from text" in w for w in result.warnings)
+
+
+def test_labels_on_walls_or_against_the_room_shape_are_ignored():
+    on_wall = ("3.0 x 3.0 m", 2 * 252, 250)       # the interior wall at model x 250..254
+    wrong_shape = ("1.0 x 9.0 m", 300, 250)       # a 1 x 9 m room cannot be drawn 384 x 284
+    result = floorplan.analyze(Image.new("RGB", (1024, 512), "white"), FakeSegmenter(),
+                               FakeReader([on_wall, wrong_shape]))
+    assert result.scale.source == "doors" and not any(r.printed for r in result.rooms)
+
+
+def test_ocr_failure_keeps_the_door_scale():
+    def broken(image):
+        raise Unavailable("OCR failed.")
+
+    result = floorplan.analyze(Image.new("RGB", (1024, 512), "white"), FakeSegmenter(), broken)
+    assert result.scale.source == "doors" and any("OCR failed" in w for w in result.warnings)
+
+
 def test_closed_wall_falls_back_to_typical_room_areas():
     rooms, boundary = synthetic()
     boundary[180:240, 250:254] = WALL
@@ -112,12 +149,14 @@ def client():
 
 def test_endpoint_returns_rooms_in_image_pixels(client):
     api.app.dependency_overrides[api.get_segmenter] = FakeSegmenter
+    api.app.dependency_overrides[api.get_reader] = lambda: None
     data = client.post("/v1/floorplan", json={"image": "data:image/jpeg;base64," + png(fmt="JPEG")}).json()
     assert data["image_width"] == 512 and len(data["rooms"]) == 2 and data["model"] == "fake"
 
 
 def test_endpoint_rejects_bad_images_and_reports_a_missing_model(client):
     api.app.dependency_overrides[api.get_segmenter] = FakeSegmenter
+    api.app.dependency_overrides[api.get_reader] = lambda: None
     assert client.post("/v1/floorplan", json={"image": "x" * 40}).status_code == 422
 
     def missing():
