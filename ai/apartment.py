@@ -138,6 +138,8 @@ def vote_scale(labels_by_area: dict[int, list], rooms: dict[int, dict], sx: floa
                         votes.append((h / h_px, voter, (w_px, h_px, label.readings)))
         best = []
         for value, _, _ in votes:
+            if not single and not covers(value, labels_by_area, rooms, sx, sy):
+                continue
             # In an open-plan area a room must also fit inside it at this scale.
             agree = [(v, i) for v, i, room in votes if max(v, value) / min(v, value) <= AXIS_AGREEMENT
                      and (single or fits(value, *room))]
@@ -151,20 +153,49 @@ def vote_scale(labels_by_area: dict[int, list], rooms: dict[int, dict], sx: floa
     return None, 0
 
 
+def covers(mpp: float, labels_by_area: dict[int, list], rooms: dict[int, dict], sx: float, sy: float) -> bool:
+    """Open-plan areas holding several printed rooms: at this scale the rooms should cover most
+    of each area's floor (50-115%), not a fraction of it nor several times it."""
+    for index, found in labels_by_area.items():
+        if len(found) < 2 or index not in rooms:
+            continue
+        floor = rooms[index]["area"] * (mpp * sx) * (mpp * sy)
+        printed = sum(min(a * b for a, b in label.readings) for label in found)
+        if not .5 <= printed / floor <= 1.15:
+            return False
+    return True
+
+
 def fits(mpp: float, w_px: float, h_px: float, readings) -> bool:
     limit = AXIS_AGREEMENT
     return any(w / mpp <= w_px * limit and h / mpp <= h_px * limit
                for a, b in readings for w, h in ((a, b), (b, a)))
 
 
-def place(region: np.ndarray, barrier: np.ndarray, w: int, h: int, at: tuple[int, int], fill: float = .94):
+def integrals(region: np.ndarray, barrier: np.ndarray):
+    """Summed-area tables of the floor and the barrier, shared by every place() call for a room."""
+    return (np.pad(region.astype(np.int32), ((1, 0), (1, 0))).cumsum(0).cumsum(1),
+            np.pad(barrier.astype(np.int32), ((1, 0), (1, 0))).cumsum(0).cumsum(1))
+
+
+def inner_rectangle(mask: np.ndarray) -> Box:
+    """largest_rectangle on the mask's bounding box only, which is much faster for one room."""
+    ys, xs = np.nonzero(mask)
+    if not len(ys):
+        return Box(0, 0, 0, 0)
+    y0, x0 = ys.min(), xs.min()
+    b = largest_rectangle(mask[y0:ys.max() + 1, x0:xs.max() + 1])
+    return Box(b.x0 + x0, b.y0 + y0, b.x1 + x0, b.y1 + y0)
+
+
+def place(region: np.ndarray, barrier: np.ndarray, w: int, h: int, at: tuple[int, int], fill: float = .94,
+          tables=None):
     """Best position for a w x h rectangle inside region containing point at: most sides against a
     wall, then nearest the point. It must not cross a wall: at most half a line of barrier pixels
     inside it, away from its edges. Returns (score, Box in model pixels) or None."""
     if w < 2 or h < 2 or w >= SIZE or h >= SIZE:
         return None
-    inside = np.pad(region.astype(np.int32), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
-    solid = np.pad(barrier.astype(np.int32), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
+    inside, solid = tables or integrals(region, barrier)
 
     def total(table, y0, x0, y1, x1):
         y0, x0 = np.clip(y0, 0, SIZE), np.clip(x0, 0, SIZE)
@@ -193,7 +224,26 @@ def place(region: np.ndarray, barrier: np.ndarray, w: int, h: int, at: tuple[int
     return float(score[k]), Box(x, y, x + w, y + h)
 
 
+WORKING_SIZE = 1100  # px on the long side: what the planner sends, and what the steps are tuned for
+
+
 def reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment:
+    """The apartment in metres. Larger images are first reduced to 1100 px on the long side, so a
+    plan gives the same result at any resolution; `scale` and `image` are in the input's pixels."""
+    factor = min(1., WORKING_SIZE / max(image.size))
+    if factor < 1:
+        image = image.resize((round(image.width * factor), round(image.height * factor)))
+    result = _reconstruct(image, segmenter, reader, height)
+    if factor < 1:
+        if result.scale.metres_per_pixel:
+            result.scale.metres_per_pixel *= factor
+        if result.image:
+            result.image = dict(x=result.image["x"] / factor, y=result.image["y"] / factor,
+                                metres_per_pixel=result.image["metres_per_pixel"] * factor)
+    return result
+
+
+def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment:
     from scipy import ndimage
 
     width_px, height_px = image.size
@@ -278,10 +328,11 @@ def reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment
         region = (areas == index) & ~taken
         best = None
         point = (min(SIZE - 1, int(label.y / sy)), min(SIZE - 1, int(label.x / sx)))
+        tables = integrals(region, closed | taken)
         for a, b in label.readings:
             for w_m, h_m in ((a, b), (b, a)):
                 found = place(region, closed | taken, round(w_m / mx), round(h_m / my), point,
-                              .94 if len(by_area[index]) == 1 else .75)
+                              .94 if len(by_area[index]) == 1 else .75, tables)
                 if found and (best is None or found[0] > best[0]):
                     best = (found[0], found[1], w_m, h_m)
         name = name_for(label, lines) or enclosed[index]["kind"].title()
@@ -291,12 +342,17 @@ def reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment
             # rectangle of the printed proportions' sides, cut down to the drawn walls.
             for a, b in label.readings:
                 for w_m, h_m in ((a, b), (b, a)):
-                    for f in np.arange(.98, .59, -.02):
-                        for fw, fh in ((f, 1), (1, f), (f, f)):
-                            found = place(region, closed | taken, round(w_m * fw / mx), round(h_m * fh / my), point, .94)
-                            area = w_m * fw * h_m * fh
-                            if found and (shrunk is None or (area, found[0]) > (shrunk[0], shrunk[1])):
-                                shrunk = (area, found[0], found[1])
+                    for shape in ((1, 0), (0, 1), (1, 1)):
+                        # The first fit going down is the largest of this shape.
+                        for f in np.arange(.98, .59, -.02):
+                            fw, fh = (f if shape[0] else 1), (f if shape[1] else 1)
+                            found = place(region, closed | taken, round(w_m * fw / mx), round(h_m * fh / my),
+                                          point, .94, tables)
+                            if found:
+                                area = w_m * fw * h_m * fh
+                                if shrunk is None or (area, found[0]) > (shrunk[0], shrunk[1]):
+                                    shrunk = (area, found[0], found[1])
+                                break
         region = areas == index
         if best:
             _, box, w_m, h_m = best
@@ -317,7 +373,7 @@ def reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment
             continue
         else:
             # The printed size does not fit the enclosed area (it includes a wardrobe or alcove).
-            inner = largest_rectangle(region)
+            inner = inner_rectangle(region)
             box = inner
             room = ApartmentRoom(id="", name=name, x=round((box.x0 - origin_x) * mx, 3),
                                  z=round((box.y0 - origin_y) * my, 3),
@@ -331,7 +387,7 @@ def reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment
         region = areas == index
         if (region & ~taken).sum() < region.sum() * .5:
             continue
-        box = largest_rectangle(region)
+        box = inner_rectangle(region)
         w_m, h_m = (box.x1 - box.x0) * mx, (box.y1 - box.y0) * my
         if min(w_m, h_m) < .6:
             continue

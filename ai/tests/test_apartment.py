@@ -130,3 +130,15 @@ def test_a_door_between_two_wall_ends_level_with_each_other():
     flat = build(maps=(rooms, boundary))
     doors = [o for o in flat.openings if o.kind == "door"]
     assert any(o.z1 - o.z0 == pytest.approx(.66, abs=.03) and o.x1 - o.x0 < .1 for o in doors)
+
+
+def test_large_images_are_reduced_and_reported_in_their_own_pixels():
+    # OCR reads the reduced 1100 x 550 image, so the fake reader answers in its pixels.
+    big = Image.new("RGB", (2200, 1100), "white")
+    lines = [(t, x * 1100 / 1024, y * 1100 / 1024) for t, x, y in LINES]
+    flat = reconstruct(big, FakeSegmenter(), FakeReader(lines))
+    small = build()
+    assert (flat.width, flat.length, len(flat.rooms)) == (small.width, small.length, len(small.rooms))
+    # Reported in the 2200 px input's pixels: 1024 / 2200 of a working-size pixel each.
+    assert flat.scale.metres_per_pixel == pytest.approx(small.scale.metres_per_pixel * 1024 / 2200, rel=.02)
+    assert flat.image["x"] == pytest.approx(small.image["x"] * 2200 / 1024, rel=.02)
