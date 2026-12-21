@@ -129,7 +129,9 @@ function WallWithOpenings({ room, wall }: { room: PlannerRoom; wall: "back" | "l
   const length = wallLength(room, wall);
   const doors = room.doors.filter(o => o.wall === wall);
   const windows = (room.windows ?? []).filter(o => o.wall === wall);
+  const open = (room.open ?? []).filter(o => o.wall === wall);
   const holes: [number, number, number, number][] = [
+    ...open.map(o => [f.along(o.offset) - o.width / 2, f.along(o.offset) + o.width / 2, 0, h] as [number, number, number, number]),
     ...doors.map(o => [f.along(o.offset) - o.width / 2, f.along(o.offset) + o.width / 2, 0, DOOR_HEIGHT] as [number, number, number, number]),
     ...windows.map(o => [f.along(o.offset) - o.width / 2, f.along(o.offset) + o.width / 2, o.sill, o.sill + o.height] as [number, number, number, number]),
   ];

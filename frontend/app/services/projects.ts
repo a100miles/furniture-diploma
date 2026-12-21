@@ -1,4 +1,5 @@
 import { STYLES, type PlacedItem, type Style } from "../../src/lib/types";
+import { focusable, validFlat, type ApartmentState } from "./apartment";
 import { products, type Product } from "./catalog";
 import { checkListing, listingProduct, type Listing } from "./listing";
 import { LIMITS, defaultWindow, openingProblem, type PlannerRoom, type Window } from "./openings";
@@ -16,6 +17,11 @@ export interface Project {
    * price and dimensions shown when they were added. Saves made before real products have none.
    */
   listings?: Record<string, Listing>;
+  /**
+   * A whole apartment recreated from a floor plan. `room` and `items` are then its focused
+   * room; the other rooms keep theirs in `visited`. Single-room projects have none.
+   */
+  apartment?: ApartmentState;
 }
 
 const emptyRoom: PlannerRoom = {
@@ -53,16 +59,39 @@ export function readProject(json: string): Project {
     throw new Error("Invalid project");
   }
   const known = catalogFor({ listings });
-  if (!room || ![room.width, room.length, room.height].every(validDimension) || !validOpenings(room) ||
-      !validBudget(budget) ||
-      (style !== "" && !STYLES.includes(style)) || !Array.isArray(items) ||
-      items.some(i => !i || typeof i.item_id !== "string" || !has(known, i.item_id) ||
-        typeof i.uid !== "string" || !i.uid || !Number.isFinite(i.x) || !Number.isFinite(i.z) ||
-        ![0, 90, 180, 270].includes(i.rotation)) ||
-      new Set(items.map(i => i.uid)).size !== items.length) {
+  if (!validRoom(room) || !validBudget(budget) || (style !== "" && !STYLES.includes(style)) ||
+      !validItems(items, known) || (data.apartment !== undefined && !validApartment(data.apartment, known))) {
     throw new Error("Invalid project");
   }
   return { ...data, listings, room: { ...room, windows: room.windows ?? [defaultWindow(room)] } };
+}
+
+function validRoom(room: PlannerRoom) {
+  return Boolean(room) && [room.width, room.length, room.height].every(validDimension) && validOpenings(room) &&
+    (room.open === undefined || (Array.isArray(room.open) && room.open.length <= 20 &&
+      room.open.every(o => o && [o.offset, o.width].every(Number.isFinite))));
+}
+
+function validItems(items: PlacedItem[], known: Record<string, Product>) {
+  return Array.isArray(items) &&
+    !items.some(i => !i || typeof i.item_id !== "string" || !has(known, i.item_id) ||
+      typeof i.uid !== "string" || !i.uid || !Number.isFinite(i.x) || !Number.isFinite(i.z) ||
+      ![0, 90, 180, 270].includes(i.rotation)) &&
+    new Set(items.map(i => i.uid)).size === items.length;
+}
+
+function validApartment(apartment: ApartmentState, known: Record<string, Product>) {
+  if (!apartment || !validFlat(apartment.plan) || typeof apartment.visited !== "object" ||
+      Array.isArray(apartment.visited) || !apartment.visited) return false;
+  const rooms = new Map(apartment.plan.rooms.map(r => [r.id, r]));
+  const focus = rooms.get(apartment.focus);
+  return Boolean(focus && focusable(focus)) && Object.entries(apartment.visited).every(([id, visit]) =>
+    id !== apartment.focus && rooms.has(id) && visit && validRoom(visit.room) && validItems(visit.items, known));
+}
+
+/** Every placed item in the project: the focused room's and, in an apartment, the other rooms'. */
+export function allItems(project: Pick<Project, "items" | "apartment">): PlacedItem[] {
+  return [...project.items, ...Object.values(project.apartment?.visited ?? {}).flatMap(v => v.items)];
 }
 
 function validOpenings(room: PlannerRoom) {
@@ -77,7 +106,7 @@ function validOpenings(room: PlannerRoom) {
 
 /** Keep only the snapshots that placed items still use. */
 export function compact(project: Project): Project {
-  const used = new Set(project.items.map(i => i.item_id));
+  const used = new Set(allItems(project).map(i => i.item_id));
   const listings = Object.fromEntries(Object.entries(project.listings ?? {}).filter(([id]) => used.has(id)));
   return { ...project, listings };
 }

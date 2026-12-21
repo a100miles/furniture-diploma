@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { footprint } from "../../src/lib/geometry";
 import { kzt, label } from "../../src/lib/format";
 import { STYLES, type Style, type Wall } from "../../src/lib/types";
-import { aiUrl, furnishPlan, recognizeFloorPlan, ServiceError, type Recognition } from "../services/ai";
+import { aiUrl, furnishPlan, recognizeFloorPlan, recreateApartment, ServiceError, type Reconstruction,
+  type Recognition } from "../services/ai";
+import { focusable, rescaled } from "../services/apartment";
 import { products } from "../services/catalog";
 import { readFloorPlan, type DetectedRoom, type Region } from "../services/floorPlan";
 import { edgeSpan, LIMITS, openingProblem, WALLS, wallLength, type PlannerRoom, type Window } from "../services/openings";
@@ -107,6 +109,26 @@ function MapPreview({ image, region, choose, room, proposal }: {
   </svg>;
 }
 
+/** The recreated walls, openings and rooms drawn over the uploaded plan, to compare at a glance. */
+function ApartmentPreview({ image, result, start, choose }: {
+  image: ImagePlan; result: Reconstruction; start: string; choose: (id: string) => void;
+}) {
+  const { flat, image: at } = result;
+  return <svg viewBox={`0 0 ${image.width} ${image.height}`} aria-label="Recreated apartment over the plan">
+    <image href={image.preview} width={image.width} height={image.height} opacity={.55} />
+    {at && <g transform={`translate(${at.x} ${at.y}) scale(${1 / at.metresPerPixel})`}>
+      {flat.walls.map((w, i) => <rect key={i} x={w.x0} y={w.z0} width={w.x1 - w.x0} height={w.z1 - w.z0} className="flat-wall" />)}
+      {flat.openings.map((o, i) => <rect key={`o${i}`} x={o.x0} y={o.z0} width={o.x1 - o.x0} height={o.z1 - o.z0}
+        className={o.kind === "door" ? "opening-door" : "opening-window"} />)}
+      {flat.rooms.map(r => <g key={r.id} onClick={() => focusable(r) && choose(r.id)}>
+        <rect x={r.x} y={r.z} width={r.width} height={r.length} className={r.id === start ? "chosen" : "found"} />
+        <text x={r.x + r.width / 2} y={r.z + r.length / 2} className="flat-caption">{r.name}</text>
+        <text x={r.x + r.width / 2} y={r.z + r.length / 2 + .35} className="flat-caption small">{r.width} × {r.length} m</text>
+      </g>)}
+    </g>}
+  </svg>;
+}
+
 export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [image, setImage] = useState<ImagePlan>();
@@ -128,6 +150,11 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
   const [recognizing, setRecognizing] = useState(false);
   const [notice, setNotice] = useState("");
   const [useDetected, setUseDetected] = useState(true);
+  const [mode, setMode] = useState<"apartment" | "room">(aiUrl ? "apartment" : "room");
+  const [apartment, setApartment] = useState<Reconstruction>();
+  const [building, setBuilding] = useState(false);
+  const [flatWidth, setFlatWidth] = useState("");
+  const [start, setStart] = useState("");
   const request = useRef<AbortController>();
   const upload = useRef<AbortController>();
   useEffect(() => {
@@ -157,6 +184,7 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
     choose();
     setImage(undefined);
     setRecognition(undefined);
+    setApartment(undefined);
     setNotice("");
     setLoading(true);
     let found: ImagePlan;
@@ -172,6 +200,31 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
     setImage(found);
     choose(found.rooms[0]);
     if (!aiUrl) return;
+    if (mode === "apartment") await rebuild(found, controller);
+    else await recognize(found, controller);
+  }
+
+  /** The whole apartment, read from the plan's walls and printed sizes. */
+  async function rebuild(found: ImagePlan, controller: AbortController) {
+    setBuilding(true);
+    setError("");
+    try {
+      const result = await recreateApartment(found.preview, controller.signal);
+      if (controller.signal.aborted) return;
+      setApartment(result);
+      setFlatWidth(String(result.flat.width));
+      const rooms = result.flat.rooms.filter(focusable);
+      setStart(rooms.length ? rooms.reduce((a, b) => b.width * b.length > a.width * a.length ? b : a).id : "");
+    } catch (e) {
+      if (!controller.signal.aborted) {
+        setError(e instanceof ServiceError ? e.message : "Couldn’t reach the AI service.");
+      }
+    } finally {
+      if (!controller.signal.aborted) setBuilding(false);
+    }
+  }
+
+  async function recognize(found: ImagePlan, controller: AbortController) {
     // The CNN replaces the basic detection when it answers. Until then, or if it fails, the basic rooms stay.
     setRecognizing(true);
     try {
@@ -190,6 +243,29 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
     } finally {
       if (!controller.signal.aborted) setRecognizing(false);
     }
+  }
+
+  function switchTo(next: "apartment" | "room") {
+    setMode(next);
+    setError("");
+    const controller = upload.current;
+    if (!image || !aiUrl || !controller || controller.signal.aborted || building || recognizing) return;
+    if (next === "apartment" && !apartment) rebuild(image, controller);
+    if (next === "room" && !recognition) recognize(image, controller);
+  }
+
+  const flat = apartment?.flat;
+  const factor = flat ? Number(flatWidth) / flat.width : 1;
+  const validScale = Number.isFinite(factor) && factor > 0 && flat !== undefined &&
+    flat.width * factor >= 2 && flat.width * factor <= 200;
+
+  function openApartment() {
+    if (!flat || !validScale || !start) {
+      setError("Enter the apartment’s overall width in metres and choose a room.");
+      return;
+    }
+    if (editor.importApartment(Math.abs(factor - 1) < 1e-6 ? flat : rescaled(flat, factor), start)) close();
+    else setError("This room can’t be opened in the planner.");
   }
 
   const width = Number(widthText);
@@ -254,7 +330,59 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
       <h2 id="analyzer-title">Floor plan analyzer</h2>
       <IconButton icon="close" label="Close analyzer" onClick={close} />
     </div>
-    <div className={image ? "plan-review" : "plan-start"}>
+    {aiUrl && <div className="analyzer-modes" role="group" aria-label="What to recreate">
+      <button aria-pressed={mode === "apartment"} onClick={() => switchTo("apartment")}>Whole apartment</button>
+      <button aria-pressed={mode === "room"} onClick={() => switchTo("room")}>One room</button>
+    </div>}
+    {mode === "apartment" ? <div className={image ? "plan-review" : "plan-start"}>
+      <div className="plan-source">
+        {!image && <p>Upload a straight-on plan with printed room sizes. The walls, doors, windows and rooms are
+          recreated 1:1 from the drawing. A downscaled copy is sent to the aula AI service and is not stored.</p>}
+        <label className="plan-file">Choose floor plan
+          <input type="file" accept="image/png,image/jpeg,image/webp" disabled={loading || building}
+            onChange={event => {
+              const file = event.target.files?.[0];
+              if (file) load(file);
+              event.target.value = "";
+            }} />
+        </label>
+        {loading && <p role="status">Opening the plan…</p>}
+        {building && <p role="status">Reading walls and printed sizes…</p>}
+        {image && apartment && <>
+          <ApartmentPreview image={image} result={apartment} start={start} choose={setStart} />
+          <p>Walls in grey · Doors in red · Windows in blue · Select a room to start with</p>
+        </>}
+        {image && !apartment && !building && !loading && <img src={image.preview} alt="Uploaded floor plan" />}
+      </div>
+      {image && flat && <div className="plan-details">
+        <h3>Recreated apartment</h3>
+        <p>{round(flat.width * (validScale ? factor : 1))} × {round(flat.length * (validScale ? factor : 1))} m ·{" "}
+          {flat.rooms.length} room{flat.rooms.length === 1 ? "" : "s"} · {apartment.model}</p>
+        <p>{apartment.scale.basis}</p>
+        <ul className="flat-rooms">{flat.rooms.map(r => <li key={r.id}>
+          <strong>{r.name}</strong> {round(r.width * factor)} × {round(r.length * factor)} m
+          {r.printed ? " · printed" : " · from the drawing"}
+          {r.doors.length > 0 && ` · ${r.doors.length} door${r.doors.length === 1 ? "" : "s"}`}
+          {r.windows.length > 0 && ` · ${r.windows.length} window${r.windows.length === 1 ? "" : "s"}`}
+          {r.note && <small>{r.note}</small>}
+        </li>)}</ul>
+        <form onSubmit={event => { event.preventDefault(); openApartment(); }}>
+          <div className="plan-fields">
+            <label>Overall width (m)<input type="number" required min="2" max="200" step="any" value={flatWidth}
+              onChange={e => setFlatWidth(e.target.value)} /></label>
+            <label>Start with<select value={start} onChange={e => setStart(e.target.value)}>
+              {flat.rooms.filter(focusable).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select></label>
+          </div>
+          <p>Correct the overall width with a tape measure if it differs: every wall and room scales with it.</p>
+          {!!editor.project.items.length && <p>Opening the apartment replaces the current room and furniture.
+            Undo is available.</p>}
+          <div className="plan-actions">
+            <button className="primary" disabled={!flat.rooms.some(focusable)}>Open in planner</button>
+          </div>
+        </form>
+      </div>}
+    </div> : <div className={image ? "plan-review" : "plan-start"}>
       <div className="plan-source">
         {!image && <p>Upload a straight-on plan with dark walls on a light background. {aiUrl
           ? "A downscaled copy is sent to the aula AI service for room recognition and is not stored."
@@ -347,8 +475,10 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
           </fieldset>
         </form>}
       </div>}
-    </div>
-    {recognition && region && !proposal && recognition.warnings.length > 0 && <ul className="plan-notes">
+    </div>}
+    {mode === "apartment" && apartment && apartment.warnings.length > 0 && <ul className="plan-notes">
+      {apartment.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
+    {mode === "room" && recognition && region && !proposal && recognition.warnings.length > 0 && <ul className="plan-notes">
       {recognition.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
     {error && <p role="alert" className="warning">{error}</p>}
   </dialog>;

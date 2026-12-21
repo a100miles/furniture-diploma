@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { STYLES, type Style } from "../../src/lib/types";
 import { kzt, label } from "../../src/lib/format";
+import { focusable } from "../services/apartment";
 import { categories, type Category } from "../services/catalog";
 import { validBudget, validDimension } from "../services/projects";
 import type { Editor } from "../state/useProject";
@@ -12,9 +13,10 @@ type NumberFieldProps = {
   value: number;
   onCommit: (value: number) => void;
   money?: boolean;
+  disabled?: boolean;
 };
 
-function NumberField({ name, value, onCommit, money = false }: NumberFieldProps) {
+function NumberField({ name, value, onCommit, money = false, disabled = false }: NumberFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState(false);
   function commit() {
@@ -29,7 +31,7 @@ function NumberField({ name, value, onCommit, money = false }: NumberFieldProps)
     <label className="numeric">
       {name}
       <span className="field">
-        <input inputMode={money ? "numeric" : "decimal"} aria-label={name}
+        <input inputMode={money ? "numeric" : "decimal"} aria-label={name} disabled={disabled}
           value={draft ?? (money ? value.toLocaleString("ru-RU") : value)}
           onFocus={event => event.target.select()}
           onChange={event => { setDraft(event.target.value.replace(/\s/g, "")); setError(false); }}
@@ -48,17 +50,30 @@ function NumberField({ name, value, onCommit, money = false }: NumberFieldProps)
 export function Settings({ editor, category, filter, analyze }: {
   editor: Editor; category: Category | ""; filter: (category: Category | "") => void; analyze: () => void;
 }) {
-  const { room, style, budget } = editor.project;
+  const { room, style, budget, apartment } = editor.project;
   const left = budget - editor.total;
   return (
     <div className="settings">
+      {apartment && <section className="apartment-rooms">
+        <h2>Apartment</h2>
+        <p>{apartment.plan.width} × {apartment.plan.length} m · {apartment.plan.rooms.length} rooms</p>
+        <label>Room to furnish
+          <select value={apartment.focus} onChange={e => editor.focusRoom(e.target.value)}>
+            {apartment.plan.rooms.map(r => <option key={r.id} value={r.id} disabled={!focusable(r)}>
+              {r.name} · {r.width} × {r.length} m{apartment.visited[r.id]?.items.length
+                ? ` · ${apartment.visited[r.id].items.length} piece${apartment.visited[r.id].items.length === 1 ? "" : "s"}`
+                : ""}</option>)}
+          </select>
+        </label>
+      </section>}
       <section>
         <h2>Room dimensions</h2>
         <div className="dimensions">
           {(["width", "length", "height"] as const).map(key =>
-            <NumberField key={key} name={label(key)} value={room[key]}
+            <NumberField key={key} name={label(key)} value={room[key]} disabled={!!apartment && key !== "height"}
               onCommit={n => editor.resize({ ...room, [key]: n })} />)}
         </div>
+        {apartment && <p className="dimension-note">Width and length follow the walls of the floor plan.</p>}
         {editor.resizeError && <p className="dimension-error" role="alert">{editor.resizeError}</p>}
         <button className="analyze-plan" onClick={analyze}><Icon name="plan" size={18} />Floor plan analyzer</button>
       </section>

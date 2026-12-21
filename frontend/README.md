@@ -27,6 +27,8 @@ New rooms have a door and window. **Arrange** checks every placement, including 
 
 **Floor plan analyzer** in Room settings accepts PNG, JPEG and WebP plans. Select one detected room or drag inside its walls. With the AI service configured, a DeepFloorplan CNN recognises rooms, doors and windows. Room sizes printed on the plan are read with OCR, otherwise the size is estimated from doorways; check it against a measured wall ([details](../docs/ai-service.md#9a-floor-plan-recognition-cnn)). Without the service, the image stays in the browser: enter a measured width, check the length and entrance, and optionally select a wall for a centred window. With the AI service configured, describe the room to preview a furnished layout using the demo catalogue. Applying the preview replaces the current room. Undo restores the previous project until the next edit.
 
+**Whole apartment** (the analyzer's default with the AI service) recreates every wall, door, window and room 1:1 from the plan, using the printed room sizes as the scale ([details](../docs/ai-service.md#9b-whole-apartment-reconstruction)). Correct the overall width if needed and choose a room. The planner then shows the whole flat, with the chosen room editable at its exact size. Click another room's label, or use **Room to furnish**, to furnish it. Each room keeps its furniture, and the budget covers the whole apartment.
+
 **Save project** writes one room, budget, style and placements to this browser for the current origin. Real products are saved as snapshots of their listing, including the date their price was collected. Saves from earlier versions still load. Reopening the planner restores that snapshot. Later saves replace it. Unsaved edits disappear on reload.
 
 ## Integration boundaries

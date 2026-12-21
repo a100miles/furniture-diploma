@@ -4,6 +4,7 @@ import { arranged, fitsAt, newItem } from "../state/edit";
 import { products } from "./catalog";
 import { checkListing, listingProduct, swatch, type Listing } from "./listing";
 import { catalogFor, compact, emptyProject, readProject } from "./projects";
+import { flat } from "./apartment.fixture";
 
 // A test record in the shape the AI service returns. Not a real listing.
 const listing: Listing = {
@@ -192,6 +193,19 @@ describe("AI service client", () => {
     await expect(ai.recognizeFloorPlan("x", 600, 400, new AbortController().signal)).rejects.toThrow("unexpected");
     stub(200, { ...plan, rooms: [{ ...plan.rooms[0], openings: [{ ...door, wall: "up" }] }] });
     await expect(ai.recognizeFloorPlan("x", 600, 400, new AbortController().signal)).rejects.toThrow("unexpected");
+  });
+
+  it("recreates the whole apartment and checks the answer", async () => {
+    const answer = { ...flat, model: "dfp", warnings: ["Check one wall."], image: { x: 10, y: 12, metres_per_pixel: .01 },
+      scale: { metres_per_pixel: .01, source: "printed", confidence: "medium", basis: "Read from printed room sizes." } };
+    const fetch = stub(200, answer);
+    const result = await ai.recreateApartment("data:image/png;base64,AAAA", new AbortController().signal);
+    expect(fetch.mock.calls[0][0]).toBe("http://ai.test/v1/apartment");
+    expect(result.flat.rooms.map(r => r.name)).toEqual(["Living Room", "Bedroom", "Closet"]);
+    expect(result.image).toEqual({ x: 10, y: 12, metresPerPixel: .01 });
+    expect(result.scale.source).toBe("printed");
+    stub(200, { ...answer, walls: "none" });
+    await expect(ai.recreateApartment("x", new AbortController().signal)).rejects.toThrow("unexpected apartment");
   });
 
   it("browses the catalogue without the model, one request per kind, interleaved", async () => {

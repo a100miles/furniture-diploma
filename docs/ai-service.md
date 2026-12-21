@@ -206,6 +206,7 @@ Base URL: `http://127.0.0.1:8001` by default. Interactive documentation is serve
 | `POST /v1/layout` | Place catalogue products, or pieces given by size and kind, in the current room. Optional `instructions` invoke Qwen for soft preferences |
 | `POST /v1/plan` | Recommend and lay out supplied demo options for a confirmed room, budget and text brief |
 | `POST /v1/floorplan` | Recognise rooms, doors and windows in a plan image with the DeepFloorplan CNN (§9a). No language model involved |
+| `POST /v1/apartment` | Recreate the whole apartment from a plan image: walls, openings and rooms in metres (§9b). No language model involved |
 
 ### `POST /v1/recommendations`
 
@@ -342,6 +343,22 @@ Expand-Archive .aula\dfp\weights\model.zip .aula\dfp\weights
 .aula\dfp\tools\Scripts\python.exe ai\convert_floorplan.py   # writes .aula\dfp\floorplan.onnx
 ```
 
+## 9b. Whole-apartment reconstruction
+
+`POST /v1/apartment` ([`ai/apartment.py`](../ai/apartment.py)) recreates the whole flat 1:1 from the same CNN and OCR output, so a user can upload a plan and get its walls in 3D without measuring. After the CNN, every step is deterministic:
+
+1. **Walls.** Wall pixels that are light in the image become openings when most walls are drawn dark: the CNN also paints door thresholds and window glass as wall. The wall mask is split into horizontal and vertical pieces by run length, and each connected piece becomes an axis-aligned box.
+2. **Inside and outside.** A pixel is inside when walls lie in at least three of the four directions, so a gap in the outer wall (the entrance or a window) does not let the outside leak into the rooms.
+3. **Scale.** Every enclosed area holding exactly one printed size votes metres per pixel for each axis. The value most areas agree on within 6% wins, so a size that covers more than its walls (a bedroom including its wardrobe) cannot skew it. If no such area exists, open-plan areas holding several sizes vote, counting only rooms that still fit inside the area at that scale, and only when two rooms agree. Otherwise doorways and typical room areas are used (§9a).
+4. **Rooms.** Each printed size becomes a rectangle of exactly that size inside its floor area: it must contain the label, lie at least 94% on floor (75% in open-plan areas), and touch as many walls as possible. Smaller rooms are placed first, which also splits open-plan areas drawn with dashed lines only. A size that does not fit its walls falls back to the area's largest inner rectangle with a note. Unlabelled enclosed areas over 0.6 m become rooms named from text inside them.
+5. **Openings.** A break of 0.5 to 4 m between two collinear wall pieces is an opening. Inside the flat it is a door, unless wider than 1.6 m, which makes it an open-plan passage. In the outer wall it is a window when longer than 1.2 m or drawn as glass, otherwise a door. A room named as an entrance or hall turns its outer-wall windows into doors. Each room lists the doors and windows on its edges, and `open` spans: edge stretches with floor behind them and no wall, opening or outside.
+
+The response gives `width`, `length` and `height` in metres, `walls` and `openings` as rectangles (metres from the top-left of the walls, x right and z down), `rooms` (`id`, `name`, `x`, `z`, `width`, `length`, `printed`, `note`, `doors`, `windows`, `open`), `scale`, `image` (the origin in preview pixels and metres per pixel, to overlay the result) and `warnings`.
+
+**Planner.** With `VITE_AI_URL` set, the analyzer opens on **Whole apartment**. It shows the recreated walls, doors, windows and rooms over the uploaded plan. The user can correct the overall width with a tape measure, which scales everything, and picks a room to start with. **Open in planner** stores the apartment in the project. The chosen room becomes the editable room at its exact size, with its doors, windows and open-plan gaps. The rest of the flat is drawn around it in 3D and 2D. Walls behind and left of the room stand full height, others are cut low so the camera sees in. Labels on the other rooms, or the **Room to furnish** list, open another room. Each room keeps its own furniture and opening edits, and the budget covers the whole apartment. Width and length follow the drawing; only the height can change. **One room** keeps the earlier single-room flow.
+
+**Checked on one sample plan** (`flat1`, imperial sizes, 1800 × 1091 px). All five printed rooms came out at their printed sizes in the right places: Living Room 4.6 × 3.51 m, Bedroom 4.47 × 2.77 m, Entrance 3.0 × 2.41 m, Kitchen 3.0 × 2.26 m, Bathroom 3.02 × 1.6 m, in an 8.09 × 6.89 m flat. The scale agrees within 1.5% with one measured off the living room's drawn width. The entrance, bathroom and bedroom doors and both windows were found. The laundry's bifold doors and the wardrobe partition were not: the CNN marks no wall there. Laundry is inside the Entrance's printed size, so it is not a separate room. This is one plan, not an evaluation.
+
 ## 10. Running locally
 
 Commands run from the repository root unless noted. Python 3.12 and Node.js 20+ are assumed.
@@ -433,6 +450,7 @@ No formal model evaluation was carried out, as agreed for this stage: no nDCG, p
 - Real products use generic ABO or parametric stand-in models, never their own. Product-specific models remain open.
 - Arrange replaces every position; it does not keep pieces the user placed by hand. Undo is one step.
 - Openings in the front and right walls are drawn on the floor, because the camera cuts those walls away.
+- Apartment reconstruction handles axis-aligned walls only. Rooms come from printed sizes; without them, room rectangles follow the drawn walls and the scale is an estimate. Openings with no wall on one side (a doorway into an open area) are not found. Rooms smaller than 1 m are shown but cannot be furnished.
 - Warnings are in English. Reasons and questions follow the request's language.
 - Rotations are quarter turns. Clearance in front of pieces is a soft score, not a hard rule, as in the prototype solver.
 

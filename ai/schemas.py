@@ -292,3 +292,52 @@ class FloorPlanAnalysis(Schema):
     scale: PlanScale
     rooms: list[PlanRoom] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+
+
+class Rect(Schema):
+    """Axis-aligned footprint in metres: x to the right, z down the plan."""
+    x0: float
+    z0: float
+    x1: float
+    z1: float
+
+
+class ApartmentOpening(Rect):
+    kind: Literal["door", "window"]
+
+
+class RoomSpan(Schema):
+    """A stretch of one room wall: centre offset from the left or back end, and width, in metres."""
+    wall: Literal["back", "left", "front", "right"]
+    offset: float = Field(ge=0)
+    width: float = Field(gt=0)
+
+
+class ApartmentRoom(Schema):
+    id: str
+    name: str = Field(max_length=100)
+    x: float
+    z: float
+    width: float = Field(gt=0)
+    length: float = Field(gt=0)
+    # The size was printed on the plan and placed as given; otherwise it is measured from the walls.
+    printed: bool = False
+    note: str | None = None
+    doors: list[RoomSpan] = Field(default_factory=list)
+    windows: list[RoomSpan] = Field(default_factory=list)
+    # Edges with no wall, such as dashed open-plan boundaries.
+    open: list[RoomSpan] = Field(default_factory=list)
+
+
+class Apartment(Schema):
+    model: str
+    scale: PlanScale
+    width: float = 0
+    length: float = 0
+    height: float = 2.7
+    # Where the apartment's origin lies in the image sent, for overlays.
+    image: dict | None = None
+    walls: list[Rect] = Field(default_factory=list)
+    openings: list[ApartmentOpening] = Field(default_factory=list)
+    rooms: list[ApartmentRoom] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)

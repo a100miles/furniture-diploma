@@ -195,7 +195,7 @@ def bridge(barrier: np.ndarray, thickness: int) -> tuple[np.ndarray, list[Gap]]:
     one line, one of which runs along the wall (longer than a wall crossing). The break must
     repeat on neighbouring lines, across the wall's thickness."""
     closed = barrier.copy()
-    long_run, min_gap, max_gap = 3 * thickness, max(8, int(2.5 * thickness)), int(SIZE * .14)
+    long_run, min_gap, max_gap = 3 * thickness, max(8, int(1.5 * thickness)), int(SIZE * .14)
     records = []
     for horizontal, grid in ((True, barrier), (False, barrier.T)):
         for line, row in enumerate(grid):

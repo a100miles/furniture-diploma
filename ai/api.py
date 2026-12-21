@@ -16,8 +16,9 @@ from .geometry import anchor, as_placed, order, place, verify
 from .index import E5, Index, Unavailable
 from .preferences import INTERPRET, SELECT, Preferences, Selection, preferred_order
 from .provider import Qwen
+from .apartment import reconstruct
 from .floorplan import Reader, Segmenter, analyze, decode
-from .schemas import FloorPlanAnalysis, FloorPlanRequest, PlanRequest, PlanResponse
+from .schemas import Apartment, FloorPlanAnalysis, FloorPlanRequest, PlanRequest, PlanResponse
 from .schemas import Category, LayoutRequest, LayoutResponse, Product, Request, Response, Store
 from .service import recommend, reference
 
@@ -159,6 +160,20 @@ def floorplan(body: FloorPlanRequest, segmenter: Segmenter = Depends(get_segment
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
     return analyze(image, segmenter, reader)
+
+
+@app.post("/v1/apartment", response_model=Apartment)
+def apartment(body: FloorPlanRequest, segmenter: Segmenter = Depends(get_segmenter),
+              reader: Reader | None = Depends(get_reader)):
+    """Rebuild a whole flat from a plan image: walls, doors, windows and named rooms in metres.
+
+    The scale comes from printed room sizes when they match the walls. The image is not stored.
+    """
+    try:
+        image = decode(body.image)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return reconstruct(image, segmenter, reader)
 
 
 @app.post("/v1/plan", response_model=PlanResponse)

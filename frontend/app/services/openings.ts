@@ -12,7 +12,11 @@ export interface Window {
 }
 
 /** The planner's room: the prototype's room plus windows (older saves have none recorded). */
-export type PlannerRoom = Room & { windows?: Window[] };
+export type PlannerRoom = Room & {
+  windows?: Window[];
+  /** Full-height gaps to a neighbouring room in an apartment: open-plan boundaries, no wall. */
+  open?: Span[];
+};
 
 export const WALLS: Wall[] = ["back", "left", "front", "right"];
 export const DOOR_HEIGHT = 2.05;
@@ -60,7 +64,7 @@ export function defaultWindow(room: Room): Window {
   return { wall: "left", offset: Math.round(room.length / 2 * 100) / 100, width, sill, height };
 }
 
-type Span = { wall: Wall; offset: number; width: number };
+export type Span = { wall: Wall; offset: number; width: number };
 
 /** Why a door or window cannot go there, or "" if it can. */
 export function openingProblem(room: PlannerRoom, kind: "door" | "window", opening: Span & Partial<Window>,

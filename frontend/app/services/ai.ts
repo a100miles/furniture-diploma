@@ -3,6 +3,7 @@ import { products as demo, samples, type Category, type Product } from "./catalo
 import { fitsAt } from "../state/edit";
 import { listingCategories, listingProduct, serviceCategory, type Listing, type Store } from "./listing";
 import { ROOM_TYPES, type DetectedRoom, type PlanOpening } from "./floorPlan";
+import { validFlat, type Flat } from "./apartment";
 import { serviceRoom, WALLS } from "./openings";
 import type { Project } from "./projects";
 
@@ -210,6 +211,39 @@ export async function recognizeFloorPlan(preview: string, width: number, height:
   return { model: data.model, rooms, warnings: data.warnings ?? [],
     scale: { metresPerPixel: data.scale.metres_per_pixel, source: data.scale.source ?? "none",
       confidence: data.scale.confidence, basis: data.scale.basis } };
+}
+
+export interface Reconstruction {
+  model: string;
+  flat: Flat;
+  scale: Recognition["scale"];
+  /** Where the apartment's origin sits on the preview, to draw it over the plan. */
+  image: { x: number; y: number; metresPerPixel: number } | null;
+  warnings: string[];
+}
+
+type RawApartment = Flat & {
+  model: string; warnings: string[]; scale: RawPlan["scale"];
+  image: { x: number; y: number; metres_per_pixel: number } | null;
+};
+
+/** The whole apartment from the preview: walls, doors, windows and rooms in metres. */
+export async function recreateApartment(preview: string, signal: AbortSignal): Promise<Reconstruction> {
+  const data = await call<RawApartment>("apartment", signal, { image: preview });
+  const { model, warnings, scale, image, ...flat } = data;
+  if (!validFlat(flat) || !Array.isArray(warnings) || !scale ||
+      (image && ![image.x, image.y, image.metres_per_pixel].every(Number.isFinite))) {
+    throw new ServiceError("The floor plan service returned an unexpected apartment.");
+  }
+  return {
+    model, warnings,
+    flat: { width: flat.width, length: flat.length, height: flat.height, walls: flat.walls, openings: flat.openings,
+      rooms: flat.rooms.map(r => ({ id: r.id, name: r.name, x: r.x, z: r.z, width: r.width, length: r.length,
+        printed: r.printed, note: r.note ?? null, doors: r.doors, windows: r.windows, open: r.open })) },
+    scale: { metresPerPixel: scale.metres_per_pixel, source: scale.source ?? "none",
+      confidence: scale.confidence, basis: scale.basis },
+    image: image && { x: image.x, y: image.y, metresPerPixel: image.metres_per_pixel },
+  };
 }
 
 const plainWords: Record<Category, string> = {

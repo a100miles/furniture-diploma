@@ -1,13 +1,12 @@
 import { Line } from "@react-three/drei/core/Line";
-import { Canvas, createPortal, useFrame, useLoader, useThree, type ThreeEvent } from "@react-three/fiber";
-import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Mesh, OrthographicCamera, Plane, Scene as Overlay, Vector3 } from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import type { PlacedItem, Room } from "../../../src/lib/types";
-import type { Product } from "../../services/catalog";
+import { Canvas, createPortal, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { OrthographicCamera, Plane, Scene as Overlay, Vector3 } from "three";
+import type { PlacedItem } from "../../../src/lib/types";
 import type { Editor } from "../../state/useProject";
-import { genericFor, modelUrl, type GenericIndex, type GenericModel } from "./generic";
-import { createModel, genericModel } from "./model";
+import { Apartment } from "./Apartment";
+import { Furniture } from "./Furniture";
+import type { GenericIndex } from "./generic";
 import { Shell } from "./Shell";
 import { contactShadow } from "./textures";
 import { Daylight } from "./Daylight";
@@ -22,7 +21,10 @@ function capture(event: Hit) {
   (event.target as Element).setPointerCapture(event.pointerId);
 }
 
-function FitCamera({ room, angle, zoom }: { room: Room; angle: number; zoom: number }) {
+/** What the camera frames: the room, or the whole apartment around it. x and z are its top-left corner. */
+type Bounds = { x: number; z: number; width: number; length: number; height: number };
+
+function FitCamera({ room, angle, zoom }: { room: Bounds; angle: number; zoom: number }) {
   const { camera, size, invalidate } = useThree();
   useLayoutEffect(() => {
     if (!(camera instanceof OrthographicCamera)) return;
@@ -33,7 +35,7 @@ function FitCamera({ room, angle, zoom }: { room: Room; angle: number; zoom: num
     const span = (width + .2) * z + (length + .2) * x;
     const rise = ((width + .2) * x + (length + .2) * z) * Math.sin(elevation)
       + (height + .16) * Math.cos(elevation);
-    const target = new Vector3(width / 2, height / 2, length / 2);
+    const target = new Vector3(room.x + width / 2, height / 2, room.z + length / 2);
     camera.position.set(x * 90, Math.tan(elevation) * 90, z * 90).add(target);
     camera.lookAt(target);
     camera.zoom = zoom * Math.min(size.width * .9 / span, size.height * .9 / rise);
@@ -43,42 +45,10 @@ function FitCamera({ room, angle, zoom }: { room: Room; angle: number; zoom: num
   return null;
 }
 
-/** Shows the parametric shape if the generic model cannot be loaded. */
-class Fallback extends Component<{ fallback: ReactNode; children: ReactNode; onError: () => void },
-  { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch() { this.props.onError(); }
-  render() { return this.state.failed ? this.props.fallback : this.props.children; }
-}
-
-/** A generic ABO model stretched to the product's catalogue dimensions. */
-function Generic({ model, product }: { model: GenericModel; product: Product }) {
-  const gltf = useLoader(GLTFLoader, modelUrl(model));
-  const object = useMemo(() => genericModel(gltf.scene, product), [gltf, product]);
-  // Geometry and materials belong to the loader cache.
-  return <primitive object={object} dispose={null} />;
-}
-
-function Simple({ product }: { product: Product }) {
-  const model = useMemo(() => createModel(product), [product]);
-  useEffect(() => () => {
-    model.traverse(child => {
-      if (child instanceof Mesh) {
-        child.geometry.dispose();
-        child.material.dispose();
-      }
-    });
-  }, [model]);
-  return <primitive object={model} />;
-}
-
 function Piece({ item, editor, invalid, models, onFail }: {
   item: PlacedItem; editor: Editor; invalid: boolean; models: GenericIndex; onFail: (asset: string) => void;
 }) {
   const product = editor.products[item.item_id];
-  const simple = <Simple product={product} />;
-  const generic = genericFor(product, models, editor.project.style);
   const shadow = useMemo(contactShadow, []);
   const offset = useRef<Vector3 | null>(null);
   const selected = editor.selected?.uid === item.uid;
@@ -98,12 +68,7 @@ function Piece({ item, editor, invalid, models, onFail }: {
         if (next) editor.move(item, next.x, next.z);
       }}
       onPointerUp={() => { offset.current = null; }}>
-      {generic ? <Fallback key={generic.id} fallback={simple}
-        onError={() => onFail(generic.id)}>
-        <Suspense fallback={simple}>
-          <Generic model={generic} product={product} />
-        </Suspense>
-      </Fallback> : simple}
+      <Furniture product={product} models={models} style={editor.project.style} onFail={onFail} />
       <mesh rotation-x={-Math.PI / 2} position-y={.005} raycast={() => {}}>
         <planeGeometry args={[product.width * 1.45, product.depth * 1.45]} />
         <meshBasicMaterial map={shadow} transparent depthWrite={false} />
@@ -154,13 +119,17 @@ export default function Scene({ editor, zoom, models = {}, onFail = () => {}, wa
   editor: Editor; zoom: number; models?: GenericIndex; onFail?: (asset: string) => void;
   watercolor: boolean; angles: LightAngles;
 }) {
-  const { room, items } = editor.project;
+  const { room, items, apartment } = editor.project;
+  const flatRoom = apartment?.plan.rooms.find(r => r.id === apartment.focus);
+  const bounds = useMemo(() => apartment && flatRoom
+    ? { x: -flatRoom.x, z: -flatRoom.z, width: apartment.plan.width, length: apartment.plan.length, height: room.height }
+    : { x: 0, z: 0, ...room }, [apartment, flatRoom, room]);
   const [angle, setAngle] = useState(.65);
   const orbit = useRef<number | null>(null);
   return (
     <Canvas orthographic shadows frameloop="demand" dpr={[1, 2]} camera={{ far: 250 }}
       onPointerMissed={() => editor.select(null)}>
-      <FitCamera room={room} zoom={zoom} angle={angle} />
+      <FitCamera room={bounds} zoom={zoom} angle={angle} />
       <RoomRender editor={editor} watercolor={watercolor} />
       <hemisphereLight color="#fffdf7" groundColor="#e3d9cf" intensity={2.05} />
       <directionalLight position={[1, 2, .55]} intensity={1.18} />
@@ -178,6 +147,7 @@ export default function Scene({ editor, zoom, models = {}, onFail = () => {}, wa
         }}
         onPointerUp={() => { orbit.current = null; }}>
         <Shell room={room} />
+        {apartment && <Apartment editor={editor} models={models} onFail={onFail} />}
       </group>
       {items.map((item, i) => <Piece key={item.uid} item={item} editor={editor} invalid={editor.conflicts.has(i)}
         models={models} onFail={onFail} />)}

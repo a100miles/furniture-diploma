@@ -80,3 +80,26 @@
   .plan-source, .plan-details { padding: 16px; }
   .plan-details input, .plan-details select, .plan-details textarea { font-size: 1rem; }
 }
+
+/* Whole-apartment mode */
+.analyzer-modes { display: flex; gap: 6px; padding: 12px 24px 0; }
+.analyzer-modes button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: .875rem;
+}
+.analyzer-modes button[aria-pressed=true] { background: var(--wash); border-color: var(--green); color: var(--green); font-weight: 500; }
+.plan-source img { width: 100%; max-height: min(48dvh, 480px); object-fit: contain; }
+.plan-source svg .flat-wall { fill: #3f4139; fill-opacity: .82; stroke: none; }
+.plan-source svg .opening-door { fill: #b64e2e; stroke: none; }
+.plan-source svg .opening-window { fill: #337ca2; stroke: none; }
+.plan-source svg g:has(> .found) { cursor: pointer; }
+.flat-caption { font-size: .3px; text-anchor: middle; dominant-baseline: central; fill: #1f2a1c; font-weight: 600; pointer-events: none; }
+.flat-caption.small { font-size: .24px; font-weight: 400; }
+.flat-rooms { margin: 0; padding-left: 18px; font-size: .84375rem; }
+.flat-rooms li { padding-block: 3px; }
+.flat-rooms strong { font-size: .875rem; }
+.flat-rooms small { display: block; color: var(--warning); }
+.plan-details form { display: grid; gap: 12px; }

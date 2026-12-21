@@ -169,3 +169,31 @@
   .tools { margin-inline: 8px; }
   .zoom .icon-button { width: 36px; }
 }
+
+/* An apartment recreated from a floor plan: the editable room sits inside it, to scale. */
+.flat { position: relative; }
+.flat > .floor { outline-width: 2px; }
+.flat-plan { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.flat-room { fill: #efebe2; }
+.flat-target { fill: transparent; cursor: pointer; }
+.flat-plan a:is(:hover, :focus-visible) .flat-target { fill: rgb(81 105 74 / .14); }
+.flat-plan a:focus-visible { outline: none; }
+.flat-wall { fill: #696b5f; }
+.flat-window { fill: #9fc3d6; }
+.flat-door { fill: #f6f1e5; }
+.flat-name, .flat-size { text-anchor: middle; dominant-baseline: central; fill: var(--text); pointer-events: none; }
+.flat-name { font-size: .26px; font-weight: 500; }
+.flat-size { font-size: .2px; fill: var(--muted, #6b6a60); }
+.flat-label {
+  display: grid;
+  padding: 3px 8px;
+  border: 1px solid #8f8d80;
+  border-radius: 4px;
+  background: rgb(255 253 246 / .92);
+  color: var(--text);
+  font-size: .8125rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.flat-label small { color: var(--muted, #6b6a60); font-size: .75rem; }
+.flat-label:disabled { cursor: default; opacity: .75; }

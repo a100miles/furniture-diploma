@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { footprintSize } from "../../../src/lib/geometry";
+import { focusable, type ApartmentState } from "../../services/apartment";
 import { doorSwing, edgeSpan, type PlannerRoom } from "../../services/openings";
 import type { Editor } from "../../state/useProject";
 
@@ -28,18 +29,42 @@ function Openings({ room }: { room: PlannerRoom }) {
   );
 }
 
+/** The whole apartment drawn to scale: walls, doors and windows, and the other rooms to open. */
+function Flat({ apartment, editor }: { apartment: ApartmentState; editor: Editor }) {
+  const { plan, focus } = apartment;
+  return <svg className="flat-plan" viewBox={`0 0 ${plan.width} ${plan.length}`}>
+    {plan.rooms.filter(r => r.id !== focus).map(r => <g key={r.id}>
+      <rect x={r.x} y={r.z} width={r.width} height={r.length} className="flat-room" />
+      {focusable(r) ? <a role="button" tabIndex={0} aria-label={`Furnish the ${r.name.toLowerCase()}`}
+        onClick={() => editor.focusRoom(r.id)}
+        onKeyDown={event => { if (event.key === "Enter" || event.key === " ") editor.focusRoom(r.id); }}>
+        <rect x={r.x} y={r.z} width={r.width} height={r.length} className="flat-target" />
+        <text x={r.x + r.width / 2} y={r.z + r.length / 2} className="flat-name">{r.name}</text>
+      </a> : <text x={r.x + r.width / 2} y={r.z + r.length / 2} className="flat-name">{r.name}</text>}
+      <text x={r.x + r.width / 2} y={r.z + r.length / 2 + .32} className="flat-size">{r.width} × {r.length} m</text>
+    </g>)}
+    {plan.walls.map((w, i) => <rect key={i} x={w.x0} y={w.z0} width={w.x1 - w.x0} height={w.z1 - w.z0} className="flat-wall" />)}
+    {plan.openings.map((o, i) => <rect key={`o${i}`} x={o.x0} y={o.z0} width={o.x1 - o.x0} height={o.z1 - o.z0}
+      className={`flat-${o.kind}`} />)}
+  </svg>;
+}
+
 export function FloorPlan({ editor, zoom }: { editor: Editor; zoom: number }) {
-  const { room, items } = editor.project;
+  const { room, items, apartment } = editor.project;
   const offset = useRef<{ x: number; y: number } | null>(null);
-  return (
-    <div className="plan-canvas" onClick={event => {
-      if (event.currentTarget === event.target) editor.select(null);
-    }}>
-      <div className="floor" style={{ aspectRatio: room.width / room.length,
+  const plan = apartment?.plan;
+  const at = plan?.rooms.find(r => r.id === apartment!.focus);
+  const floor = (
+      <div className="floor" style={plan && at ? {
+        position: "absolute", left: `${at.x / plan.width * 100}%`, top: `${at.z / plan.length * 100}%`,
+        width: `${room.width / plan.width * 100}%`, height: `${room.length / plan.length * 100}%`,
+      } : { aspectRatio: room.width / room.length,
         width: `min(84cqw, ${80 * room.width / room.length}cqh)`, transform: `scale(${zoom})` }}
         onClick={event => { if (event.currentTarget === event.target) editor.select(null); }}>
-        <span className="width-label">{room.width} m</span>
-        <span className="length-label">{room.length} m</span>
+        {!plan && <>
+          <span className="width-label">{room.width} m</span>
+          <span className="length-label">{room.length} m</span>
+        </>}
         <Openings room={room} />
         {items.map((item, i) => {
           const product = editor.products[item.item_id];
@@ -70,7 +95,17 @@ export function FloorPlan({ editor, zoom }: { editor: Editor; zoom: number }) {
             <i data-angle={item.rotation} />
           </button>;
         })}
-      </div>
+      </div>);
+  return (
+    <div className="plan-canvas" onClick={event => {
+      if (event.currentTarget === event.target) editor.select(null);
+    }}>
+      {plan ? <div className="flat" style={{ aspectRatio: plan.width / plan.length,
+        width: `min(84cqw, ${80 * plan.width / plan.length}cqh)`, transform: `scale(${zoom})` }}
+        onClick={event => { if (event.currentTarget === event.target) editor.select(null); }}>
+        <Flat apartment={apartment} editor={editor} />
+        {floor}
+      </div> : floor}
     </div>
   );
 }

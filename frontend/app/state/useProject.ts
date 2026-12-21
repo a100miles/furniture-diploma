@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import type { Door, PlacedItem, Placement, Room, Style } from "../../src/lib/types";
 import type { Product } from "../services/catalog";
 import { conflicts as findConflicts, openingProblem, refit, type Window } from "../services/openings";
-import { catalogFor, localProjects, type Project } from "../services/projects";
+import { plannerRoom, type Flat } from "../services/apartment";
+import { allItems, catalogFor, localProjects, type Project } from "../services/projects";
 import { arranged, blocksDoor, fitsAt, newItem, position } from "./edit";
 
 const newUid = () => crypto.getRandomValues(new Uint32Array(2)).join("-");
@@ -20,7 +21,8 @@ export function useProject() {
   // Every product the room can show: the samples plus saved marketplace snapshots.
   const products = useMemo(() => catalogFor({ listings }), [listings]);
   const selected = items.find(i => i.uid === selectedId);
-  const total = items.reduce((sum, i) => sum + products[i.item_id].price, 0);
+  // In an apartment the budget covers every room.
+  const total = allItems(project).reduce((sum, i) => sum + products[i.item_id].price, 0);
   const conflicts = findConflicts(room, items, products);
 
   function update(changes: Partial<Project>) {
@@ -153,11 +155,38 @@ export function useProject() {
     const catalog = catalogFor(plan);
     if (findConflicts(plan.room, plan.items, catalog).size ||
         plan.items.some(i => catalog[i.item_id].height > plan.room.height)) return false;
-    update(plan);
+    update({ ...plan, apartment: plan.apartment });
     setSelectedId(null);
     setBeforeArrange(project);
     setMessage("Applied the new floor plan.");
     return true;
+  }
+
+  /** Replaces the project's room with a recreated apartment, opening one of its rooms. */
+  function importApartment(plan: Flat, focus: string) {
+    const target = plan.rooms.find(r => r.id === focus);
+    if (!target) return false;
+    const previous = project;
+    update({ room: plannerRoom(target, plan.height), items: [], apartment: { plan, focus, visited: {} } });
+    setSelectedId(null);
+    setBeforeArrange(previous);
+    setMessage(`Recreated the apartment. Furnishing the ${target.name.toLowerCase()}.`);
+    return true;
+  }
+
+  /** Opens another room of the apartment. The current room keeps its furniture and edits. */
+  function focusRoom(id: string) {
+    const apartment = project.apartment;
+    const target = apartment?.plan.rooms.find(r => r.id === id);
+    if (!apartment || !target || id === apartment.focus) return;
+    const { [id]: visit, ...others } = apartment.visited;
+    const visited = { ...others, [apartment.focus]: { room, items } };
+    const next = visit ? refit(visit.room, { ...visit.room, height: room.height }) : null;
+    const nextRoom = visit && typeof next !== "string" && next
+      ? { ...visit.room, height: room.height, ...next } : plannerRoom(target, room.height);
+    update({ room: nextRoom, items: visit?.items ?? [], apartment: { ...apartment, focus: id, visited } });
+    setSelectedId(null);
+    setMessage(`Furnishing the ${target.name.toLowerCase()}.`);
   }
 
   function undoArrangement() {
@@ -197,7 +226,7 @@ export function useProject() {
   }
 
   return { project, products, selected, select, total, conflicts, message, resizeError, resize, add, addSet,
-    move, remove, save, setOpenings, importPlan, applyArrangement, undoArrangement, canUndoArrangement: Boolean(beforeArrange),
+    move, remove, save, setOpenings, importPlan, importApartment, focusRoom, applyArrangement, undoArrangement, canUndoArrangement: Boolean(beforeArrange),
     say: setMessage,
     isSaved: saved === project,
     setBudget: (budget: number) => update({ budget }),

@@ -52,6 +52,8 @@
 .settings h2 { margin-bottom: 16px; }
 .dimensions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .dimension-error { color: var(--warning); font-size: .875rem; margin-top: 10px; }
+.dimension-note, .apartment-rooms p { color: var(--muted); font-size: .8125rem; margin: 8px 0; }
+.numeric input:disabled { color: var(--muted); }
 .settings label { display: grid; gap: 6px; color: var(--text); font-size: .84375rem; }
 .field, .settings select {
   height: 42px;
