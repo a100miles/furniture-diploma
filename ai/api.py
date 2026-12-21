@@ -16,7 +16,8 @@ from .geometry import anchor, as_placed, order, place, verify
 from .index import E5, Index, Unavailable
 from .preferences import INTERPRET, SELECT, Preferences, Selection, preferred_order
 from .provider import Qwen
-from .schemas import PlanRequest, PlanResponse
+from .floorplan import Segmenter, analyze, decode
+from .schemas import FloorPlanAnalysis, FloorPlanRequest, PlanRequest, PlanResponse
 from .schemas import Category, LayoutRequest, LayoutResponse, Product, Request, Response, Store
 from .service import recommend, reference
 
@@ -30,6 +31,11 @@ app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.co
 @lru_cache(maxsize=1)
 def get_index() -> Index:
     return Index(settings.data / "aula.sqlite", E5(settings.data))
+
+
+@lru_cache(maxsize=1)
+def get_segmenter() -> Segmenter:
+    return Segmenter(settings.data / "dfp" / "floorplan.onnx")
 
 
 def get_provider():
@@ -60,6 +66,7 @@ def health(provider=Depends(get_provider)):
     available = provider.available()
     return dict(service="ok", model=settings.model, provider=settings.provider, model_available=available,
                 source=settings.source, counts=counts, index_error=error,
+                floorplan_model=(settings.data / "dfp" / "floorplan.onnx").exists(),
                 ready=available and bool(counts.get(settings.source)))
 
 
@@ -128,6 +135,19 @@ def layout(body: LayoutRequest, index: Index = Depends(get_index), provider=Depe
         if not preferences.wishes and not preferences.open_center:
             raise HTTPException(422, "Choose a piece and location in the room, such as ‘sofa against the back wall’.")
     return solve(body.room, body.existing, products, index, preferences, response)
+
+
+@app.post("/v1/floorplan", response_model=FloorPlanAnalysis)
+def floorplan(body: FloorPlanRequest, segmenter: Segmenter = Depends(get_segmenter)):
+    """Recognise rooms, doors and windows in a plan image with the DeepFloorplan CNN.
+
+    Sizes come from a door-width estimate and must be confirmed by the user. The image is not stored.
+    """
+    try:
+        image = decode(body.image)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return analyze(image, segmenter)
 
 
 @app.post("/v1/plan", response_model=PlanResponse)

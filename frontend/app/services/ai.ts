@@ -2,7 +2,8 @@ import { STYLES, type Placement, type Style } from "../../src/lib/types";
 import { products as demo, samples, type Category, type Product } from "./catalog";
 import { fitsAt } from "../state/edit";
 import { listingCategories, listingProduct, serviceCategory, type Listing, type Store } from "./listing";
-import { serviceRoom } from "./openings";
+import { ROOM_TYPES, type DetectedRoom, type PlanOpening } from "./floorPlan";
+import { serviceRoom, WALLS } from "./openings";
 import type { Project } from "./projects";
 
 /** Base URL of the Python AI service. Unset means the planner runs on the demo catalogue only. */
@@ -168,6 +169,44 @@ export async function furnishPlan(project: Project, instructions: string, signal
   const style = data.style && STYLES.includes(data.style) ? data.style : project.style;
   const warnings = [...data.warnings, ...data.unplaced.map(id => `${demo[id]?.name ?? "A piece"} didn’t fit.`)];
   return { plan: { ...project, items, style }, total, warnings };
+}
+
+export interface Recognition {
+  model: string;
+  rooms: DetectedRoom[];
+  /** How the scale was found, and how far to trust it. Sizes are always confirmed by the user. */
+  scale: { metresPerPixel: number | null; confidence: "none" | "low" | "medium"; basis: string };
+  warnings: string[];
+}
+
+type RawPlan = {
+  model: string; image_width: number; image_height: number; warnings: string[];
+  scale: { metres_per_pixel: number | null; confidence: Recognition["scale"]["confidence"]; basis: string };
+  rooms: { type: string; x: number; y: number; width: number; height: number; width_m: number | null;
+    length_m: number | null; openings: PlanOpening[] }[];
+};
+
+const fraction = (v: unknown) => typeof v === "number" && v >= 0 && v <= 1;
+
+/** Sends the preview (already downscaled in the browser) to the CNN. Coordinates come back in its pixels. */
+export async function recognizeFloorPlan(preview: string, width: number, height: number,
+  signal: AbortSignal): Promise<Recognition> {
+  const data = await call<RawPlan>("floorplan", signal, { image: preview });
+  const valid = data.image_width === width && data.image_height === height && Array.isArray(data.rooms) &&
+    data.rooms.every(r => ROOM_TYPES.includes(r.type as never) && [r.x, r.y, r.width, r.height].every(Number.isFinite) &&
+      Array.isArray(r.openings) && r.openings.every(o => ["door", "window"].includes(o.kind) &&
+        WALLS.includes(o.wall) && fraction(o.centre) && fraction(o.span)));
+  if (!valid) throw new ServiceError("The floor plan service returned an unexpected response.");
+  const rooms = data.rooms.map((r): DetectedRoom => {
+    const door = r.openings.find(o => o.kind === "door");
+    return {
+      x: r.x, y: r.y, width: r.width, height: r.height, type: r.type as DetectedRoom["type"],
+      widthM: r.width_m ?? undefined, lengthM: r.length_m ?? undefined, openings: r.openings,
+      entrance: door && { wall: door.wall, fraction: door.centre, span: door.span },
+    };
+  });
+  return { model: data.model, rooms, warnings: data.warnings ?? [],
+    scale: { metresPerPixel: data.scale.metres_per_pixel, confidence: data.scale.confidence, basis: data.scale.basis } };
 }
 
 const plainWords: Record<Category, string> = {

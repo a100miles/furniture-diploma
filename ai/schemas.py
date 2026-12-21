@@ -243,3 +243,47 @@ class PlanRequest(Schema):
 
 class PlanResponse(LayoutResponse):
     style: Style | None = None
+
+
+class FloorPlanRequest(Schema):
+    # Base64 PNG, JPEG or WebP, optionally as a data URL. About 15 MB decoded at most.
+    image: str = Field(min_length=16, max_length=21_000_000)
+
+
+class PlanScale(Schema):
+    metres_per_pixel: float | None = Field(default=None, gt=0)
+    doors_used: int = Field(ge=0)
+    confidence: Literal["none", "low", "medium"]
+    basis: str
+
+
+class PlanOpening(Schema):
+    """centre and span are fractions of the wall, measured from the left or back end."""
+    kind: Literal["door", "window"]
+    wall: Literal["back", "left", "front", "right"]
+    centre: float = Field(ge=0, le=1)
+    span: float = Field(gt=0, le=1)
+    guessed: bool = True
+
+
+class PlanRoom(Schema):
+    """Largest rectangle of free floor inside one recognised room, in image pixels."""
+    id: str
+    type: Literal["closet", "bathroom", "living", "bedroom", "hall", "balcony", "room"]
+    x: float
+    y: float
+    width: float = Field(gt=0)
+    height: float = Field(gt=0)
+    rectangular: bool
+    width_m: float | None = None
+    length_m: float | None = None
+    openings: list[PlanOpening] = Field(default_factory=list)
+
+
+class FloorPlanAnalysis(Schema):
+    model: str
+    image_width: int
+    image_height: int
+    scale: PlanScale
+    rooms: list[PlanRoom] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)

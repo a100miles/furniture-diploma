@@ -27,6 +27,7 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | 3D-FRONT, 3D-FUTURE, InstructScene | ⛔ Not used | Team decision: replaced by ProcTHOR-10K (layouts) and ABO (3D models). Adapters removed (§6) |
 | Generic 3D models in the planner | ✅ Implemented, opt-out | 15 Amazon Berkeley Objects models (CC BY 4.0) for all 10 categories, scaled to catalogue sizes, labelled and credited (§9) |
 | Spatial wishes ("next to the window") | ✅ Implemented | Soft preferences during placement |
+| Floor plan recognition (CNN) | 🧪 Experimental | DeepFloorplan segments plan images; rooms, doors, windows and an estimated scale prefill the analyzer for the user to confirm (§9a) |
 | LoRA/QLoRA fine-tuning, model evaluation | 📋 Planned | See §11 |
 
 ## 2. Architecture
@@ -204,6 +205,7 @@ Base URL: `http://127.0.0.1:8001` by default. Interactive documentation is serve
 | `GET /v1/products/{source}:{external_id}` | Exact product lookup, for example to refresh a saved project |
 | `POST /v1/layout` | Place catalogue products, or pieces given by size and kind, in the current room. Optional `instructions` invoke Qwen for soft preferences |
 | `POST /v1/plan` | Recommend and lay out supplied demo options for a confirmed room, budget and text brief |
+| `POST /v1/floorplan` | Recognise rooms, doors and windows in a plan image with the DeepFloorplan CNN (§9a). No language model involved |
 
 ### `POST /v1/recommendations`
 
@@ -305,6 +307,36 @@ The manifest covers sofas, armchairs, office chairs, coffee tables, desks, beds,
 
 These models show the kind of piece at its real footprint and height, never the product itself. When a selected piece uses one, the 3D view says "Generic model at the listed size. The real product looks different." and credits "ABO © Amazon.com, CC BY 4.0, scaled", with links to the model's listing and the licence. **Simple / ABO** switches between generic models and the parametric shapes, which show the listed colour. The choice is remembered per browser. Loading shows the parametric shape, as does a failed load or a missing `models/index.json`; a model that fails stops being labelled as generic. Footprints, collisions and the floor plan always use catalogue dimensions, so validity never depends on the model.
 
+## 9a. Floor plan recognition (CNN)
+
+**Model choice.** The team chose DeepFloorplan (Zeng et al., ICCV 2019) through its maintained TensorFlow 2 port [zcemycl/TF2DeepFloorplan](https://github.com/zcemycl/TF2DeepFloorplan) (commit `b5860f2`). It is a VGG16 encoder with two decoders: per-pixel room type (closet, bathroom, living/kitchen/dining, bedroom, hall, balcony) and room boundary (wall, opening, background). The published weights were trained on R3D. CubiCasa5K was the alternative; it separates doors from windows but is CC BY-NC.
+
+**Licence.** The code and weights are GPL-3.0. Neither repository states a licence for R3D. aula does not copy their code: `ai/floorplan.py` has its own pre- and post-processing and only loads the converted weights. Treat the weights as GPL-3.0 when distributing them; they are not in Git.
+
+**Conversion.** TensorFlow is not a service dependency. [`ai/convert_floorplan.py`](../ai/convert_floorplan.py) runs once in a separate Python 3.11 tools environment with TensorFlow 2.15.1 and tf2onnx 1.16.1. It turns the SavedModel (`model.zip`, sha256 `7791f0d4…9590`) into `.aula/dfp/floorplan.onnx` (116 MB, opset 17), which the service runs with ONNX Runtime on CPU. On the sample plan the ONNX and TensorFlow outputs agree on every pixel's class (largest logit difference 3e-5). Inference takes about 2.5–3.5 s per plan on the development laptop's CPU.
+
+**What is learned and what is not.** Only the per-pixel labels come from the CNN. Everything after them is deterministic code:
+
+1. **Rooms.** Walls and openings are smoothed. Doorways are then closed: a break between two collinear wall runs, up to 14% of the image wide, crossing the whole thickness of the thinner wall end. Enclosed free regions that the CNN labels as a room type become rooms. A region filling less than 92% of its bounding box uses its largest inner rectangle, because the planner's rooms are rectangles.
+2. **Openings.** The closed doorways are doors. Opening-class pixels are doors when the CNN labels floor on both sides, otherwise windows. The model has one class for doors and windows, so kinds are guesses. Each opening is attached to the room wall it lies on, as a centre and width fraction of that wall. Overlaps are merged, and with a scale, sizes outside the planner's limits are dropped.
+3. **Scale.** A CNN cannot know metres. The service takes the median interior doorway as 0.85 m. It cross-checks that against typical room areas (bedroom 12 m², living 18 m², bathroom 4 m²). If the two disagree by more than 1.6×, or no doorway is found, it uses the room-area estimate and says so. Confidence is at most "medium". The planner always shows the basis and asks the user to correct the size with one measured wall.
+
+**API.** `POST /v1/floorplan` takes `{"image": "<base64 or data URL>"}` (PNG, JPEG or WebP, at most 15 MB and 40 megapixels). It returns `model`, `image_width`, `image_height`, `scale` (`metres_per_pixel` or null, `doors_used`, `confidence`, `basis`) and `rooms`, largest first. Each room gives `type`, a rectangle in image pixels, `rectangular`, `width_m`/`length_m` (null without a scale) and `openings` (`kind`, `wall`, `centre`, `span`, `guessed`). Invalid images give 422 and a missing model gives 503. `/v1/health` reports `floorplan_model`. The image is not stored or logged.
+
+**Planner.** The analyzer first runs the in-browser detector, so it works offline. With `VITE_AI_URL` set, it then sends its downscaled preview (at most 1100 px) to `/v1/floorplan`, and the CNN rooms replace the basic ones when they arrive. Picking a room prefills width, length, the main door and the other detected doors and windows; a checkbox leaves those extras out. Preferences are optional: left empty, the brief follows the room type ("Furnish this bedroom."). `/v1/plan` and Apply work as before, with every check repeated in the browser.
+
+**Checked on the repository's sample plans.** On a UK flat with printed room sizes, the recognised rooms came within about 15% (Reception 4.66 × 5.24 m against 4.0 × 4.4 m printed; Bedroom 2 2.85 × 3.62 against 3.0 × 3.4). The doorways disagreed with room sizes there, so the room-area estimate was used. The CNN labelled that reception as a bedroom. On a second plan some rooms merged through wide openings and were not offered. These are spot checks, not an evaluation.
+
+**Setup.**
+
+```powershell
+uv venv -p 3.11 .aula\dfp\tools
+uv pip install -p .aula\dfp\tools\Scripts\python.exe tensorflow-cpu==2.15.1 tf2onnx==1.16.1 "numpy<2" "onnx<1.17" gdown
+.aula\dfp\tools\Scripts\gdown "https://drive.google.com/uc?id=1tuqUPbiZnuubPFHMQqCo1_kFNKq4hU8i" -O .aula\dfp\weights\model.zip
+Expand-Archive .aula\dfp\weights\model.zip .aula\dfp\weights
+.aula\dfp\tools\Scripts\python.exe ai\convert_floorplan.py   # writes .aula\dfp\floorplan.onnx
+```
+
 ## 10. Running locally
 
 Commands run from the repository root unless noted. Python 3.12 and Node.js 20+ are assumed.
@@ -370,9 +402,9 @@ No API keys are needed. Inference runs locally.
 
 | Suite | Command | Needs | Result |
 |-------|---------|-------|--------|
-| AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fixture files | 145 passed |
+| AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fake segmenter, fixture files | 161 passed |
 | AI service, live | `.venv\Scripts\python -m pytest ai\tests -m live` | Qwen server, E5 files, real index with Mebel.kz | 4 passed |
-| Frontend | `cd frontend; npm test` | — | 59 passed (3 live tests skipped) |
+| Frontend | `cd frontend; npm test` | — | 77 passed (3 live tests skipped) |
 | Frontend ↔ service, live | `cd frontend; $env:AULA_LIVE_AI_URL="http://127.0.0.1:8001"; npx vitest run app/services/ai.live.test.ts` | Running AI service | 3 passed |
 | Production build | `cd frontend; npm run build` | — | Passes |
 
@@ -388,6 +420,7 @@ No formal model evaluation was carried out, as agreed for this stage: no nDCG, p
 - Only 40 turns from each SIMMC set are indexed. Retrieval quality from the dialogue collection is illustrative.
 - ProcTHOR houses are procedurally generated, not designed or measured Kazakhstan apartments. The medians replace hand-set constants; they are not ergonomic standards. Coffee tables and armchairs are too rare in them, so those spacings keep the prototype constants.
 - Placement preferences are approximate. The solver enforces bounds, openings and collisions.
+- Floor plan recognition is experimental. The weights were trained on R3D plans, not Kazakhstan floor plans, and were not fine-tuned. Room types can be wrong, rooms joined by wide openings can merge, door and window kinds are guessed, and the scale is an estimate that the user must confirm. Only rectangular rooms are planned.
 - Sets use a greedy search with a budget reserve. A valid set can be missed when many cheap options fail placement (40 tries per piece).
 - Spelled-out numbers ("four by five metres") are ignored by the digit guard and planner values are used.
 - Mebel.kz lists no styles and rarely materials, so these preferences are often "not confirmed".
@@ -403,5 +436,6 @@ No formal model evaluation was carried out, as agreed for this stage: no nDCG, p
 1. **Data:** obtain an authorized Market.kz export and import it. Index more SIMMC turns. Measured apartment layouts from Kazakhstan would be a better spacing source than procedural houses.
 2. **Core API (Go):** proxy `/v1/recommendations`, `/v1/catalog` and `/v1/layout`, add authentication, and store projects server-side with listing snapshots. Port `geometry.verify` to the Go layout module, which becomes authoritative.
 3. **Storage:** move `Index` to PostgreSQL and pgvector (`item_embeddings`) using the same four methods.
-4. **Planner:** a "place set" preview, keeping hand-placed pieces fixed during Arrange, Kazakh interface strings.
-5. **Model work:** build an evaluation set from SIMMC and team-written requests, then compare retrieval and extraction quality. Consider LoRA/QLoRA fine-tuning of the extraction step only after that baseline exists. Keep deterministic validation regardless.
+4. **Floor plans:** collect and annotate Kazakhstan plans, then fine-tune the segmenter or train a CubiCasa5K-style model with separate door and window classes. Read printed dimensions with OCR as a second scale cue.
+5. **Planner:** a "place set" preview, keeping hand-placed pieces fixed during Arrange, Kazakh interface strings.
+6. **Model work:** build an evaluation set from SIMMC and team-written requests, then compare retrieval and extraction quality. Consider LoRA/QLoRA fine-tuning of the extraction step only after that baseline exists. Keep deterministic validation regardless.

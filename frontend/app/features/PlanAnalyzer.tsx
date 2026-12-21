@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { footprint } from "../../src/lib/geometry";
 import { kzt, label } from "../../src/lib/format";
 import { STYLES, type Style, type Wall } from "../../src/lib/types";
-import { aiUrl, furnishPlan, ServiceError } from "../services/ai";
+import { aiUrl, furnishPlan, recognizeFloorPlan, ServiceError, type Recognition } from "../services/ai";
 import { products } from "../services/catalog";
 import { readFloorPlan, type DetectedRoom, type Region } from "../services/floorPlan";
-import { edgeSpan, openingProblem, WALLS, wallLength, type PlannerRoom } from "../services/openings";
+import { edgeSpan, LIMITS, openingProblem, WALLS, wallLength, type PlannerRoom, type Window } from "../services/openings";
 import { validBudget, validDimension, type Project } from "../services/projects";
 import type { Editor } from "../state/useProject";
 import { Icon, IconButton } from "../ui/Icon";
@@ -14,6 +14,43 @@ import "./planAnalyzer.css";
 type ImagePlan = Awaited<ReturnType<typeof readFloorPlan>>;
 type Proposal = Awaited<ReturnType<typeof furnishPlan>>;
 const round = (value: number) => Math.round(value * 100) / 100;
+const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+
+/** Brief for /v1/plan when the user leaves preferences empty. */
+function brief(type?: DetectedRoom["type"]) {
+  switch (type) {
+    case "living": return "Furnish this living room for everyday use.";
+    case "bedroom": return "Furnish this bedroom.";
+    case "hall": return "Add storage to this hallway.";
+    default: return "Furnish this room with a small complementary set.";
+  }
+}
+
+/** Detected openings other than the main door, as planner doors and windows that pass its checks. */
+function detected(room: PlannerRoom, region: DetectedRoom) {
+  const doors = (region.openings ?? []).filter(o => o.kind === "door").slice(1);
+  const windows = (region.openings ?? []).filter(o => o.kind === "window");
+  let skipped = 0;
+  for (const o of doors) {
+    const side = wallLength(room, o.wall);
+    const width = round(clamp(o.span * side, LIMITS.door.min, Math.min(LIMITS.door.max, side)));
+    const door = { wall: o.wall, width, offset: round(clamp(o.centre * side, width / 2, side - width / 2)) };
+    if (room.doors.length < LIMITS.door.count && !openingProblem(room, "door", door, room.doors)) room.doors.push(door);
+    else skipped++;
+  }
+  for (const o of windows) {
+    const side = wallLength(room, o.wall);
+    const width = round(clamp(o.span * side, LIMITS.window.min, Math.min(LIMITS.window.max, side)));
+    const height = round(Math.min(1.4, room.height - 1));
+    const window: Window = { wall: o.wall, width, sill: .9, height,
+      offset: round(clamp(o.centre * side, width / 2, side - width / 2)) };
+    const windows = room.windows ?? [];
+    if (windows.length < LIMITS.window.count && !openingProblem(room, "window", window, [...room.doors, ...windows])) {
+      room.windows = [...windows, window];
+    } else skipped++;
+  }
+  return skipped;
+}
 
 function MapPreview({ image, region, choose, room, proposal }: {
   image: ImagePlan; region?: Region; choose: (box: DetectedRoom) => void;
@@ -55,9 +92,9 @@ function MapPreview({ image, region, choose, room, proposal }: {
     {region && <rect x={region.x} y={region.y} width={region.width} height={region.height} className="chosen" />}
     {box && <rect {...box} className="chosen" />}
     {show && <g transform={`translate(${region.x} ${region.y}) scale(${region.width / room.width} ${region.height / room.length})`}>
-      {[...room.doors, ...(room.windows ?? [])].map(o => {
+      {[...room.doors, ...(room.windows ?? [])].map((o, i) => {
         const [x1, y1, x2, y2] = edgeSpan(room, o);
-        return <line key={o.wall} x1={x1} y1={y1} x2={x2} y2={y2} stroke={"sill" in o ? "#337ca2" : "#b64e2e"} />;
+        return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={"sill" in o ? "#337ca2" : "#b64e2e"} />;
       })}
       {proposal?.plan.items.map((item, i) => {
         const p = products[item.item_id], r = footprint(p, item);
@@ -87,11 +124,16 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState(false);
   const [proposal, setProposal] = useState<Proposal>();
+  const [recognition, setRecognition] = useState<Recognition>();
+  const [recognizing, setRecognizing] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [useDetected, setUseDetected] = useState(true);
   const request = useRef<AbortController>();
+  const upload = useRef<AbortController>();
   useEffect(() => {
     const el = dialog.current!;
     el.showModal();
-    return () => { el.close(); request.current?.abort(); };
+    return () => { el.close(); request.current?.abort(); upload.current?.abort(); };
   }, []);
 
   function choose(box?: DetectedRoom) {
@@ -103,23 +145,50 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
     setDoorSize("");
     setCenter("");
     setWindowWall("");
-    setWidth("");
-    setLength("");
+    setWidth(box?.widthM ? String(box.widthM) : "");
+    setLength(box?.lengthM ? String(box.lengthM) : "");
+    setUseDetected(true);
     setError("");
   }
 
   async function load(file: File) {
+    upload.current?.abort();
+    const controller = upload.current = new AbortController();
     choose();
     setImage(undefined);
+    setRecognition(undefined);
+    setNotice("");
     setLoading(true);
+    let found: ImagePlan;
     try {
-      const found = await readFloorPlan(file);
-      setImage(found);
-      choose(found.rooms[0]);
+      found = await readFloorPlan(file);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t open this file.");
-    } finally {
       setLoading(false);
+      return;
+    }
+    setLoading(false);
+    if (controller.signal.aborted) return;
+    setImage(found);
+    choose(found.rooms[0]);
+    if (!aiUrl) return;
+    // The CNN replaces the basic detection when it answers. Until then, or if it fails, the basic rooms stay.
+    setRecognizing(true);
+    try {
+      const result = await recognizeFloorPlan(found.preview, found.width, found.height, controller.signal);
+      if (controller.signal.aborted) return;
+      if (result.rooms.length) {
+        const next = { ...found, rooms: result.rooms };
+        setImage(next);
+        choose(next.rooms[0]);
+      }
+      setRecognition(result);
+    } catch (e) {
+      if (!controller.signal.aborted) {
+        setNotice(`${e instanceof ServiceError ? e.message : "Couldn’t reach the AI service."} Using basic detection.`);
+      }
+    } finally {
+      if (!controller.signal.aborted) setRecognizing(false);
     }
   }
 
@@ -134,18 +203,23 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
     Math.min(span - doorWidth / 2, (gap?.fraction ?? .5) * span))));
   const door = { wall, offset, width: doorWidth };
   if (span >= doorWidth && offset >= doorWidth / 2 && offset <= span - doorWidth / 2) room.doors.push(door);
+  const skipped = region?.openings && useDetected && room.doors.length && validDimension(width) && validDimension(length)
+    ? detected(room, region) : 0;
   if (windowWall) {
     const side = wallLength(room, windowWall);
-    room.windows = [{ wall: windowWall, offset: side / 2, width: Math.min(1.5, side), sill: .9, height: 1.4 }];
+    room.windows = [...room.windows ?? [],
+      { wall: windowWall, offset: side / 2, width: Math.min(1.5, side), sill: .9, height: 1.4 }];
   }
+  const extra = region?.openings ? region.openings.length - 1 : 0;
 
   function draft(): Project | undefined {
     if (!region || !validDimension(width) || !validDimension(length) || !validBudget(budget)) {
       setError("Select a room, confirm dimensions of 1–50 m and enter a whole tenge budget.");
       return;
     }
-    const issue = openingProblem(room, "door", door, []) || (room.windows?.[0] &&
-      openingProblem(room, "window", room.windows[0], room.doors));
+    const added = room.windows?.[room.windows.length - 1];
+    const issue = openingProblem(room, "door", door, []) || (windowWall && added &&
+      openingProblem(room, "window", added, [...room.doors, ...(room.windows ?? []).slice(0, -1)]));
     if (issue || !room.doors.length) {
       setError(issue || "Move the door centre inside the wall.");
       return;
@@ -160,7 +234,7 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
     setPending(true);
     setError("");
     try {
-      const result = await furnishPlan(project, instructions.trim(), controller.signal);
+      const result = await furnishPlan(project, instructions.trim() || brief(region?.type), controller.signal);
       if (!controller.signal.aborted) setProposal(result);
     } catch (e) {
       if (!controller.signal.aborted) setError(e instanceof ServiceError ? e.message : "Couldn’t reach the AI service.");
@@ -182,7 +256,9 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
     </div>
     <div className={image ? "plan-review" : "plan-start"}>
       <div className="plan-source">
-        {!image && <p>Upload a straight-on plan with dark walls on a light background. The image stays in this browser.</p>}
+        {!image && <p>Upload a straight-on plan with dark walls on a light background. {aiUrl
+          ? "A downscaled copy is sent to the aula AI service for room recognition and is not stored."
+          : "The image stays in this browser."}</p>}
         <label className="plan-file">Choose floor plan
           <input type="file" accept="image/png,image/jpeg,image/webp" disabled={loading || pending}
             onChange={event => {
@@ -192,6 +268,9 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
             }} />
         </label>
         {loading && <p role="status">Finding rooms…</p>}
+        {recognizing && <p role="status">Recognising rooms, doors and windows with the CNN…</p>}
+        {notice && <p role="status">{notice}</p>}
+        {recognition && <p>Rooms recognised by {recognition.model}.</p>}
         {image && <>
           <MapPreview image={image} region={region} choose={choose} room={room} proposal={proposal} />
           {!proposal && <p>{image.rooms.length ? "Select a highlighted room or draw a rectangle inside its walls."
@@ -217,10 +296,14 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
             {image.rooms.length > 0 && <label>Room
               <select value={image.rooms.indexOf(region)} onChange={event => choose(image.rooms[Number(event.target.value)])}>
                 {!image.rooms.includes(region) && <option value="-1">Drawn area</option>}
-                {image.rooms.map((_, i) => <option key={i} value={i}>Room {i + 1}</option>)}
+                {image.rooms.map((r, i) => <option key={i} value={i}>
+                  Room {i + 1}{r.type && r.type !== "room" ? ` · ${label(r.type)}` : ""}
+                  {r.widthM && r.lengthM ? ` · ≈${r.widthM} × ${r.lengthM} m` : ""}</option>)}
               </select>
             </label>}
-            <p>Enter the real width to scale the drawing. Check the estimated length.</p>
+            <p>{region.widthM && recognition
+              ? `Estimated size. ${recognition.scale.basis} Correct it with a measured width.`
+              : "Enter the real width to scale the drawing. Check the estimated length."}</p>
             <div className="plan-fields">
               <label>Width (m)<input type="number" required min="1" max="50" step="any" value={widthText}
                 onChange={e => { setWidth(e.target.value); setLength(""); }} /></label>
@@ -238,6 +321,9 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
                 value={center} onChange={e => setCenter(e.target.value)} /></label>
               <label>Door width (m)<input type="number" min=".6" max="1.6" step="any" placeholder={String(doorWidth)}
                 value={doorSize} onChange={e => setDoorSize(e.target.value)} /></label>
+              {extra > 0 && <label className="plan-check"><input type="checkbox" checked={useDetected}
+                onChange={e => setUseDetected(e.target.checked)} />
+                Add {extra} other detected opening{extra === 1 ? "" : "s"}{skipped ? ` (${skipped} didn’t fit)` : ""}</label>}
               <label>Style<select value={style} onChange={e => setStyle(e.target.value as Style | "")}>
                 <option value="">Any style</option>
                 {STYLES.map(s => <option key={s} value={s}>{label(s)}</option>)}</select></label>
@@ -246,20 +332,23 @@ export function PlanAnalyzer({ editor, close }: { editor: Editor; close: () => v
             </div>
             {aiUrl && <>
               <label>Furniture and layout preferences
-                <textarea value={instructions} maxLength={1000} required onChange={e => setInstructions(e.target.value)}
+                <textarea value={instructions} maxLength={1000} onChange={e => setInstructions(e.target.value)}
                   placeholder="A Scandinavian living room with a sofa on the right and space to read near the window." />
               </label>
-              <p>Qwen suggests a layout using demo furniture and sample prices.</p>
+              <p>Qwen suggests a layout using demo furniture and sample prices.{!instructions.trim() &&
+                ` Left empty, it uses “${brief(region.type)}”`}</p>
             </>}
             <div className="plan-actions">
               <button type="button" onClick={() => apply(draft())}>Use empty room</button>
-              {aiUrl && <button className="primary" disabled={!instructions.trim()}>{pending ? "Planning…" : "Preview layout"}</button>}
+              {aiUrl && <button className="primary">{pending ? "Planning…" : "Preview layout"}</button>}
             </div>
             {!!editor.project.items.length && <p>Using the empty room replaces current furniture. Undo is available.</p>}
           </fieldset>
         </form>}
       </div>}
     </div>
+    {recognition && region && !proposal && recognition.warnings.length > 0 && <ul className="plan-notes">
+      {recognition.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}
     {error && <p role="alert" className="warning">{error}</p>}
   </dialog>;
 }

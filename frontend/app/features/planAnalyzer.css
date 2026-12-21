@@ -67,6 +67,9 @@
   color: var(--ink);
   font-size: .9375rem;
 }
+.plan-details label.plan-check { display: flex; align-items: center; gap: 8px; grid-column: 1 / -1; }
+.plan-details .plan-check input { width: 18px; height: 18px; }
+.plan-notes { margin: 0; padding: 10px 24px 14px 42px; font-size: .8125rem; color: var(--muted); }
 .plan-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .plan-actions { justify-content: space-between; font-weight: 500; color: var(--green); font-size: .875rem; }
 .plan-actions .primary { padding-inline: 12px; }

@@ -2,7 +2,14 @@ import type { Wall } from "../../src/lib/types";
 
 export type Region = { x: number; y: number; width: number; height: number };
 export type Entrance = { wall: Wall; fraction: number; span: number };
-export type DetectedRoom = Region & { entrance?: Entrance };
+/** centre and span are fractions of the wall, from its left or back end. */
+export type PlanOpening = { kind: "door" | "window"; wall: Wall; centre: number; span: number };
+export const ROOM_TYPES = ["closet", "bathroom", "living", "bedroom", "hall", "balcony", "room"] as const;
+export type RoomType = typeof ROOM_TYPES[number];
+/** A room found in the preview image. CNN results add a type, estimated metres and openings. */
+export type DetectedRoom = Region & {
+  entrance?: Entrance; type?: RoomType; widthM?: number; lengthM?: number; openings?: PlanOpening[];
+};
 type Gap = { horizontal: boolean; line: number; start: number; end: number };
 
 /** Look for breaks in the wall runs bordering a room. A break could also be a
