@@ -1,11 +1,15 @@
 import type { FurnitureItem, Room, Style } from "../../src/lib/types";
+import type { Listing } from "./listing";
 
 export const categories = ["Sofas", "Chairs", "Tables", "Storage", "Beds"] as const;
 export type Category = typeof categories[number];
 export type Product = FurnitureItem & {
   category: Category;
   finish: string;
+  /** Parametric stand-in drawn in the planner. Real products have no dedicated 3D model yet. */
   model: "sofa" | "chair" | "table" | "console" | "desk" | "shelf" | "bed";
+  /** Present only for real marketplace products; sample products have none. */
+  listing?: Listing;
 };
 
 function sample(id: string, name: string, category: Category, model: Product["model"],

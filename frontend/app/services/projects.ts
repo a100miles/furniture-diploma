@@ -1,11 +1,19 @@
 import { STYLES, type PlacedItem, type Room, type Style } from "../../src/lib/types";
-import { products } from "./catalog";
+import { products, type Product } from "./catalog";
+import { checkListing, listingProduct, type Listing } from "./listing";
+
+const has = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key);
 
 export interface Project {
   room: Room;
   budget: number;
   style: Style | "";
   items: PlacedItem[];
+  /**
+   * Snapshots of real marketplace products used in the room, keyed by stable ID, with the
+   * price and dimensions shown when they were added. Saves made before real products have none.
+   */
+  listings?: Record<string, Listing>;
 }
 
 export const emptyProject: Project = {
@@ -13,6 +21,7 @@ export const emptyProject: Project = {
   budget: 600000,
   style: "",
   items: [],
+  listings: {},
 };
 
 export function validDimension(value: number) {
@@ -23,19 +32,38 @@ export function validBudget(value: number) {
   return Number.isSafeInteger(value) && value > 0;
 }
 
+/** Sample products plus every saved marketplace snapshot in this project. */
+export function catalogFor(project: Pick<Project, "listings">): Record<string, Product> {
+  const listed = Object.values(project.listings ?? {}).map(listingProduct);
+  return { ...products, ...Object.fromEntries(listed.map(p => [p.id, p])) };
+}
+
 export function readProject(json: string): Project {
   const data: Project = JSON.parse(json);
   const { room, style, budget, items } = data;
+  const listings = data.listings ?? {};
+  if (typeof listings !== "object" || Array.isArray(listings) ||
+      Object.entries(listings).some(([id, row]) => checkListing(row).id !== id || has(products, id))) {
+    throw new Error("Invalid project");
+  }
+  const known = catalogFor({ listings });
   if (!room || ![room.width, room.length, room.height].every(validDimension) ||
       !Array.isArray(room.doors) || room.doors.length || !validBudget(budget) ||
       (style !== "" && !STYLES.includes(style)) || !Array.isArray(items) ||
-      items.some(i => !i || typeof i.item_id !== "string" || !Object.prototype.hasOwnProperty.call(products, i.item_id) ||
+      items.some(i => !i || typeof i.item_id !== "string" || !has(known, i.item_id) ||
         typeof i.uid !== "string" || !i.uid || !Number.isFinite(i.x) || !Number.isFinite(i.z) ||
         ![0, 90, 180, 270].includes(i.rotation)) ||
       new Set(items.map(i => i.uid)).size !== items.length) {
     throw new Error("Invalid project");
   }
-  return data;
+  return { ...data, listings };
+}
+
+/** Keep only the snapshots that placed items still use. */
+export function compact(project: Project): Project {
+  const used = new Set(project.items.map(i => i.item_id));
+  const listings = Object.fromEntries(Object.entries(project.listings ?? {}).filter(([id]) => used.has(id)));
+  return { ...project, listings };
 }
 
 // Retain the original storage key so rooms saved before the rename still load.
@@ -51,6 +79,6 @@ export const localProjects = {
     }
   },
   save(project: Project) {
-    localStorage.setItem(key, JSON.stringify(project));
+    localStorage.setItem(key, JSON.stringify(compact(project)));
   },
 };

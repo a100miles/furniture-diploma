@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
-import { products } from "../../services/catalog";
 import type { Editor } from "../../state/useProject";
 import { IconButton } from "../../ui/Icon";
 import { FloorPlan } from "./FloorPlan";
@@ -74,7 +73,7 @@ export function Workspace({ editor, showPanel }: { editor: Editor; showPanel: Re
           onChange={event => editor.select(event.target.value || null)}>
           <option value="">In room ({items.length})</option>
           {items.map((entry, i) => <option key={entry.uid} value={entry.uid}>
-            {i + 1}. {products[entry.item_id].name}
+            {i + 1}. {editor.products[entry.item_id].name}
           </option>)}
         </select>}
         {selected ? <>

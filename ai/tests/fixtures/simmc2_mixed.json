@@ -1,0 +1,4 @@
+{"split": "devtest", "year": 2021, "domain": "fashion/furniture", "version": 2.0, "dialogue_data": [
+  {"dialogue_idx": 1, "domain": "fashion", "dialogue": [{"turn_idx": 0, "transcript": "Do you have jeans?", "system_transcript": "Yes.", "transcript_annotated": {"act": "REQUEST:GET"}}]},
+  {"dialogue_idx": 2, "domain": "furniture", "dialogue": [{"turn_idx": 0, "transcript": "Show me a wooden coffee table.", "system_transcript": "This one is oak.", "transcript_annotated": {"act": "REQUEST:GET"}}]}
+]}

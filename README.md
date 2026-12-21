@@ -59,6 +59,7 @@ Details: [proposal](docs/proposal.md) · [evaluation plan](docs/evaluation-plan.
 | Verification and evaluation plan | ✅ [docs/evaluation-plan.md](docs/evaluation-plan.md) |
 | Project management, risks, backlog | ✅ [docs/project-management.md](docs/project-management.md) |
 | Supervisor feedback | Template ready — [docs/supervisor-feedback.md](docs/supervisor-feedback.md) |
+| AI recommendations (DIP-29, MVP branch) | 🧪 Functional slice: RAG-enhanced Qwen3-4B (not fine-tuned) with E5 retrieval, grounded in the indexed catalogue and validated by deterministic geometry; English and Russian tested, Kazakh experimental. Market.kz is blocked pending an authorized export; Mebel.kz is the opt-in development source — [docs/ai-service.md](docs/ai-service.md) |
 
 **Prototype works today** (single Python service; the Go core API and Python ML service replace it, see [architecture](docs/architecture.md#prototype-vs-target-architecture)): room setup, 3D view, drag/rotate/remove, explained recommendations (25-item demo catalog), auto-layout, live validation, cost summary, save/load (in memory). **Known limitations:** demo catalog with illustrative prices; boxes instead of 3D models; 90° rotations only; projects lost on backend restart; walkway clearance is a soft rule.
 
@@ -91,12 +92,15 @@ backend/            prototype FastAPI service (to be split into Go core API + Py
   app/              API, recommender, layout solver, geometry, catalog
   data/             demo furniture catalog (JSON)
   tests/            pytest tests
+ai/                 Python AI service: Qwen intent extraction, RAG retrieval, ranking, placement (FastAPI)
+  tests/            isolated tests (mock provider, hashing encoder) and opt-in live tests
 pipeline/           catalogue parsers for Kazakhstan stores (Python)
   catalog_pipeline/ fetcher (robots.txt, rate limit), normalisation, store parsers
   data/             parsed catalogue (JSON) + import report
   tests/            pytest tests
 frontend/           React + three.js 3D editor
-  src/components/   UI and 3D scene
+  app/              MVP planner (landing, room editor, AI and demo discovery)
+  src/components/   prototype UI and 3D scene
   src/lib/          API client, types, geometry (+ vitest tests)
 docs/               proposal, requirements, reviews, comparisons, plans
   diagrams/src/     editable Mermaid sources
@@ -109,6 +113,8 @@ project-management/ YouTrack backlog import
 ## Setup and running
 
 The [MVP frontend](frontend/README.md) runs on its own. From `frontend/`, run `npm ci` and `npm run dev`. Open `/` for the landing page or `/planner` for the room editor. It uses sample products, keyword search and a browser-local save.
+
+To use AI recommendations with real catalogue products, start the local Qwen server and the AI service, then run the planner with `VITE_AI_URL=http://127.0.0.1:8001`. Step-by-step commands, model files and environment variables are in [docs/ai-service.md](docs/ai-service.md#10-running-locally).
 
 The original proof of concept remains available at `/prototype.html` on the Vite development server. Use the steps below to run it with FastAPI.
 
@@ -134,7 +140,9 @@ The frontend dev server proxies `/api` to the backend. Configuration options are
 ```bash
 cd backend && pytest          # 35 tests: geometry, recommender, layout, API
 cd pipeline && pytest         # catalogue parser and robots.txt tests
-cd frontend && npm test       # client geometry tests
+cd frontend && npm test       # client geometry, persistence and AI client tests
+.venv/Scripts/python -m pytest ai/tests -q        # AI service, from the repository root (no model needed)
+.venv/Scripts/python -m pytest ai/tests -m live   # AI service with the local Qwen server and index
 cd frontend && npm run build  # type check + production build
 ```
 

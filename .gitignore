@@ -11,6 +11,7 @@ htmlcov/
 node_modules/
 frontend/dist/
 /.impeccable/review/
+/.aula/
 *.tsbuildinfo
 
 # Environment and secrets (use .env.example with placeholders)

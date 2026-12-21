@@ -1,6 +1,5 @@
 import { useRef } from "react";
 import { footprintSize } from "../../../src/lib/geometry";
-import { products } from "../../services/catalog";
 import type { Editor } from "../../state/useProject";
 
 export function FloorPlan({ editor, zoom }: { editor: Editor; zoom: number }) {
@@ -16,7 +15,7 @@ export function FloorPlan({ editor, zoom }: { editor: Editor; zoom: number }) {
         <span className="width-label">{room.width} m</span>
         <span className="length-label">{room.length} m</span>
         {items.map((item, i) => {
-          const product = products[item.item_id];
+          const product = editor.products[item.item_id];
           const [width, depth] = footprintSize(product, item.rotation);
           return <button key={item.uid} className="footprint"
             aria-label={`Select ${product.name} ${i + 1}`} aria-pressed={editor.selected?.uid === item.uid}

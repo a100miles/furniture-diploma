@@ -3,17 +3,32 @@ import { kzt, label } from "../../src/lib/format";
 import { Icon, IconButton } from "../ui/Icon";
 import type { Product } from "../services/catalog";
 
-export function Search({ request, query, compact }: { request: (query: string) => void; query: string; compact: boolean }) {
+type SearchProps = {
+  request: (query: string) => void;
+  query: string;
+  compact: boolean;
+  /** Present when the AI service is configured: whether it is in use, and how to switch. */
+  ai?: { online: boolean; toggle: () => void };
+};
+
+export function Search({ request, query, compact, ai }: SearchProps) {
   const [input, setInput] = useState(query);
+  const online = ai?.online;
   return (
     <div className="discovery">
       <form role="search" onSubmit={e => { e.preventDefault(); request(input.trim()); }}>
         <Icon name="search" />
         <input type="search" aria-label="Find furniture" value={input} onChange={e => setInput(e.target.value)}
-          placeholder={compact ? "Find a modern sofa..." : "Find furniture that fits a modern living room..."} />
+          placeholder={online ? (compact ? "Describe a sofa, table or bed..." : "Describe the furniture you need, in English or Russian...")
+            : compact ? "Find a modern sofa..." : "Find furniture that fits a modern living room..."} />
         <button className="primary" aria-label="Find furniture" type="submit"><Icon name="up" /></button>
       </form>
-      <p>Sample keyword search · AI isn’t connected</p>
+      <p>
+        {online ? "AI search · Qwen with catalogue retrieval" : ai ? "Demo catalogue · keyword search"
+          : "Sample keyword search · AI isn’t connected"}
+        {ai && <button className="mode-switch" onClick={ai.toggle}>
+          {online ? "Use demo catalogue" : "Use AI search"}</button>}
+      </p>
     </div>
   );
 }

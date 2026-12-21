@@ -1,0 +1,136 @@
+"""FastAPI adapter for the Python AI service, designed to sit behind the planned Go core API.
+
+Run from the repository root: uvicorn ai.api:app --port 8001
+"""
+import time
+from functools import lru_cache
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request as HttpRequest
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+
+from .config import Settings
+from .geometry import anchor, as_placed, order, place, verify
+from .index import E5, Index, Unavailable
+from .provider import Qwen
+from .schemas import Category, LayoutRequest, LayoutResponse, Product, Request, Response, Store
+from .service import recommend, reference
+
+settings = Settings.load()
+app = FastAPI(title="aula AI", version="0.2.0",
+              description="RAG-enhanced Qwen recommendations grounded in an indexed furniture catalogue.")
+app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors.split(",") if o.strip()],
+                   allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+
+
+@lru_cache(maxsize=1)
+def get_index() -> Index:
+    return Index(settings.data / "aula.sqlite", E5(settings.data))
+
+
+def get_provider():
+    return Qwen(settings)
+
+
+@app.exception_handler(Unavailable)
+async def unavailable(_: HttpRequest, error: Unavailable):
+    return JSONResponse(status_code=503, content={"detail": str(error)})
+
+
+@app.exception_handler(ValidationError)
+async def corrupt_metadata(_: HttpRequest, error: ValidationError):
+    return JSONResponse(status_code=503, content={"detail": "Invalid indexed record. Rebuild the source."})
+
+
+def index_status():
+    """Index counts without failing the health check when the embedder cannot load."""
+    try:
+        return app.dependency_overrides.get(get_index, get_index)().counts(), None
+    except Unavailable as exc:
+        return {}, str(exc)
+
+
+@app.get("/v1/health")
+def health(provider=Depends(get_provider)):
+    counts, error = index_status()
+    available = provider.available()
+    return dict(service="ok", model=settings.model, provider=settings.provider, model_available=available,
+                source=settings.source, counts=counts, index_error=error,
+                ready=available and bool(counts.get(settings.source)))
+
+
+@app.get("/v1/health/model")
+def model_health(provider=Depends(get_provider)):
+    started = time.perf_counter()
+    available = provider.available()
+    return dict(provider=settings.provider, model=settings.model, available=available,
+                checked_ms=round((time.perf_counter() - started) * 1000),
+                detail=None if available else "Start the local Qwen server or check AULA_BASE_URL and AULA_MODEL.")
+
+
+def require_catalog(index: Index):
+    if not index.counts().get(settings.source):
+        raise Unavailable(f"No {settings.source} catalogue is indexed. Import an authorized snapshot first.")
+
+
+@app.get("/v1/catalog", response_model=list[Product])
+def catalog(q: Annotated[str, Query(min_length=1, max_length=500)], category: Category | None = None,
+            max_price: Annotated[int | None, Query(gt=0)] = None,
+            limit: Annotated[int, Query(ge=1, le=50)] = 10, index: Index = Depends(get_index)):
+    """Semantic search over the configured marketplace source."""
+    require_catalog(index)
+    hits = index.search(q, "catalog", 4000 if max_price else limit, source=settings.source, category=category)
+    items = [Product.model_validate(doc.metadata) for doc, _ in hits]
+    return [i for i in items if not max_price or i.price_kzt <= max_price][:limit]
+
+
+@app.get("/v1/products/{product_id}", response_model=Product)
+def product(product_id: Annotated[str, Path(max_length=200, pattern=r"^[a-z_]+:.+$")],
+            index: Index = Depends(get_index)):
+    """Exact lookup by stable ID, e.g. to refresh a product saved in a project."""
+    source, external = product_id.split(":", 1)
+    if source not in Store.__args__:
+        raise HTTPException(404, "Unknown store.")
+    doc = index.get("catalog", [(source, external)]).get((source, external))
+    if not doc:
+        raise HTTPException(404, "Product is not in the indexed catalogue.")
+    return Product.model_validate(doc.metadata)
+
+
+@app.post("/v1/recommendations", response_model=Response)
+def suggestions(body: Request, index: Index = Depends(get_index), provider=Depends(get_provider)):
+    return recommend(body, index, provider, settings)
+
+
+@app.post("/v1/layout", response_model=LayoutResponse)
+def layout(body: LayoutRequest, index: Index = Depends(get_index)):
+    """Place chosen catalogue products around the current room. No language model is involved."""
+    keys = [tuple(i.split(":", 1)) if ":" in i else (i, "") for i in body.product_ids]
+    docs = index.get("catalog", keys)
+    response = LayoutResponse(status="empty")
+    products = []
+    for key, given in zip(keys, body.product_ids):
+        if key in docs:
+            products.append(Product.model_validate(docs[key].metadata))
+        else:
+            response.unplaced.append(given)
+            response.warnings.append(f"{given} is not in the indexed catalogue.")
+    query = " ".join(p.category.replace("_", " ") for p in products) or "room layout"
+    examples = [doc for doc, _ in index.search(query, "spatial", settings.top_k)] if products else []
+    response.references = [reference(doc, snippet=True) for doc in examples]
+    anchors = [anchor(i) for i in body.existing]
+    placed = []
+    for item in sorted(products, key=lambda p: order(p.category)):
+        spot = place(body.room, item, anchors, examples)
+        if spot:
+            response.placements.append(spot)
+            placed.append(as_placed(item, spot))
+            anchors.append(anchor(placed[-1]))
+        else:
+            response.unplaced.append(item.id)
+    if placed and not verify(body.room, body.existing, placed).ok:
+        raise Unavailable("Layout failed its final validation. Nothing was placed.")
+    response.status = "empty" if not placed else "partial" if response.unplaced else "validated_set"
+    return response

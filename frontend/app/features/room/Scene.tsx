@@ -2,7 +2,6 @@ import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Mesh, OrthographicCamera, Plane, Vector3 } from "three";
 import type { PlacedItem, Room } from "../../../src/lib/types";
-import { products } from "../../services/catalog";
 import type { Editor } from "../../state/useProject";
 import { createModel } from "./model";
 import { Shell } from "./Shell";
@@ -38,7 +37,7 @@ function FitCamera({ room, angle, zoom }: { room: Room; angle: number; zoom: num
 }
 
 function Piece({ item, editor, invalid }: { item: PlacedItem; editor: Editor; invalid: boolean }) {
-  const product = products[item.item_id];
+  const product = editor.products[item.item_id];
   const model = useMemo(() => createModel(product), [product]);
   const shadow = useMemo(contactShadow, []);
   const offset = useRef<Vector3 | null>(null);
