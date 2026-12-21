@@ -88,3 +88,45 @@ def test_endpoint(client):
     data = client.post("/v1/apartment", json={"image": png(1024, 512)}).json()
     assert data["model"] == "fake" and len(data["rooms"]) == 2 and data["walls"]
     assert client.post("/v1/apartment", json={"image": "bm90IGFuIGltYWdl"}).status_code == 422
+
+
+def test_a_drawn_partition_becomes_a_wall_and_shrinks_the_room_it_cuts():
+    # A grey line from the top wall to the bottom wall, 100 image px into the bedroom: a wardrobe.
+    image = Image.new("RGB", (1024, 512), "white")
+    image.paste((110, 110, 110), (198, 108, 201, 392))
+    flat = reconstruct(image, FakeSegmenter(), FakeReader(LINES))
+    assert flat.scale.labels_used == 2  # the partition does not change the scale
+    assert any(w.x1 - w.x0 < .1 and w.z1 - w.z0 > 2.5 for w in flat.walls)
+    bedroom = next(r for r in flat.rooms if r.name == "BEDROOM")
+    assert not bedroom.printed and "wardrobe" in bedroom.note
+    # Rooms may end up to 3 cells past a wall, the tolerance for ragged CNN wall edges.
+    assert 2.9 <= bedroom.width <= 3.1 and bedroom.length == pytest.approx(2.84, abs=.05)
+
+
+def test_dashed_lines_and_short_strokes_are_not_partitions():
+    image = Image.new("RGB", (1024, 512), "white")
+    for y in range(108, 392, 8):
+        image.paste((110, 110, 110), (198, y, 201, y + 4))  # dashed
+    image.paste((110, 110, 110), (600, 150, 603, 220))       # a door leaf, 0.7 m
+    flat = reconstruct(image, FakeSegmenter(), FakeReader(LINES))
+    assert all(w.x1 - w.x0 >= .05 for w in flat.walls)
+    assert next(r for r in flat.rooms if r.name == "BEDROOM").printed
+
+
+def test_a_door_can_end_at_a_perpendicular_wall():
+    rooms, boundary = synthetic()
+    boundary[108:204, 340:344] = WALL   # a cupboard side wall in the living room, ending at y=204
+    boundary[200:204, 380:442] = WALL   # its front wall, from the outer wall to x=380
+    flat = build(maps=(rooms, boundary))
+    doors = [o for o in flat.openings if o.kind == "door"]
+    # 36 model px between them at 2 cm each.
+    assert any(o.x1 - o.x0 == pytest.approx(.72, abs=.03) and o.z1 - o.z0 < .1 for o in doors)
+
+
+def test_a_door_between_two_wall_ends_level_with_each_other():
+    rooms, boundary = synthetic()
+    boundary[280:284, 58:120] = WALL    # a closet in the bedroom: two walls from the outer wall,
+    boundary[350:354, 58:120] = WALL    # both stopping at x=120
+    flat = build(maps=(rooms, boundary))
+    doors = [o for o in flat.openings if o.kind == "door"]
+    assert any(o.z1 - o.z0 == pytest.approx(.66, abs=.03) and o.x1 - o.x0 < .1 for o in doors)

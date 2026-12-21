@@ -9,13 +9,17 @@ names. Everything else is deterministic:
    its axes. The value most votes agree with (within 6%) wins, so a label that covers more than
    its enclosed area (a bedroom including its wardrobe) cannot skew it. Without votes, doorway
    widths and typical room areas from ai/floorplan.py are used.
-3. Rooms: each printed size becomes a rectangle of exactly that size inside its floor area,
-   containing the label and pressed against as many walls as possible. This also splits
-   open-plan areas, where only dashed lines separate the rooms. Unlabelled enclosed areas use
-   their largest inner rectangle.
-4. Openings: breaks of 0.5 m to 4 m between two collinear wall pieces. Inside the flat they are
-   doors (wider breaks are open-plan passages). In the outer wall they are windows when longer
-   than 1.2 m or drawn as glass, otherwise doors; a room named as an entrance or hall turns its
+3. Partitions the CNN misses (a wardrobe's sliding doors) are read from the image as solid thin
+   lines from wall to wall, after the scale, since a printed size often includes the wardrobe.
+4. Rooms: each printed size becomes a rectangle of exactly that size inside its floor area,
+   containing the label, crossing no wall and pressed against as many walls as possible. This
+   also splits open-plan areas, where only dashed lines separate the rooms. A size that does not
+   fit is cut down to what the drawn walls leave. Unlabelled enclosed areas use their largest
+   inner rectangle.
+5. Openings: breaks of 0.5 m to 4 m in a wall line, up to the next collinear piece, or inside
+   the flat up to a perpendicular wall or between two level wall ends. Inside they are doors
+   (wider breaks are open-plan passages). In the outer wall they are windows when longer than
+   1.2 m or drawn as glass, otherwise doors; a room named as an entrance or hall turns nearby
    outer-wall openings into doors.
 
 Coordinates: metres from the top-left corner of the walls' bounding box, x to the right and
@@ -155,7 +159,8 @@ def fits(mpp: float, w_px: float, h_px: float, readings) -> bool:
 
 def place(region: np.ndarray, barrier: np.ndarray, w: int, h: int, at: tuple[int, int], fill: float = .94):
     """Best position for a w x h rectangle inside region containing point at: most sides against a
-    wall, then nearest the point. Returns (score, Box in model pixels) or None."""
+    wall, then nearest the point. It must not cross a wall: at most half a line of barrier pixels
+    inside it, away from its edges. Returns (score, Box in model pixels) or None."""
     if w < 2 or h < 2 or w >= SIZE or h >= SIZE:
         return None
     inside = np.pad(region.astype(np.int32), ((1, 0), (1, 0))).cumsum(0).cumsum(1)
@@ -178,7 +183,9 @@ def place(region: np.ndarray, barrier: np.ndarray, w: int, h: int, at: tuple[int
              total(solid, ys + h, xs, ys + h + reach, xs + w) / (w * reach)]   # bottom
     touching = sum((s > .5).astype(float) for s in sides)
     distance = np.hypot(ys + h / 2 - ly, xs + w / 2 - lx) / max(w, h)
-    score = np.where(filled >= fill, touching * 2 + filled * 4 - distance, -np.inf)
+    crossing = total(solid, ys + 3, xs + 3, ys + h - 3, xs + w - 3)
+    ok = (filled >= fill) & (crossing <= max(w, h) * .5)
+    score = np.where(ok, touching * 2 + filled * 4 - distance, -np.inf)
     k = np.unravel_index(np.argmax(score), score.shape)
     if not np.isfinite(score[k]):
         return None
@@ -205,19 +212,7 @@ def reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment
     # (a window or the entrance) opens one direction only, so the rooms behind it stay inside.
     inside = enclosed_by(walls)
     outside = ~inside
-    areas, _ = ndimage.label(~closed & inside)
-    enclosed = {}
-    for index, region in enumerate(ndimage.find_objects(areas), start=1):
-        if region is None:
-            continue
-        mask = areas[region] == index
-        if mask.sum() < SIZE * SIZE * .0015:
-            continue
-        ys, xs = region
-        kinds = np.bincount(room_map[region][mask], minlength=9)
-        kind = ROOM_TYPES.get(int(kinds[1:].argmax()) + 1, "room") if kinds[1:].any() else "room"
-        enclosed[index] = dict(index=index, bbox=Box(xs.start, ys.start, xs.stop, ys.stop),
-                               fill=mask.sum() / mask.size, area=int(mask.sum()), kind=kind)
+    areas, enclosed = floor_areas(closed, inside, room_map)
 
     lines, notes = [], []
     if reader:
@@ -226,11 +221,7 @@ def reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment
         except Unavailable as exc:
             notes.append(f"{exc} Sizes come from doorways and room areas.")
     printed = dimensions.labels(lines)
-    by_area: dict[int, list] = {}
-    for label in printed:
-        index = area_at(areas, label.x, label.y, sx, sy, set(enclosed))
-        if index:
-            by_area.setdefault(index, []).append(label)
+    by_area = assign(printed, areas, enclosed, sx, sy)
 
     mpp, voters = vote_scale(by_area, enclosed, sx, sy)
     if mpp:
@@ -261,6 +252,20 @@ def reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment
     result.length = round((ys.max() + 1 - origin_y) * my, 2)
     result.image = dict(x=float(origin_x * sx), y=float(origin_y * sy), metres_per_pixel=mpp)
     boxes = wall_boxes(walls, thickness)
+    # Thin partitions the CNN misses (a wardrobe's sliding doors, a glass screen) are found in the
+    # image itself. They are added after the scale vote: a printed size often includes a wardrobe.
+    pieces = np.zeros_like(walls)
+    for b in boxes:
+        pieces[b.y0:b.y1, b.x0:b.x1] = True
+    thin = partitions(image, walls, outside, mpp, pieces)
+    if thin:
+        walls = walls.copy()
+        for b in thin:
+            walls[b.y0:b.y1, b.x0:b.x1] = True
+            closed[b.y0:b.y1, b.x0:b.x1] = True
+        boxes += thin
+        areas, enclosed = floor_areas(closed, inside, room_map)
+        by_area = assign(printed, areas, enclosed, sx, sy)
     result.walls = [metres(b) for b in boxes]
 
     # Rooms: printed sizes first, then unlabelled enclosed areas.
@@ -280,12 +285,31 @@ def reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment
                 if found and (best is None or found[0] > best[0]):
                     best = (found[0], found[1], w_m, h_m)
         name = name_for(label, lines) or enclosed[index]["kind"].title()
+        shrunk = None
+        if not best:
+            # Printed sizes often include a wardrobe or alcove behind a partition: the largest
+            # rectangle of the printed proportions' sides, cut down to the drawn walls.
+            for a, b in label.readings:
+                for w_m, h_m in ((a, b), (b, a)):
+                    for f in np.arange(.98, .59, -.02):
+                        for fw, fh in ((f, 1), (1, f), (f, f)):
+                            found = place(region, closed | taken, round(w_m * fw / mx), round(h_m * fh / my), point, .94)
+                            area = w_m * fw * h_m * fh
+                            if found and (shrunk is None or (area, found[0]) > (shrunk[0], shrunk[1])):
+                                shrunk = (area, found[0], found[1])
         region = areas == index
         if best:
             _, box, w_m, h_m = best
             room = ApartmentRoom(id="", name=name, x=round((box.x0 - origin_x) * mx, 3),
                                  z=round((box.y0 - origin_y) * my, 3), width=round(w_m, 2),
                                  length=round(h_m, 2), printed=True)
+        elif shrunk:
+            box = shrunk[2]
+            room = ApartmentRoom(id="", name=name, x=round((box.x0 - origin_x) * mx, 3),
+                                 z=round((box.y0 - origin_y) * my, 3),
+                                 width=round((box.x1 - box.x0) * mx, 2), length=round((box.y1 - box.y0) * my, 2),
+                                 printed=False, note=f"Printed {label.text}. The drawn walls leave this much: "
+                                 "the rest is probably a wardrobe or alcove.")
         elif len(by_area[index]) > 1:
             # Open plan: without a fit there is no wall to measure this room by.
             result.warnings.append(f"{name}: the printed size {label.text} did not fit the drawing, "
@@ -320,12 +344,14 @@ def reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment
     # Openings: breaks in a wall line.
     glass = boundary == OPENING
     openings = []
-    for box, horizontal in line_gaps(boxes, walls, mx, my):
+    for box, horizontal, corner in line_gaps(boxes, walls, mx, my):
         pad = thickness + 4
         exterior = outside[max(0, box.y0 - pad):box.y1 + pad, max(0, box.x0 - pad):box.x1 + pad].any()
         length = (box.x1 - box.x0) * mx if horizontal else (box.y1 - box.y0) * my
         if not exterior and length > DOOR[1]:
             continue  # a wide interior break is an open-plan passage, not a door
+        if corner and (exterior or length < DOOR[0]):
+            continue  # a wall end facing a perpendicular wall is a door only inside the flat
         drawn = glass[box.y0:box.y1, box.x0:box.x1].mean() > .1
         # Inside, a break is a door. In the outer wall, long or glazed breaks are windows.
         kind = "window" if exterior and (length >= 1.2 or drawn) else "door"
@@ -333,7 +359,10 @@ def reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment
     for box, room in placed:
         if ENTRANCE.search(room.name):
             for k, (o, horizontal, kind) in enumerate(openings):
-                if kind == "window" and touches(box, o, horizontal, thickness + 6):
+                # Within 0.8 m: the room may be cut down to less than its floor by a cupboard.
+                dx = max(0, o.x0 - box.x1, box.x0 - o.x1) * mx
+                dz = max(0, o.y0 - box.y1, box.y0 - o.y1) * my
+                if kind == "window" and np.hypot(dx, dz) <= .8 + thickness * max(mx, my):
                     openings[k] = (o, horizontal, "door")
     result.openings = [ApartmentOpening(kind=kind, **metres(o).model_dump()) for o, _, kind in openings]
 
@@ -383,35 +412,176 @@ def touches(room: Box, o: Box, horizontal: bool, tolerance: int):
 
 
 def line_gaps(boxes: list[Box], walls: np.ndarray, mx: float, my: float):
-    """Openings as breaks between collinear wall pieces: 0.5 m to 4 m of clear space between two
-    pieces of one wall line. Fragments the CNN leaves inside a doorway were already dropped as
-    too small to be wall pieces."""
-    found = []
+    """Openings as breaks in a wall line: 0.5 m to 4 m of clear space between the end of a wall
+    piece and the next wall along its line. That wall is usually the next piece of the same line;
+    it can also be a perpendicular wall, as where a doorway ends at a side wall (a `corner` gap).
+    Fragments the CNN leaves inside a doorway were already dropped as too small to be wall pieces."""
+    found: dict[tuple, tuple] = {}
     for horizontal in (True, False):
-        line = [b for b in boxes if ((b.x1 - b.x0) >= (b.y1 - b.y0)) == horizontal]
-        key = (lambda b: b.x0) if horizontal else (lambda b: b.y0)
-        line.sort(key=key)
-        for i, a in enumerate(line):
-            for b in line[i + 1:]:
-                if horizontal:
-                    lo, hi = max(a.y0, b.y0), min(a.y1, b.y1)
-                    if hi - lo < .5 * min(a.y1 - a.y0, b.y1 - b.y0):
+        # (along start, along end, across start, across end) in this line's direction.
+        span = (lambda b: (b.x0, b.x1, b.y0, b.y1)) if horizontal else (lambda b: (b.y0, b.y1, b.x0, b.x1))
+        unit = mx if horizontal else my
+
+        def solid(a0, a1, c0, c1):
+            a0, c0 = max(0, a0), max(0, c0)
+            return bool(walls[c0:c1, a0:a1].any() if horizontal else walls[a0:a1, c0:c1].any())
+        for b in boxes:
+            b0, b1, c0, c1 = span(b)
+            if b1 - b0 < c1 - c0:
+                continue  # not a piece of a line in this direction
+            for after in (False, True):
+                best = None
+                for a in boxes:
+                    if a is b:
                         continue
-                    if b.x0 <= a.x1:
+                    a0, a1, d0, d1 = span(a)
+                    lo, hi = max(c0, d0), min(c1, d1)
+                    if hi - lo < .5 * (c1 - c0):
                         continue
-                    gap = Box(a.x1, lo, b.x0, hi)
-                    length = (b.x0 - a.x1) * mx
-                else:
-                    lo, hi = max(a.x0, b.x0), min(a.x1, b.x1)
-                    if hi - lo < .5 * min(a.x1 - a.x0, b.x1 - b.x0):
+                    distance = a0 - b1 if after else b0 - a1
+                    if distance >= 0 and (best is None or distance < best[0]):
+                        best = (distance, a, lo, hi)
+                if not best or not .5 <= best[0] * unit <= 4:
+                    continue
+                distance, a, lo, hi = best
+                start = b1 if after else b0 - distance
+                gap = Box(start, lo, start + distance, hi) if horizontal else Box(lo, start, hi, start + distance)
+                if walls[gap.y0:gap.y1, gap.x0:gap.x1].mean() >= .3:
+                    continue
+                a0, a1, d0, d1 = span(a)
+                corner = a1 - a0 < d1 - d0
+                if corner:
+                    # A doorway has a free wall end as a jamb: the gap ends at the perpendicular
+                    # wall's end, or starts at an end of this piece with no wall branching off it.
+                    at_end = abs(d1 - hi) <= 3 or abs(d0 - lo) <= 3
+                    e0, e1 = (b1 - 3, b1) if after else (b0, b0 + 3)
+                    t = c1 - c0
+                    free = not solid(e0, e1, c0 - t, c0 - 1) and not solid(e0, e1, c1 + 1, c1 + t)
+                    if not (at_end or free):
                         continue
-                    if b.y0 <= a.y1:
+                key = (gap.x0, gap.y0, gap.x1, gap.y1)
+                found[key] = (gap, horizontal, corner and found.get(key, (0, 0, True))[2])
+    # Doorways between the ends of two parallel walls that stop level with each other, such as a
+    # cupboard opening between its two side walls. Door widths only, and only inside the flat.
+    for horizontal in (True, False):
+        span = (lambda b: (b.x0, b.x1, b.y0, b.y1)) if horizontal else (lambda b: (b.y0, b.y1, b.x0, b.x1))
+        unit = mx if horizontal else my
+        sides = [b for b in boxes if (lambda a0, a1, c0, c1: c1 - c0 > a1 - a0)(*span(b))]
+        for a in sides:
+            a0, a1, c0, c1 = span(a)
+            for b in sides:
+                b0, b1, d0, d1 = span(b)
+                if not DOOR[0] <= (b0 - a1) * unit <= DOOR[1]:
+                    continue
+                t = max(a1 - a0, b1 - b0)
+                for lo, hi in ((max(c0, d0), max(c0, d0) + t), (min(c1, d1) - t, min(c1, d1))):
+                    if abs(c0 - d0) > t if lo == max(c0, d0) else abs(c1 - d1) > t:
                         continue
-                    gap = Box(lo, a.y1, hi, b.y0)
-                    length = (b.y0 - a.y1) * my
-                if .5 <= length <= 4 and walls[gap.y0:gap.y1, gap.x0:gap.x1].mean() < .3:
-                    found.append((gap, horizontal))
-                break  # only the next collinear piece
+                    gap = Box(a1, lo, b0, hi) if horizontal else Box(lo, a1, hi, b0)
+                    if gap.x1 <= gap.x0 or gap.y1 <= gap.y0 or walls[gap.y0:gap.y1, gap.x0:gap.x1].mean() >= .1:
+                        continue
+                    found.setdefault((gap.x0, gap.y0, gap.x1, gap.y1), (gap, horizontal, True))
+    return list(found.values())
+
+
+def floor_areas(closed: np.ndarray, inside: np.ndarray, room_map: np.ndarray):
+    """Enclosed floor areas with their bounding box, fill and majority CNN room type."""
+    from scipy import ndimage
+
+    areas, _ = ndimage.label(~closed & inside)
+    enclosed = {}
+    for index, region in enumerate(ndimage.find_objects(areas), start=1):
+        if region is None:
+            continue
+        mask = areas[region] == index
+        if mask.sum() < SIZE * SIZE * .0015:
+            continue
+        ys, xs = region
+        kinds = np.bincount(room_map[region][mask], minlength=9)
+        kind = ROOM_TYPES.get(int(kinds[1:].argmax()) + 1, "room") if kinds[1:].any() else "room"
+        enclosed[index] = dict(index=index, bbox=Box(xs.start, ys.start, xs.stop, ys.stop),
+                               fill=mask.sum() / mask.size, area=int(mask.sum()), kind=kind)
+    return areas, enclosed
+
+
+def assign(printed, areas: np.ndarray, enclosed: dict, sx: float, sy: float) -> dict[int, list]:
+    by_area: dict[int, list] = {}
+    for label in printed:
+        index = area_at(areas, label.x, label.y, sx, sy, set(enclosed))
+        if index:
+            by_area.setdefault(index, []).append(label)
+    return by_area
+
+
+PARTITION_MIN = 1.2   # metres
+PARTITION_CONTRAST = .15
+
+
+def reach(solid: np.ndarray, start: int, step: int, limit: int = 16):
+    """First index from start, moving by step, where solid is true, within limit cells."""
+    for k in range(limit + 1):
+        i = start + k * step
+        if not 0 <= i < len(solid):
+            return None
+        if solid[i]:
+            return i
+    return None
+
+
+def partitions(image, walls: np.ndarray, outside: np.ndarray, mpp: float, pieces: np.ndarray | None = None) -> list[Box]:
+    """Thin solid lines from wall to wall, at least 1.2 m long, read from the image.
+
+    Done at up to 1200 px, where a dashed open-plan boundary still breaks into dashes while a
+    partition stays one line. A line must be darker than the floor on both sides, inside the
+    flat away from the outer wall (window glazing is drawn like this), and end at walls: at wall
+    pieces when given, so a line runs through a small end cap to the wall behind it."""
+    from scipy import ndimage
+
+    pieces = walls if pieces is None else pieces
+    scale = min(1., 1200 / max(image.size))
+    small = image.convert("L")
+    if scale < 1:
+        small = small.resize((round(image.width * scale), round(image.height * scale)))
+    gray = np.asarray(small, np.float32) / 255
+    h, w = gray.shape
+    rows = np.minimum((np.arange(h) * SIZE / h).astype(int), SIZE - 1)
+    cols = np.minimum((np.arange(w) * SIZE / w).astype(int), SIZE - 1)
+    wall = walls[rows][:, cols]
+    away = ndimage.binary_dilation(outside, iterations=4)[rows][:, cols]
+    length = PARTITION_MIN / (mpp / scale)
+    found = []
+    for vertical in (True, False):
+        g, blocked = (gray, wall | away) if vertical else (gray.T, (wall | away).T)
+        padded = np.pad(g, ((0, 0), (4, 4)), mode="edge")
+        side = np.minimum(padded[:, :-8], padded[:, 8:])
+        line = (side - g >= PARTITION_CONTRAST) & (side >= .5) & ~blocked
+        line = ndimage.binary_closing(line, np.ones((3, 1)))  # one-pixel breaks along the line
+        runs_, _ = ndimage.label(line, structure=[[0, 1, 0], [0, 1, 0], [0, 1, 0]])
+        long = np.zeros_like(line)
+        for k, region in enumerate(ndimage.find_objects(runs_), start=1):
+            if region is not None and region[0].stop - region[0].start >= length:
+                long[region] |= runs_[region] == k
+        parts, _ = ndimage.label(ndimage.binary_dilation(long, np.ones((1, 3))))
+        for region in ndimage.find_objects(parts):
+            if region is None or region[1].stop - region[1].start > 8:
+                continue
+            (y0, y1), (x0, x1) = (region[0].start, region[0].stop), (region[1].start, region[1].stop)
+            if not vertical:
+                (y0, y1), (x0, x1) = (x0, x1), (y0, y1)
+            # Model-grid box, at least two cells thick, and both ends at a wall.
+            mx0, mx1 = int(x0 * SIZE / w), max(int(x0 * SIZE / w) + 2, -(-x1 * SIZE // w))
+            my0, my1 = int(y0 * SIZE / h), max(int(y0 * SIZE / h) + 2, -(-y1 * SIZE // h))
+            # Extend each end to the wall it meets: lines often stop at a drawn end cap.
+            if vertical:
+                top = reach(pieces[:, mx0:mx1].any(1), my0, -1)
+                bottom = reach(pieces[:, mx0:mx1].any(1), my1 - 1, 1)
+                if top is not None and bottom is not None:
+                    found.append(Box(mx0, top + 1, mx1, bottom))
+            else:
+                left = reach(pieces[my0:my1].any(0), mx0, -1)
+                right = reach(pieces[my0:my1].any(0), mx1 - 1, 1)
+                if left is not None and right is not None:
+                    found.append(Box(left + 1, my0, right, my1))
     return found
 
 
