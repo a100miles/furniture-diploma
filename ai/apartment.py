@@ -243,6 +243,58 @@ def reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment
     return result
 
 
+def join_walls(walls, boundary, thickness):
+    """Repair small breaks and T joints along either axis, without swallowing glazing."""
+    from scipy import ndimage
+
+    span = min(8, max(3, thickness))
+    closed = walls.copy()
+    for shape in ((1, span + 1), (span + 1, 1)):
+        closed |= ndimage.binary_closing(walls, np.ones(shape))
+    return closed & ((boundary != OPENING) | walls)
+
+
+def fit_floors(plan: Apartment) -> None:
+    """Remove overlap left by CNN edge tolerance, OCR rounding and open-plan fits.
+
+    Use the largest remaining side of each cut. Keep all four coordinates in
+    millimetres so shared edges agree exactly. Spans are relative to the new
+    origin. The drawing and printed measurements can disagree.
+    """
+    occupied = [*plan.walls, *plan.openings]
+    safe = []
+    for r in plan.rooms:
+        x0, z0 = max(0., r.x), max(0., r.z)
+        x1, z1 = min(plan.width, round(r.x + r.width, 3)), min(plan.length, round(r.z + r.length, 3))
+        for b in occupied:
+            if b.x1 <= x0 or b.z1 <= z0 or b.x0 >= x1 or b.z0 >= z1:
+                continue
+            choices = [(x0, z0, b.x0, z1), (b.x1, z0, x1, z1),
+                       (x0, z0, x1, b.z0), (x0, b.z1, x1, z1)]
+            x0, z0, x1, z1 = max(choices, key=lambda p: (p[2] - p[0]) * (p[3] - p[1]))
+            if min(x1 - x0, z1 - z0) < .3:
+                break
+        if min(x1 - x0, z1 - z0) < .3:
+            plan.warnings.append(f"{r.name} could not be separated from the surrounding walls.")
+            continue
+        width, length = round(x1 - x0, 3), round(z1 - z0, 3)
+        if r.printed and (width < r.width or length < r.length):
+            r.note = f"Printed {r.width:g} × {r.length:g} m. Usable floor trimmed to the drawn walls."
+            r.printed = False
+        for spans in (r.doors, r.windows, r.open):
+            for o in spans:
+                horizontal = o.wall in ("back", "front")
+                delta, side = (x0 - r.x, width) if horizontal else (z0 - r.z, length)
+                a, b = max(0., o.offset - o.width / 2 - delta), min(side, o.offset + o.width / 2 - delta)
+                o.offset = round((a + b) / 2, 4)
+                o.width = round(b - a, 3)
+            spans[:] = [o for o in spans if o.width >= .3]
+        r.x, r.z, r.width, r.length = x0, z0, width, length
+        occupied.append(Rect(x0=x0, z0=z0, x1=x1, z1=z1))
+        safe.append(r)
+    plan.rooms = safe
+
+
 def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartment:
     from scipy import ndimage
 
@@ -256,8 +308,9 @@ def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartmen
         return Apartment(model=segmenter.name, scale=PlanScale(doors_used=0, confidence="none",
                          basis="No walls were recognised."), warnings=["No walls were recognised in this image."])
     thickness = wall_thickness(walls)
+    walls = join_walls(walls, boundary, thickness)
     barrier = ndimage.binary_closing(ndimage.binary_opening(boundary > 0, np.ones((2, 2))), np.ones((5, 5)))
-    closed, doorways = bridge(barrier, thickness)
+    closed, doorways = bridge(barrier | walls, thickness)
     # Inside the flat: walls in at least three of the four directions. A gap in the outer wall
     # (a window or the entrance) opens one direction only, so the rooms behind it stay inside.
     inside = enclosed_by(walls)
@@ -277,7 +330,7 @@ def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartmen
     if mpp:
         scale = PlanScale(metres_per_pixel=mpp, source="printed", labels_used=voters, doors_used=0,
                           confidence="high" if voters >= 2 else "medium",
-                          basis=f"Read from printed room sizes; {voters} enclosed room{'s' if voters != 1 else ''} agree.")
+                          basis=f"Scale based on printed sizes in {voters} enclosed room{'s' if voters != 1 else ''}.")
     else:
         from .floorplan import sides, windows as opening_parts
         gaps = doorways + opening_parts(boundary)
@@ -422,6 +475,11 @@ def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartmen
                     openings[k] = (o, horizontal, "door")
     result.openings = [ApartmentOpening(kind=kind, **metres(o).model_dump()) for o, _, kind in openings]
 
+    # A thin line following the glass is sometimes detected twice (as a
+    # partition and as a window). An opening must stay clear through its depth.
+    result.walls = [b for b in result.walls if not any(
+        o.x0 <= b.x0 and b.x1 <= o.x1 and o.z0 <= b.z0 and b.z1 <= o.z1
+        for o in result.openings)]
     blocked = walls | outside
     for o, _, _ in openings:
         blocked[o.y0:o.y1, o.x0:o.x1] = True
@@ -443,6 +501,7 @@ def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartmen
         room.windows = dedupe(room.windows)[:6]
         room.open = open_spans(box, blocked, thickness + 4, mx, my)
         result.rooms.append(room)
+    fit_floors(result)
     if not result.rooms:
         result.warnings.append("No rooms were found. Draw the room in the analyzer instead.")
     if scale.source == "printed":

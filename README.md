@@ -59,7 +59,7 @@ Details: [proposal](docs/proposal.md) · [evaluation plan](docs/evaluation-plan.
 | Verification and evaluation plan | ✅ [docs/evaluation-plan.md](docs/evaluation-plan.md) |
 | Project management, risks, backlog | ✅ [docs/project-management.md](docs/project-management.md) |
 | Supervisor feedback | Template ready — [docs/supervisor-feedback.md](docs/supervisor-feedback.md) |
-| AI recommendations (DIP-29, MVP branch) | 🧪 Functional slice: RAG-enhanced Qwen3-4B (not fine-tuned) with E5 retrieval, grounded in the indexed catalogue and validated by deterministic geometry; English and Russian tested, Kazakh experimental. Market.kz is blocked pending an authorized export; Mebel.kz is the opt-in development source — [docs/ai-service.md](docs/ai-service.md) |
+| AI recommendations (DIP-29, MVP branch) | Qwen3-4B and E5 search Mebel.kz and LifeDeco.kz snapshots. A ProcTHOR pair model and geometry checks guide placement. Market.kz requires a supplied export. See [the service guide](docs/ai-service.md). |
 
 **Prototype works today** (single Python service; the Go core API and Python ML service replace it, see [architecture](docs/architecture.md#prototype-vs-target-architecture)): room setup, 3D view, drag/rotate/remove, explained recommendations (25-item demo catalog), auto-layout, live validation, cost summary, save/load (in memory). **Known limitations:** demo catalog with illustrative prices; boxes instead of 3D models; 90° rotations only; projects lost on backend restart; walkway clearance is a soft rule.
 
@@ -112,9 +112,9 @@ project-management/ YouTrack backlog import
 
 ## Setup and running
 
-The [MVP frontend](frontend/README.md) runs on its own. From `frontend/`, run `npm ci` and `npm run dev`. Open `/` for the landing page or `/planner` for the room editor. It uses sample products, keyword search and a browser-local save.
+The [MVP frontend](frontend/README.md) uses a local catalogue service in development. Install the dependencies and local models following the [setup guide](docs/ai-service.md#10-running-locally). Then run `.venv\Scripts\python.exe -m ai.dev` from this directory and open [the planner](http://127.0.0.1:5173/planner). Press Ctrl+C to stop the local processes.
 
-To use AI recommendations with real catalogue products, start the local Qwen server and the AI service, then run the planner with `VITE_AI_URL=http://127.0.0.1:8001`. Step-by-step commands, model files and environment variables are in [docs/ai-service.md](docs/ai-service.md#10-running-locally).
+Use **Find furniture** to browse a store or ask Qwen for a set. Use **Arrange room** to describe the layout. Drag the empty 3D view to turn or tilt it. **Estimate** calculates finishing costs in tenge for one room or the apartment. To use only the sample catalogue, run `npm run dev` in `frontend/` with `VITE_AI_URL=off`.
 
 The original proof of concept remains available at `/prototype.html` on the Vite development server. Use the steps below to run it with FastAPI.
 

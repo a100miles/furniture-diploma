@@ -90,6 +90,10 @@ class Index:
         except sqlite3.Error as exc:
             raise Unavailable("Cannot read index. Check the database and rebuild it.") from exc
 
+    def has_snapshot(self, source: str) -> bool:
+        """Also detect snapshots made with an older encoder before seeding a new store."""
+        return self.path.is_file() and bool(self._read("SELECT 1 FROM docs WHERE source=? LIMIT 1", (source,)))
+
     def counts(self):
         return dict(self._read("SELECT source,count(*) FROM docs WHERE encoder=? GROUP BY source",(self.encoder.name,)))
 
@@ -105,7 +109,7 @@ class Index:
                                                       text=text, metadata=json.loads(raw))
         return found
 
-    def search(self, query: str, collection: Collection, k: int, *, source=None, category=None):
+    def search(self, query: str, collection: Collection, k: int, *, source=None, category=None, max_price=None):
         sql = "SELECT source,source_id,text,metadata,vector FROM docs WHERE encoder=? AND collection=?"
         args = [self.encoder.name, collection]
         if source:
@@ -114,6 +118,13 @@ class Index:
         if category:
             sql += " AND json_extract(metadata,'$.category')=?"
             args.append(category)
+        if collection == "catalog":
+            # Restrict the vectors before scoring and taking the top k so
+            # expensive or sold-out matches never crowd out eligible listings.
+            sql += " AND json_extract(metadata,'$.available') IS NOT 0"
+            if max_price is not None:
+                sql += " AND json_extract(metadata,'$.price_kzt') <= ?"
+                args.append(max_price)
         rows = self._read(sql+" ORDER BY source,source_id",args)
         if not rows:
             return []

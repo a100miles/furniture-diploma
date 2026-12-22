@@ -34,7 +34,20 @@ class Preferences(Schema):
             relation = wish.relation if wish.target in targets else "none"
             if location != "any" or relation != "none":
                 valid.append(wish.model_copy(update={"location": location, "relation": relation}))
-        return Preferences(wishes=valid, open_center=self.open_center)
+        # “Sofa on the left opposite the TV” and “TV opposite the sofa on
+        # the left” should anchor the same piece. Score symmetric relations
+        # when the second piece is placed so the wall need not be sacrificed.
+        fixed = {w.category for w in valid if w.location.endswith("_wall")}
+        ordered = []
+        for wish in valid:
+            if (wish.category in fixed and wish.target in subjects - fixed
+                    and wish.relation in ("opposite", "near", "away_from")):
+                if wish.location != "any":
+                    ordered.append(wish.model_copy(update={"relation": "none", "target": None}))
+                wish = Wish(category=wish.target, location="any", relation=wish.relation, target=wish.category)
+            if wish not in ordered:
+                ordered.append(wish)
+        return Preferences(wishes=ordered, open_center=self.open_center)
 
 
 class Selection(Preferences):

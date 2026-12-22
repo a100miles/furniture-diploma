@@ -13,7 +13,7 @@ from .datasets import dialogue_rows,dialogue,pattern,procthor_corpus
 from .index import E5, Index
 from .schemas import Document
 
-SOURCES = ("design","procthor","simmc","simmc2","market_kz","mebel_kz")
+SOURCES = ("design","procthor","simmc","simmc2","market_kz","mebel_kz","lifedeco_kz")
 
 
 def rows(source,path):
@@ -43,7 +43,7 @@ def rows(source,path):
 def convert(source,row):
     if not isinstance(row,dict):
         raise ValueError("invalid_record")
-    if source in ("market_kz","mebel_kz"):
+    if source in ("market_kz","mebel_kz","lifedeco_kz"):
         return product_document(source,row)
     if source in ("simmc","simmc2"):
         return dialogue(source,row)

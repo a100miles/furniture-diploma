@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from backend.app.models import Door
 
 Category = Literal["sofa","armchair","coffee_table","desk","bookshelf","bed","tv_stand","wardrobe","office_chair","nightstand"]
-Store = Literal["market_kz","mebel_kz"]
+Store = Literal["market_kz","mebel_kz","lifedeco_kz"]
 Collection = Literal["design","spatial","dialogue","catalog"]
 Style = Literal["modern","classic","loft","minimalist","scandinavian"]
 Rotation = Literal[0,90,180,270]
@@ -77,18 +77,23 @@ class Window(Opening):
     sill: float = Field(default=0,ge=0,le=3)
 
 
+class Passage(Opening):
+    width: float = Field(gt=0, le=50)
+
+
 class Room(Schema):
     width: float = Field(ge=1,le=50)
     length: float = Field(ge=1,le=50)
     height: float = Field(ge=1,le=50)
     doors: list[Opening] = Field(default_factory=list,max_length=12)
     windows: list[Window] = Field(default_factory=list,max_length=12)
+    open: list[Passage] = Field(default_factory=list, max_length=32)
 
     @model_validator(mode="after")
     def check_openings(self):
-        for part in self.doors + self.windows:
+        for part in self.doors + self.windows + self.open:
             length = self.width if part.wall in ("front","back") else self.length
-            if not part.width/2 <= part.offset <= length-part.width/2:
+            if not part.width/2 - 1e-6 <= part.offset <= length-part.width/2 + 1e-6:
                 raise ValueError("Opening extends beyond its wall")
         return self
 
@@ -103,6 +108,7 @@ class Placed(Size):
 
 
 class Request(Schema):
+    source: Store | None = None
     query: str = Field(min_length=1,max_length=1000)
     room: Room
     budget: Money

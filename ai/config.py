@@ -4,11 +4,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from .schemas import Store
+
 
 class Settings(BaseModel):
     """Every field can be set with AULA_<FIELD>, e.g. AULA_SOURCE=mebel_kz."""
     data: Path = Path(".aula")
-    source: Literal["market_kz","mebel_kz"] = "market_kz"
+    source: Store = "mebel_kz"
     provider: Literal["llama","ollama"] = "llama"
     base_url: str = "http://127.0.0.1:8081"
     model: str = "qwen3-4b-instruct-2507"

@@ -106,3 +106,11 @@ def test_extract_drops_implausible_dimensions():
     provider = MockProvider(extracted(needs=[need("sofa")], width_m=400, length_m=3))
     intent = extract(provider, request("sofa for a 400 by 3 room"))
     assert intent.width_m is None and intent.length_m == 3
+
+
+def test_unrequested_colours_materials_and_styles_do_not_bias_recommendations():
+    provider = MockProvider(extracted(needs=[need("sofa", colors=["black"], materials=["fabric"], style="modern")]))
+    intent = extract(provider, request("Нужен диван у правой стены до 450 000 тенге"))
+    assert intent.needs[0].model_dump() == need("sofa")
+    intent = extract(provider, request("из ткани", previous_query="Нужен чёрный диван в современном стиле"))
+    assert intent.needs[0].model_dump() == need("sofa", colors=["black"], materials=["fabric"], style="modern")

@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from .config import Settings
-from .geometry import anchor, as_placed, order, place, verify
+from .geometry import as_placed, missed_walls, order, solve_set, verify
 from .index import E5, Index, Unavailable
 from .preferences import INTERPRET, SELECT, Preferences, Selection, preferred_order
 from .provider import Qwen
@@ -89,20 +89,29 @@ def model_health(provider=Depends(get_provider)):
                 detail=None if available else "Start the local Qwen server or check AULA_BASE_URL and AULA_MODEL.")
 
 
-def require_catalog(index: Index):
-    if not index.counts().get(settings.source):
-        raise Unavailable(f"No {settings.source} catalogue is indexed. Import an authorized snapshot first.")
+def require_catalog(index: Index, source: Store) -> int:
+    count = index.counts().get(source, 0)
+    if not count:
+        raise Unavailable(f"No {source} catalogue is indexed. Import an authorized snapshot first.")
+    return count
 
 
 @app.get("/v1/catalog", response_model=list[Product])
 def catalog(q: Annotated[str, Query(min_length=1, max_length=500)], category: Category | None = None,
             max_price: Annotated[int | None, Query(gt=0)] = None,
-            limit: Annotated[int, Query(ge=1, le=50)] = 10, index: Index = Depends(get_index)):
+            limit: Annotated[int, Query(ge=1, le=50)] = 10, source: Store | None = None, index: Index = Depends(get_index)):
     """Semantic search over the configured marketplace source."""
-    require_catalog(index)
-    hits = index.search(q, "catalog", 4000 if max_price else limit, source=settings.source, category=category)
-    items = [Product.model_validate(doc.metadata) for doc, _ in hits]
-    return [i for i in items if not max_price or i.price_kzt <= max_price][:limit]
+    source = source or settings.source
+    require_catalog(index, source)
+    hits = index.search(q, "catalog", limit, source=source, category=category, max_price=max_price)
+    items = []
+    for doc, _ in hits:
+        product = Product.model_validate(doc.metadata)
+        if product.available is not False and (max_price is None or product.price_kzt <= max_price):
+            items.append(product)
+            if len(items) == limit:
+                break
+    return items
 
 
 @app.get("/v1/products/{product_id}", response_model=Product)
@@ -120,7 +129,7 @@ def product(product_id: Annotated[str, Path(max_length=200, pattern=r"^[a-z_]+:.
 
 @app.post("/v1/recommendations", response_model=Response)
 def suggestions(body: Request, index: Index = Depends(get_index), provider=Depends(get_provider)):
-    return recommend(body, index, provider, settings)
+    return recommend(body, index, provider, settings.model_copy(update={"source": body.source or settings.source}))
 
 
 @app.post("/v1/layout", response_model=LayoutResponse)
@@ -201,18 +210,16 @@ def solve(room, existing, products, index: Index, preferences: Preferences, resp
     query = " ".join(p.category.replace("_", " ") for p in products) or "room layout"
     examples = [doc for doc, _ in index.search(query, "spatial", settings.top_k)] if products else []
     response.references = [reference(doc, snippet=True) for doc in examples]
-    anchors = [anchor(i) for i in existing]
+    ordered = sorted(products, key=lambda p: (order(p.category), -p.width * p.depth))
     placed = []
-    ordered = sorted(products, key=lambda p: order(p.category))
-    for item in preferred_order(ordered, preferences):
-        spot = place(room, item, anchors, examples, preferences=preferences)
+    for item, spot in solve_set(room, existing, list(preferred_order(ordered, preferences)), examples, preferences):
         if spot:
             response.placements.append(spot)
             placed.append(as_placed(item, spot))
-            anchors.append(anchor(placed[-1]))
         else:
             response.unplaced.append(item.id)
     if placed and not verify(room, existing, placed).ok:
         raise Unavailable("Layout failed its final validation. Nothing was placed.")
+    response.warnings.extend(missed_walls(room, placed, preferences))
     response.status = "empty" if not placed else "partial" if response.unplaced else "validated_set"
     return response

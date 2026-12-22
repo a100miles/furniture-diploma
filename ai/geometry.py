@@ -19,16 +19,20 @@ to sofa distance (2.8 m) and bed to nightstand gap (0.05 m). A measure with
 fewer than 30 pairs keeps the constant. prior() adds back the prototype's term
 and subtracts the same term with the observed target, at the prototype's own
 weight, so walkway, facing and door terms keep their balance. With no
-statistics file the prototype score is used unchanged.
+statistics file the prototype spacing constants remain. The train-split
+pair model, preference scores and circulation checks are independent of this
+spacing prior. solve_set keeps several candidate arrangements in play.
 """
 from dataclasses import dataclass
 from functools import cache
+from itertools import chain
 import math
 
 from backend.app.geometry import Rect, door_zone, footprint, footprint_size
-from backend.app.layout import ORDER, Placed as Anchor, front_dir, is_valid, score, wall_candidates
+from backend.app.layout import ORDER, Placed as Anchor, front_dir, front_zone, is_valid, score, wall_candidates
 from backend.app.models import FurnitureItem, Placement as Spot
 from . import layout_stats
+from .pair_ranker import affinity
 from .datasets import ROOMS
 from .preferences import Preferences, preference_score
 from .schemas import Arranged, Document, Piece, Placed, Placement, Product, Room
@@ -221,34 +225,126 @@ def relationships(item: FurnitureItem, spot: Spot, placed: list[Anchor], example
     return []
 
 
-def place(room: Room, product: Product | Piece, placed: list[Anchor], examples: list[Document],
-          stats: dict | None = None, preferences: Preferences | None = None) -> Placement | None:
-    """Best-scoring valid position, or None. Never returns an unchecked placement."""
+def approaches(room: Room) -> list[Rect]:
+    """Prefer a path beyond each swing and through the middle of open-plan edges."""
+    lanes = [d.expand(.35) for d in door_zones(room)]
+    for opening in room.open:
+        passage = opening.model_copy(update={"width": min(.9, opening.width)})
+        lanes.append(door_zone(room, passage))
+    return lanes
+
+
+def alignment_spots(item, room, placed, blocks, flexible):
+    """Include exact end stops and centres, even when dimensions miss the 5 cm grid."""
+    for angle in (0, 90, 180, 270):
+        sideways = angle in (90, 270)
+        length, across = (room.length, room.width) if sideways else (room.width, room.length)
+        fixed = item.depth / 2 if angle in (0, 90) else across - item.depth / 2
+        half_w = item.width / 2
+        centres = [length / 2, half_w, length - half_w]
+        for b in [*blocks, *(a.rect for a in placed)]:
+            lo, hi = (b.z0, b.z1) if sideways else (b.x0, b.x1)
+            centres.extend([lo - half_w, hi + half_w, (lo + hi) / 2])
+        for t in centres:
+            x, z = (fixed, t) if sideways else (t, fixed)
+            yield Spot(item_id=item.id, x=x, z=z, rotation=angle)
+        if flexible or not item.against_wall:
+            yield Spot(item_id=item.id, x=room.width / 2, z=room.length / 2, rotation=angle)
+
+
+def choices(room, product, placed, examples, stats, preferences, limit):
+    """Return spatially distinct candidates, not adjacent points on the same grid."""
     if not fits_room(product, room):
-        return None
-    stats = spacing() if stats is None else stats
+        return []
     item = furniture(product)
     doors, blocks = door_zones(room), exclusions(room, product.height)
-    # A requested location may require leaving the usual wall (e.g. a desk by a low sill).
-    requested = preferences and any(w.category == item.category for w in preferences.wishes)
-    pools = [wall_candidates, free_candidates] if item.against_wall else [free_candidates]
-    best = None
-    for pool in pools:
-        for spot in pool(item, room):
+    lanes = approaches(room)
+    working = [(a.item.category, front_zone(a.rect, a.placement.rotation, .55)) for a in placed
+               if a.item.category in ("wardrobe", "desk", "bookshelf")]
+    wishes = [w for w in preferences.wishes if w.category == item.category] if preferences else []
+    flexible = any(w.location in ("near_window", "center") or w.relation != "none" for w in wishes)
+    candidates = []
+    for pool in (wall_candidates, free_candidates):
+        if pool is wall_candidates:
+            spots = alignment_spots(item, room, placed, blocks, flexible)
+            if item.against_wall:
+                spots = chain(wall_candidates(item, room), spots)
+        else:
+            spots = free_candidates(item, room)
+        for spot in spots:
             rect = footprint(item, spot)
             if not is_valid(room, rect, placed, blocks):
                 continue
             value = score(item, spot, rect, room, placed, doors) + prior(item, spot, rect, placed, stats)
+            value += affinity(item.category, spot, placed)
+            # Clearances must work in both directions. A chair belongs at its desk.
+            value -= 4 * sum(zone.intersects(rect) for cat, zone in working
+                             if (cat, item.category) != ("desk", "office_chair"))
+            value -= 2.5 * sum(lane.intersects(rect) for lane in lanes)
+            if item.against_wall:
+                gap = {0: rect.z0, 90: rect.x0, 180: room.length - rect.z1, 270: room.width - rect.x1}
+                value -= min(3., 6 * gap[spot.rotation])
             if preferences:
                 value += preference_score(preferences, product.category, room, spot, rect, placed)
-            if best is None or value > best[0] + 1e-9:
-                best = (value, spot)
-        if best and (not requested or pool is free_candidates):
-            spot = best[1]
-            return Placement(item_id=product.id, width=product.width, depth=product.depth, height=product.height,
-                             x=spot.x, z=spot.z, rotation=solver(spot.rotation),
-                             relationships=relationships(item, spot, placed, examples, stats))
-    return None
+            candidates.append((value, spot))
+        if item.against_wall and not flexible and candidates:
+            break
+    best = []
+    for value, spot in sorted(candidates, key=lambda pair: -pair[0]):
+        if any(s.rotation == solver(spot.rotation) and math.hypot(s.x - spot.x, s.z - spot.z) < .55
+               for _, s in best):
+            continue
+        best.append((value, Placement(item_id=product.id, width=product.width, depth=product.depth,
+                                      height=product.height, x=spot.x, z=spot.z, rotation=solver(spot.rotation),
+                                      relationships=relationships(item, spot, placed, examples, stats))))
+        if len(best) == limit:
+            break
+    return best
+
+
+def place(room: Room, product: Product | Piece, placed: list[Anchor], examples: list[Document],
+          stats: dict | None = None, preferences: Preferences | None = None) -> Placement | None:
+    options = choices(room, product, placed, examples, spacing() if stats is None else stats, preferences, 1)
+    return options[0][1] if options else None
+
+
+def solve_set(room, existing, ordered, examples, preferences):
+    """Bounded beam search. Keep alternate anchor walls until dependent pieces are scored."""
+    width = 5 if len(ordered) <= 10 else 2
+    states = [(0, 0., [anchor(p) for p in existing], [])]
+    for i, item in enumerate(ordered):
+        expanded = []
+        for count, value, placed, path in states:
+            options = choices(room, item, placed, examples, spacing(), preferences,
+                              1 if i == len(ordered) - 1 else width)
+            if not options:
+                expanded.append((count, value, placed, [*path, (item, None)]))
+            for gain, spot in options:
+                expanded.append((count + 1, value + gain, [*placed, anchor(as_placed(item, spot))],
+                                 [*path, (item, spot)]))
+        states = sorted(expanded, key=lambda s: (s[0], s[1]), reverse=True)[:width]
+    return states[0][3]
+
+
+def missed_walls(room: Room, items: list[Placed | Arranged], preferences: Preferences) -> list[str]:
+    """Explain an unmet wall instruction even when all pieces fit legally."""
+    warnings = []
+    for wish in preferences.wishes:
+        if not wish.location.endswith("_wall"):
+            continue
+        side = wish.location.removesuffix("_wall")
+        for item in items:
+            if item.category != wish.category:
+                continue
+            r = footprint(item, item)
+            gap, rotation = {"left": (r.x0, 270), "right": (room.width - r.x1, 90),
+                             "back": (r.z0, 0), "front": (room.length - r.z1, 180)}[side]
+            if gap > .05 or (item.category in AGAINST_WALL and item.rotation != rotation):
+                name = item.category.replace("_", " ")
+                warnings.append(f"The {name} could not be placed as requested on the {side} wall. "
+                                "Check the available space and openings.")
+                break
+    return warnings
 
 
 def order(category: str) -> int:

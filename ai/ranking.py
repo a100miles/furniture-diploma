@@ -46,7 +46,8 @@ def terms(request: Request, need: Need, prefs: dict[str, set[str]]) -> str:
 
 def rank(index: Index, source: Store, request: Request, need: Need, remaining: int, limit: int) -> list[Candidate]:
     prefs = wanted(request, need)
-    hits = index.search(terms(request, need, prefs), "catalog", limit, source=source, category=need.category)
+    hits = index.search(terms(request, need, prefs), "catalog", limit, source=source, category=need.category,
+                        max_price=remaining)
     candidates = []
     for doc, similarity in hits:
         item = Product.model_validate(doc.metadata)

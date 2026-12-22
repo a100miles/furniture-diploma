@@ -1,0 +1,45 @@
+{
+  "dataset": "https://github.com/allenai/procthor-10k/tree/439193522244720b86d8c81cde2e51e3a4d150cf",
+  "split": "train",
+  "license": "Apache-2.0 (allenai/procthor-10k and allenai/procthor)",
+  "seed": 29,
+  "features": [
+    "ahead",
+    "faces_anchor",
+    "parallel",
+    "lateral_offset",
+    "axial_offset",
+    "distance"
+  ],
+  "observed": {
+    "tv_stand": 4571,
+    "nightstand": 858,
+    "office_chair": 417
+  },
+  "weights": {
+    "tv_stand": [
+      1.26817,
+      1.765932,
+      0.158121,
+      -0.443861,
+      -0.591931,
+      0.125863
+    ],
+    "nightstand": [
+      0.683736,
+      1.520207,
+      0.923255,
+      0.170061,
+      -0.261656,
+      -0.328851
+    ],
+    "office_chair": [
+      1.645101,
+      1.047142,
+      -0.247363,
+      -0.639252,
+      -0.636693,
+      -0.443131
+    ]
+  }
+}

@@ -7,7 +7,7 @@ from pydantic import Field
 
 from .config import Settings
 from .index import Unavailable
-from .lexicon import detect_language
+from .lexicon import COLORS, MATERIALS, STYLES, canonical, clean, detect_language, find
 from .schemas import Extracted, Intent, Request, Schema
 
 SYSTEM = """You are aula, a furniture-planning assistant for Kazakhstan. Respond with JSON only.
@@ -23,6 +23,7 @@ coffee_table (журнальный столик, журнал үстелі); des
 bookshelf (стеллаж, книжный шкаф, кітап сөресі); bed (кровать, кереует, төсек); tv_stand (тумба под ТВ);
 wardrobe (шкаф, шкаф-купе, гардероб); office_chair (офисное кресло, компьютерное кресло); nightstand (прикроватная тумба).
 One need per requested category. Quantity defaults to 1. Attach style, color and material ONLY to the specified item.
+For "диван и журнальный столик до 450 000 тенге" both needs have colors [], materials [], style null.
 Normalize colors and materials to singular English words. Separate existing furniture from new needs.
 Use spatial for relative placement requests. Use constraints for extra restrictions only.
 For unsupported or unclear requests return empty needs and missing ["category"]. Do not guess a category.
@@ -99,7 +100,19 @@ def extract(provider: Provider, request: Request) -> Intent:
     """Qwen proposes; code decides the language and rejects numbers the user never wrote."""
     found = provider.generate(EXTRACT,dict(query=request.query,previous_query=request.previous_query),Extracted)
     data = found.model_dump()
-    written = any(c.isdigit() for c in request.query + (request.previous_query or ""))
+    text = clean(request.query + " " + (request.previous_query or ""))
+    # The model sometimes fills in a typical fabric or style for a bare
+    # category. Only terms supported by this search or its follow-up count.
+    for field, table in (("colors", COLORS), ("materials", MATERIALS)):
+        mentioned = set(find(table, text))
+        for need in data["needs"]:
+            need[field] = [v for v in need[field] if canonical(table, v) in mentioned
+                           or f" {clean(v)} " in f" {text} "]
+    styles = find(STYLES, text)
+    for need in data["needs"]:
+        if need["style"] not in styles:
+            need["style"] = None
+    written = any(c.isdigit() for c in text)
     for key in ("width_m","length_m","height_m"):
         if not written or data[key] is not None and not 1 <= data[key] <= 50:
             data[key] = None

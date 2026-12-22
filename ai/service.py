@@ -11,10 +11,10 @@ import math
 import re
 
 from .config import Settings
-from .geometry import anchor, as_placed, existing_problems, order, place, verify
+from .geometry import anchor, as_placed, existing_problems, order, place, solve_set, verify
 from .index import Index, Unavailable
 from .lexicon import RUSSIAN
-from .preferences import INTERPRET, Preferences
+from .preferences import INTERPRET, Preferences, preferred_order
 from .provider import EXPLAIN, Explanation, Provider, extract
 from .ranking import GROUPS, Candidate, rank
 from .schemas import Document, Intent, Reference, Request, Response, Result
@@ -141,11 +141,34 @@ def retrieve(index: Index, request: Request, intent: Intent, k: int, response: R
 
 
 def bundle(request: Request, pieces, knowledge, remaining: int, preferences=None):
-    """Greedy set search that reserves the cheapest price of every later piece."""
+    """Try alternate arrangements before substituting less relevant products."""
     if any(not options for _, options in pieces):
         return []
     anchors = [anchor(i) for i in request.existing]
     cheapest = [min(c.product.price_kzt for c in options) for _, options in pieces]
+    reserve = sum(cheapest)
+    available = remaining
+    preferred = []
+    for (need, options), low in zip(pieces, cheapest):
+        reserve -= low
+        candidate = next((c for c in options[:TRIES] if c.product.price_kzt + reserve <= available), None)
+        if candidate is None:
+            return []
+        preferred.append((need, candidate))
+        available -= candidate.product.price_kzt
+    prefs = preferences or Preferences(wishes=[], open_center=False)
+    products = list(preferred_order([c.product for _, c in preferred], prefs))
+    arranged = solve_set(request.room, request.existing, products, knowledge, prefs)
+    if all(spot for _, spot in arranged):
+        checked = [as_placed(product, spot) for product, spot in arranged]
+        if verify(request.room, request.existing, checked).ok:
+            # Preserve request order and distinct spots for repeated products.
+            spots = {}
+            for product, spot in reversed(arranged):
+                spots.setdefault(product.id, []).append(spot)
+            return [(need, c, spots[c.product.id].pop()) for need, c in preferred]
+
+    # A smaller alternative can still fit when the preferred set does not.
     reserve = sum(cheapest)
     selected, new = [], []
     for (need, options), low in zip(pieces, cheapest):

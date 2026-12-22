@@ -1,11 +1,14 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
 from ai import api
 from ai.config import Settings
 from ai.index import Unavailable
+from ai.ingest import prepare
 
-from .conftest import ROOM, MockProvider, extracted, need
+from .conftest import ROOM, build_index, MockProvider, extracted, need
 
 
 @pytest.fixture
@@ -178,3 +181,20 @@ def test_plan_places_repeated_samples_as_separate_non_overlapping_pieces(client)
     assert data["status"] == "validated_set" and [p["item_id"] for p in data["placements"]] == ["stand", "stand"]
     a, b = data["placements"]
     assert (a["x"], a["z"]) != (b["x"], b["z"])
+
+
+def test_store_selection_applies_to_browse_and_ai_search(client, tmp_path):
+    index = build_index(tmp_path / "local.sqlite")
+    docs, _ = prepare("lifedeco_kz", Path(__file__).parents[2] / "pipeline/data/lifedeco_kz.csv", 100)
+    index.replace("lifedeco_kz", docs)
+    api.app.dependency_overrides[api.get_index] = lambda: index
+    assert client.get("/v1/health").json()["counts"]["lifedeco_kz"] == 16
+    rows = client.get("/v1/catalog", params={"q": "диван", "source": "lifedeco_kz",
+                                            "category": "sofa", "max_price": 500000}).json()
+    assert rows and all(r["price_kzt"] <= 500000 and r["source"] == "lifedeco_kz" for r in rows)
+    assert client.get("/v1/products/" + rows[0]["id"]).json() == rows[0]
+    result = client.post("/v1/recommendations", json=body(source="lifedeco_kz")).json()
+    assert result["source"] == "lifedeco_kz" and result["results"]
+    assert all(row["product"]["source"] == "lifedeco_kz" for row in result["results"])
+    assert client.get("/v1/catalog", params={"q": "диван", "source": "unknown"}).status_code == 422
+    assert client.get("/v1/health").json()["source"] == "market_kz"
