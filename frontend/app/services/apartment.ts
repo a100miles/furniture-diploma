@@ -77,9 +77,9 @@ export function plannerRoom(room: FlatRoom, height: number): PlannerRoom {
   for (const o of room.open) {
     const side = wallLength(out, o.wall);
     const a = clamp(o.offset - o.width / 2, 0, side), b = clamp(o.offset + o.width / 2, 0, side);
-    const span = { wall: o.wall, offset: round((a + b) / 2), width: round(b - a) };
+    const span = { wall: o.wall, offset: (a + b) / 2, width: b - a };
     const taken = [...out.doors, ...out.windows!, ...out.open!].some(x => x.wall === span.wall &&
-      Math.abs(x.offset - span.offset) < (x.width + span.width) / 2);
+      Math.abs(x.offset - span.offset) < (x.width + span.width) / 2 - 1e-6);
     if (span.width >= .3 && !taken) out.open!.push(span);
   }
   return out;

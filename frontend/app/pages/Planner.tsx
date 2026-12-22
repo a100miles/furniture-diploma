@@ -1,5 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
+import { Estimate } from "../features/Estimate";
 import { Wordmark } from "../ui/Wordmark";
+import { LanguageSwitch } from "../ui/LanguageSwitch";
+import { useI18n } from "../i18n";
 import { Icon, IconButton } from "../ui/Icon";
 import { Drawer } from "../ui/Drawer";
 import { Settings } from "../features/Settings";
@@ -11,7 +14,7 @@ import { Workspace } from "../features/room/Workspace";
 import { sampleRecommendations, type Category } from "../services/catalog";
 import { useCatalog } from "../state/useCatalog";
 import { useDiscovery } from "../state/useDiscovery";
-import { stores } from "../services/listing";
+import { useArrange } from "../state/useArrange";
 import { useProject } from "../state/useProject";
 import "./planner.css";
 
@@ -22,6 +25,7 @@ function watchSize(notify: () => void) {
 }
 
 export default function Planner() {
+  const { t } = useI18n();
   const mobile = useSyncExternalStore(watchSize, () => compact.matches);
   const editor = useProject();
   const [category, setCategory] = useState<Category | "">("");
@@ -30,7 +34,8 @@ export default function Planner() {
   const [drawer, setDrawer] = useState<"setup" | "browse" | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const ai = useDiscovery(editor, category);
-  const catalog = useCatalog(editor.project, category, ai.mode === "catalog");
+  const arranging = useArrange(editor);
+  const catalog = useCatalog(editor.project, category, ai.mode === "catalog", ai.source);
   const closeDrawer = () => setDrawer(null);
   const { room, budget, style } = editor.project;
 
@@ -50,7 +55,7 @@ export default function Planner() {
         if (editor.addSet(offers.map(o => ({ product: o.item, spot: o.placement })))) closeDrawer();
       }} />
     : ai.mode === "catalog"
-    ? <CatalogDiscovery catalog={catalog} source={ai.info?.source} left={budget - editor.total} close={close}
+    ? <CatalogDiscovery catalog={catalog} source={ai.source} left={budget - editor.total} close={close}
       demo={() => ai.choose("demo")} add={item => { if (editor.add(item)) closeDrawer(); }} />
     : <Discovery results={sampleRecommendations({ room, budget, style, category, query })} query={query}
       key={JSON.stringify([category, query, style, budget, room])}
@@ -63,36 +68,36 @@ export default function Planner() {
     <div className="planner">
       <header className="planner-bar">
         <Wordmark />
-        <h1>Room Planner</h1>
+        <h1>{t("Room Planner")}</h1>
         <div className="saving">
-          <span>{editor.isSaved ? "Saved in this browser" : "Saves in this browser"}</span>
+          <span>{editor.isSaved ? t("Saved in this browser") : t("Saves in this browser")}</span>
+          <LanguageSwitch />
+          <Estimate editor={editor} />
           <button className="primary" onClick={editor.save}>
-            {editor.isSaved ? <><Icon name="check" size={17} /> Saved</> : "Save project"}
+            {editor.isSaved ? <><Icon name="check" size={17} /> {t("Saved")}</> : t("Save project")}
           </button>
         </div>
       </header>
-      {analyzing && <PlanAnalyzer editor={editor} close={() => setAnalyzing(false)} />}
+      {analyzing && <PlanAnalyzer editor={editor} source={ai.source} indexed={ai.indexed} close={() => setAnalyzing(false)} />}
       <div className="desk">
-        {!mobile && <aside aria-label="Room settings">{setup}</aside>}
+        {!mobile && <aside aria-label={t("Room settings")}>{setup}</aside>}
         <main>
           {mobile && <div className="mobile-actions">
-            <button onClick={() => setDrawer("setup")}><Icon name="filters" size={18} /> Room settings</button>
-            <button onClick={browse}><Icon name="sofa" size={19} /> Furniture</button>
+            <button onClick={() => setDrawer("setup")}><Icon name="filters" size={18} /> {t("Room settings")}</button>
+            <button onClick={browse}><Icon name="sofa" size={19} /> {t("Furniture")}</button>
           </div>}
-          <Workspace editor={editor} showPanel={!mobile && collapsed ?
-            <IconButton icon="panel" label="Open recommendations" onClick={browse} /> : null} />
-          <Search key={`${ai.mode}:${activeQuery}`} query={activeQuery} compact={mobile}
-            modes={ai.configured ? { mode: ai.mode, choose: ai.choose,
-              store: ai.info ? stores[ai.info.source] : "Marketplace" } : undefined}
-            request={text => {
-              if (ai.mode === "ai") ai.search(text);
+          <Workspace editor={editor} arranging={arranging} showPanel={!mobile && collapsed ?
+            <IconButton icon="panel" label={t("Open recommendations")} onClick={browse} /> : null} />
+          <Search ai={ai} count={editor.project.items.length} arranging={arranging} query={activeQuery} compact={mobile}
+            request={(text, refine) => {
+              if (ai.mode === "ai") (refine ? ai.refine : ai.search)(text);
               else if (ai.mode === "catalog") catalog.search(text);
               else setQuery(text);
               browse();
             }} />
         </main>
-        {!mobile && !collapsed && <aside aria-label="Furniture recommendations">{discovery}</aside>}
-        {mobile && drawer && <Drawer key={drawer} title={drawer === "setup" ? "Room settings" : "Recommendations"}
+        {!mobile && !collapsed && <aside aria-label={t("Furniture recommendations")}>{discovery}</aside>}
+        {mobile && drawer && <Drawer key={drawer} title={drawer === "setup" ? t("Room settings") : t("Recommendations")}
           close={closeDrawer}>{drawer === "setup" ? setup : discovery}</Drawer>}
       </div>
     </div>

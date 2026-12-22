@@ -12,37 +12,6 @@ function paint(size: number, draw: (ctx: CanvasRenderingContext2D) => void) {
   return texture;
 }
 
-// Deterministic grain so the boards stay still while editing or turning the camera.
-export function oakFloor(width: number, length: number) {
-  let seed = 743;
-  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  return paint(1024, ctx => {
-    ctx.fillStyle = "#ba9975";
-    ctx.fillRect(0, 0, 1, 1);
-    const rows = Math.min(90, Math.round(length / .2));
-    const plank = 1.8 / Math.min(20, width);
-    for (let i = 0; i < rows; i++) {
-      const y = i / rows;
-      for (let x = -random() * plank; x < 1; x += plank) {
-        ctx.fillStyle = `hsl(33 42% ${74 + random() * 8}%)`;
-        ctx.fillRect(x, y, plank - .001, 1 / rows - .001);
-        for (let k = 0; k < 75; k++) {
-          ctx.fillStyle = random() > .5 ? "#fff2d933" : "#915e2d20";
-          ctx.fillRect(x + random() * plank * .5, y + random() / rows, random() * plank * .5, .0008);
-        }
-      }
-    }
-    for (const [dx, dy] of [[.09, 0], [0, .09]]) {
-      const shadow = ctx.createLinearGradient(0, 0, dx, dy);
-      shadow.addColorStop(0, "#47342155");
-      shadow.addColorStop(.27, "#47342118");
-      shadow.addColorStop(1, "#47342100");
-      ctx.fillStyle = shadow;
-      ctx.fillRect(0, 0, 1, 1);
-    }
-  });
-}
-
 /** Translucent layers of sky, distant hills and foliage behind the glass. */
 export function treeline() {
   let seed = 42;

@@ -1,4 +1,5 @@
 import { doorZone, footprint, intersects, invalidIndices, type Rect } from "../../src/lib/geometry";
+import { tr } from "../i18n";
 import type { Door, PlacedItem, Room, Wall } from "../../src/lib/types";
 import type { Product } from "./catalog";
 
@@ -71,23 +72,23 @@ export function openingProblem(room: PlannerRoom, kind: "door" | "window", openi
   others: Span[]): string {
   const limits = LIMITS[kind];
   const length = wallLength(room, opening.wall);
-  if (!WALLS.includes(opening.wall)) return "Choose a wall.";
-  if (![opening.offset, opening.width].every(Number.isFinite)) return "Enter numbers in metres.";
+  if (!WALLS.includes(opening.wall)) return tr("Choose a wall.");
+  if (![opening.offset, opening.width].every(Number.isFinite)) return tr("Enter numbers in metres.");
   if (opening.width < limits.min || opening.width > limits.max) {
-    return `${kind === "door" ? "Doors" : "Windows"} are ${limits.min}–${limits.max} m wide.`;
+    return kind === "door" ? tr("Doors are {min}–{max} m wide.", limits) : tr("Windows are {min}–{max} m wide.", limits);
   }
   if (opening.offset - opening.width / 2 < -1e-6 || opening.offset + opening.width / 2 > length + 1e-6) {
-    return `It must fit within the ${length} m wall.`;
+    return tr("It must fit within the {length} m wall.", { length });
   }
   if (kind === "window") {
     const { sill = NaN, height = NaN } = opening;
     if (!(sill >= 0 && sill <= 2) || !(height >= .3 && sill + height <= room.height - .05)) {
-      return "The window must fit between the floor and the ceiling.";
+      return tr("The window must fit between the floor and the ceiling.");
     }
   }
   const overlap = others.some(o => o.wall === opening.wall &&
     Math.abs(o.offset - opening.offset) < (o.width + opening.width) / 2 - 1e-6);
-  return overlap ? "It overlaps another door or window on this wall." : "";
+  return overlap ? tr("It overlaps another door or window on this wall.") : "";
 }
 
 /**
@@ -109,7 +110,9 @@ export function refit(room: PlannerRoom, next: Room): { doors: Door[]; windows: 
   for (const [i, [kind, o]] of all.entries()) {
     const others = all.filter((_, j) => j !== i).map(([, x]) => x);
     if (openingProblem({ ...next, windows }, kind as "door" | "window", o, others)) {
-      return `A ${kind} on the ${o.wall} wall won’t fit. Move or remove it first.`;
+      const wall = tr(o.wall);
+      return kind === "door" ? tr("A door on the {wall} wall won’t fit. Move or remove it first.", { wall })
+        : tr("A window on the {wall} wall won’t fit. Move or remove it first.", { wall });
     }
   }
   return { doors, windows };
@@ -136,6 +139,7 @@ export function wallPieces(length: number, height: number, holes: [number, numbe
 export function serviceRoom(room: PlannerRoom) {
   const { width, length, height, doors } = room;
   return { width, length, height, doors,
+    ...(room.open?.length ? { open: room.open } : {}),
     windows: (room.windows ?? []).map(({ wall, offset, width: w, sill }) =>
       ({ wall, offset, width: w, sill, clearance: WINDOW_CLEARANCE })) };
 }

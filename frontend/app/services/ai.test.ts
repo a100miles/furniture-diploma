@@ -155,6 +155,30 @@ describe("AI service client", () => {
     expect(results.offers[0].placement).toMatchObject({ x: 2.5, z: .46, rotation: 0 });
   });
 
+  it("passes the chosen store and deducts purchases in other rooms exactly once", async () => {
+    const fetch = stub(200, response);
+    const item = { uid: "a", item_id: "lund", x: 1, z: 1, rotation: 0 };
+    const project = { ...emptyProject, apartment: { plan: flat, focus: "room1",
+      visited: { room2: { room, items: [item] } } } };
+    await ai.recommend("диван", "", project, products, new AbortController().signal, undefined, "lifedeco_kz");
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({
+      budget: emptyProject.budget - products.lund.price, source: "lifedeco_kz", existing: [],
+    });
+  });
+
+  it("previews a room from the chosen seller, retaining the exact listing and checking its price", async () => {
+    const fetch = stub(200, response);
+    const plan = await ai.furnishPlan(emptyProject, "sofa", new AbortController().signal, "mebel_kz");
+    expect(JSON.parse(fetch.mock.calls[0][1].body).source).toBe("mebel_kz");
+    expect(plan.plan.listings?.[listing.id]).toEqual(listing);
+    expect(plan.total).toBe(listing.price_kzt);
+    expect(readProject(JSON.stringify(plan.plan)).items[0].item_id).toBe(listing.id);
+    await expect(ai.furnishPlan({ ...emptyProject, budget: 100000 }, "sofa", new AbortController().signal, "mebel_kz"))
+      .rejects.toThrow("budget");
+    await expect(ai.furnishPlan(emptyProject, "sofa", new AbortController().signal, "lifedeco_kz"))
+      .rejects.toThrow("store");
+  });
+
   it("asks the service to arrange every piece by size and kind and checks the answer", async () => {
     const items = [{ uid: "u1", item_id: "oslo", x: 1, z: 1, rotation: 0 },
       { uid: "u2", item_id: sofa.id, x: 3, z: 3, rotation: 0 }];

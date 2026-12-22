@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 
 const paths = {
+  quote: "M5 3h14v18H5zM9 7h6M9 11h1m4 0h1m-6 4h1m4 0h1",
   arrow: "M3 12h18m-7-7 7 7-7 7",
   back: "M21 12H3m7-7-7 7 7 7",
   up: "M12 21V3m-7 7 7-7 7 7",

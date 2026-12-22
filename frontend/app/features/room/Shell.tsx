@@ -1,13 +1,15 @@
 import { useEffect, useMemo } from "react";
-import { Color, DoubleSide, Float32BufferAttribute, PlaneGeometry } from "three";
-import type { Door } from "../../../src/lib/types";
+import { DoubleSide } from "three";
+import type { Wall } from "../../../src/lib/types";
 import { DOOR_HEIGHT, wallLength, wallPieces, type PlannerRoom, type Window } from "../../services/openings";
-import { contactShadow, oakFloor, treeline } from "./textures";
+import { DoorModel } from "./Door";
+import { Flooring, Plaster } from "./Finishes";
+import { visibleWalls, type WallMode } from "./camera";
+import { contactShadow, treeline } from "./textures";
 import { casement, frame, type Point } from "./windowLight";
 
 const THICK = .12;
-const WALL = { back: "#d9e5e8", left: "#f5edda" };
-const TRIM = "#fbfaf4";
+const TRIM = "#f5f2e9";
 const FRAME = "#adc0ba";
 const LEAF = "#cfab7f";
 
@@ -18,21 +20,6 @@ function Block({ at, size, color, shadow = false }: { at: Point; size: Point; co
       <meshStandardMaterial color={color} roughness={.85} />
     </mesh>
   );
-}
-
-/** Soft light seen through a doorway. */
-function Backdrop({ width, height, top, bottom }: { width: number; height: number; top: string; bottom: string }) {
-  const geometry = useMemo(() => {
-    const plane = new PlaneGeometry(width, height);
-    const [a, b] = [new Color(top), new Color(bottom)];
-    // PlaneGeometry lists the two top corners first.
-    plane.setAttribute("color", new Float32BufferAttribute([a, a, b, b].flatMap(c => [c.r, c.g, c.b]), 3));
-    return plane;
-  }, [width, height, top, bottom]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  return <mesh geometry={geometry} position={[0, height / 2, -THICK - .02]} raycast={() => {}}>
-    <meshBasicMaterial vertexColors toneMapped={false} />
-  </mesh>;
 }
 
 function Glass({ width, height }: { width: number; height: number }) {
@@ -49,15 +36,15 @@ function Glass({ width, height }: { width: number; height: number }) {
  * A casement window set into the wall: outer frame, one or two opening sashes with handles,
  * a fixed top light on tall windows, glass, and a sill board on the inside.
  */
-function WindowModel(window: Window) {
+export function WindowModel(window: Window & { depth?: number }) {
   const { width: span, sill, height } = window;
   const sky = useMemo(treeline, []);
   useEffect(() => () => sky.dispose(), [sky]);
-  const z = -THICK / 2;
+  const z = -(window.depth ?? THICK) / 2;
   const { bar, sash, mullion, inner, leaf, light, transom, h, centres } = casement(window);
   return (
     <group position={[0, sill, 0]}>
-      <mesh position={[0, height / 2, -THICK]} raycast={() => {}}>
+      <mesh position={[0, height / 2, -(window.depth ?? THICK)]} raycast={() => {}}>
         <planeGeometry args={[span, height]} />
         <meshBasicMaterial map={sky} toneMapped={false} />
       </mesh>
@@ -86,27 +73,8 @@ function WindowModel(window: Window) {
   );
 }
 
-/** A door opening with architrave and a leaf standing open into the room. */
-function DoorModel({ width: span }: Door) {
-  const leaf = span - .04;
-  return (
-    <group>
-      <Backdrop width={span + .2} height={DOOR_HEIGHT + .1} top="#929f98" bottom="#f7e8cc" />
-      <Block at={[-(span + .07) / 2, DOOR_HEIGHT / 2, .01]} size={[.07, DOOR_HEIGHT, .02]} color={TRIM} />
-      <Block at={[(span + .07) / 2, DOOR_HEIGHT / 2, .01]} size={[.07, DOOR_HEIGHT, .02]} color={TRIM} />
-      <Block at={[0, DOOR_HEIGHT + .035, .01]} size={[span + .21, .07, .02]} color={TRIM} />
-      <group position={[-span / 2 + .02, 0, .02]} rotation-y={-70 * Math.PI / 180}>
-        <Block at={[leaf / 2, (DOOR_HEIGHT - .01) / 2, .02]} size={[leaf, DOOR_HEIGHT - .01, .04]} color={LEAF} shadow />
-        {[[.48, .7], [1.45, .96]].map(([y, height]) =>
-          <Block key={y} at={[leaf / 2, y, .02]} size={[leaf - .2, height, .06]} color="#d9b88f" />)}
-        <Block at={[leaf - .105, 1, .02]} size={[.14, .03, .14]} color="#78542f" />
-      </group>
-    </group>
-  );
-}
-
 /** Openings in the walls the camera cannot see are drawn on the floor. */
-function FloorMark({ kind, width: span }: { kind: "door" | "window"; width: number }) {
+export function FloorMark({ kind, width: span }: { kind: "door" | "window"; width: number }) {
   return kind === "window" ? (
     <group>
       <Block at={[0, .012, .03]} size={[span, .024, .075]} color="#5690ad" />
@@ -123,7 +91,7 @@ function FloorMark({ kind, width: span }: { kind: "door" | "window"; width: numb
   );
 }
 
-function WallWithOpenings({ room, wall }: { room: PlannerRoom; wall: "back" | "left" }) {
+function WallWithOpenings({ room, wall, low }: { room: PlannerRoom; wall: Wall; low: boolean }) {
   const { width: w, length: d, height: h } = room;
   const f = frame(wall, w, d);
   const length = wallLength(room, wall);
@@ -135,26 +103,26 @@ function WallWithOpenings({ room, wall }: { room: PlannerRoom; wall: "back" | "l
     ...doors.map(o => [f.along(o.offset) - o.width / 2, f.along(o.offset) + o.width / 2, 0, DOOR_HEIGHT] as [number, number, number, number]),
     ...windows.map(o => [f.along(o.offset) - o.width / 2, f.along(o.offset) + o.width / 2, o.sill, o.sill + o.height] as [number, number, number, number]),
   ];
-  const pieces = wallPieces(length, h, holes);
+  const top = low ? .22 : h;
+  const pieces = wallPieces(length, top, holes.map(([a, b, y0, y1]) => [a, b, Math.min(y0, top), Math.min(y1, top)]));
   const skirting = wallPieces(length, .104, holes.filter(hole => hole[2] === 0));
   return (
     <group position={f.position} rotation-y={f.rotation}>
       {pieces.map(([a, b, y0, y1]) =>
-        <Block key={`${a}-${y0}`} at={[(a + b) / 2, (y0 + y1) / 2, -THICK / 2]} size={[b - a, y1 - y0, THICK]} color={WALL[wall]} />)}
+        <Plaster key={`${a}-${y0}`} cut={low} at={[(a + b) / 2, (y0 + y1) / 2, -THICK / 2]} size={[b - a, y1 - y0, THICK]} />)}
       {skirting.map(([a, b]) => <Block key={`s${a}`} at={[(a + b) / 2, .052, .018]} size={[b - a, .104, .036]} color={TRIM} />)}
-      {doors.map((o, i) => <group key={`d${i}`} position={[f.along(o.offset), 0, 0]}><DoorModel {...o} /></group>)}
-      {windows.map((o, i) => <group key={`w${i}`} position={[f.along(o.offset), 0, 0]}><WindowModel {...o} /></group>)}
+      {doors.map((o, i) => <group key={`d${i}`} position={[f.along(o.offset), 0, 0]}>{low ? <FloorMark kind="door" width={o.width} /> : <DoorModel width={o.width} ceiling={h} />}</group>)}
+      {windows.map((o, i) => <group key={`w${i}`} position={[f.along(o.offset), 0, 0]}>{low ? <group position-y={top}><FloorMark kind="window" width={o.width} /></group> : <WindowModel {...o} />}</group>)}
     </group>
   );
 }
 
-export function Shell({ room }: { room: PlannerRoom }) {
+export function Shell({ room, angle, mode }: { room: PlannerRoom; angle: number; mode: WallMode }) {
   const { width: w, length: d, height: h } = room;
-  const flooring = useMemo(() => oakFloor(w, d), [w, d]);
+  const visible: Wall[] = mode === "cut" ? visibleWalls(angle) : ["left", "back", "right", "front"];
   const shadow = useMemo(contactShadow, []);
-  useEffect(() => () => flooring.dispose(), [flooring]);
   useEffect(() => () => shadow.dispose(), [shadow]);
-  const hidden = (["front", "right"] as const).flatMap(wall => {
+  const hidden = (["front", "right", "back", "left"] as const).filter(wall => !visible.includes(wall)).flatMap(wall => {
     const f = frame(wall, w, d);
     return [...room.doors.filter(o => o.wall === wall).map(o => ({ kind: "door" as const, o, f })),
       ...(room.windows ?? []).filter(o => o.wall === wall).map(o => ({ kind: "window" as const, o, f }))];
@@ -166,15 +134,15 @@ export function Shell({ room }: { room: PlannerRoom }) {
         <planeGeometry args={[w * 1.36, d * 1.36]} />
         <meshBasicMaterial transparent map={shadow} depthWrite={false} />
       </mesh>
-      <Block at={[(w - .12) / 2, -.07, (d - .12) / 2]} size={[w + .12, .13, d + .12]} color="#c6b49d" />
-      <mesh position={[w / 2, 0, d / 2]} rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[w, d]} />
-        <meshStandardMaterial map={flooring} />
-      </mesh>
-      {/* Corner post where the two visible walls meet. */}
-      <Block at={[-THICK / 2, h / 2, -THICK / 2]} size={[THICK, h, THICK]} color={WALL.back} />
-      <WallWithOpenings room={room} wall="back" />
-      <WallWithOpenings room={room} wall="left" />
+      <Block at={[w / 2, -.071, d / 2]} size={[w + 2 * THICK, .14, d + 2 * THICK]} color="#b5a38c" />
+      <Flooring width={w} length={d} />
+      {visible.map(wall => <WallWithOpenings key={wall} room={room} wall={wall} low={mode === "low"} />)}
+      {(["left", "right"] as const).filter(wall => visible.includes(wall)).flatMap(side =>
+        (["back", "front"] as const).filter(wall => visible.includes(wall)).map(end => {
+          const height = mode === "low" ? .22 : h;
+          return <Plaster key={side + end} cut={mode === "low"} size={[THICK, height, THICK]}
+            at={[side === "left" ? -THICK / 2 : w + THICK / 2, height / 2, end === "back" ? -THICK / 2 : d + THICK / 2]} />;
+        }))}
       {hidden.map(({ kind, o, f }, i) => (
         <group key={i} position={f.position} rotation-y={f.rotation}>
           <group position={[f.along(o.offset), 0, 0]}><FloorMark kind={kind} width={o.width} /></group>

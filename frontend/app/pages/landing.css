@@ -1,5 +1,6 @@
 .landing {
   --gutter: clamp(28px, 6.3vw, 140px);
+  --headline-scale: 1;
   --logo-size: 82px;
   position: relative;
   overflow: clip;
@@ -68,8 +69,10 @@
   z-index: 2;
   animation: arrive 750ms cubic-bezier(.18,.8,.22,1) both;
 }
+/* Russian words run longer: a smaller headline keeps clear of the illustration on every screen. */
+.landing:lang(ru) { --headline-scale: .86; }
 .invitation h1 {
-  font-size: clamp(3rem, 5.35vw, 6rem);
+  font-size: calc(var(--headline-scale) * clamp(3rem, 5.35vw, 6rem));
   font-weight: 400;
   line-height: 1.05;
   letter-spacing: -.04em;
@@ -84,12 +87,10 @@
 }
 .invitation a {
   font-size: 1.0625rem;
-  gap: 26px;
   min-height: 56px;
-  padding-inline: 26px 22px;
+  padding-inline: 32px;
+  border-radius: 999px;
 }
-.invitation a svg { transition: transform 220ms ease-out; }
-.invitation a:hover svg { transform: translateX(4px); }
 
 /* Feather only the empty paper margin, leaving the painted area at full opacity. */
 .watercolor {
@@ -122,7 +123,7 @@
     gap: clamp(20px, 5svh, 66px);
   }
   .invitation { text-align: center; padding-inline: 18px; }
-  .invitation h1 { font-size: clamp(2.5rem, min(11.7vw, 8svh), 4.625rem); }
+  .invitation h1 { font-size: calc(var(--headline-scale) * clamp(2.5rem, min(11.7vw, 8svh), 4.625rem)); }
   .invitation p { max-width: 21em; margin: 20px auto 28px; font-size: 1.125rem; }
   .watercolor {
     position: relative;
@@ -152,7 +153,7 @@
   .landing header { position: absolute; inset: 0 var(--gutter) auto; padding: 12px 0; }
   .hero { min-height: 100svh; flex-direction: row; justify-content: flex-start; padding: 76px var(--gutter) 20px; }
   .invitation { text-align: left; padding: 0; }
-  .invitation h1 { font-size: 5.35vw; }
+  .invitation h1 { font-size: calc(var(--headline-scale) * 5.35vw); }
   .invitation p { max-width: 33vw; font-size: .9375rem; margin: 14px 0 18px; }
   .invitation a { min-height: 44px; font-size: .9375rem; padding-inline: 18px; }
   .watercolor { position: absolute; width: 65vw; right: -1vw; top: 54%; transform: translateY(-50%); }

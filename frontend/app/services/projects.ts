@@ -1,8 +1,10 @@
 import { STYLES, type PlacedItem, type Style } from "../../src/lib/types";
+import { tr } from "../i18n";
+import { validRates, type Rates } from "./estimate";
 import { focusable, validFlat, type ApartmentState } from "./apartment";
 import { products, type Product } from "./catalog";
 import { checkListing, listingProduct, type Listing } from "./listing";
-import { LIMITS, defaultWindow, openingProblem, type PlannerRoom, type Window } from "./openings";
+import { LIMITS, WALLS, defaultWindow, openingProblem, wallLength, type PlannerRoom, type Window } from "./openings";
 
 const has = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key);
 
@@ -22,6 +24,7 @@ export interface Project {
    * room; the other rooms keep theirs in `visited`. Single-room projects have none.
    */
   apartment?: ApartmentState;
+  rates?: Rates;
 }
 
 const emptyRoom: PlannerRoom = {
@@ -59,7 +62,7 @@ export function readProject(json: string): Project {
     throw new Error("Invalid project");
   }
   const known = catalogFor({ listings });
-  if (!validRoom(room) || !validBudget(budget) || (style !== "" && !STYLES.includes(style)) ||
+  if ((data.rates !== undefined && !validRates(data.rates)) || !validRoom(room) || !validBudget(budget) || (style !== "" && !STYLES.includes(style)) ||
       !validItems(items, known) || (data.apartment !== undefined && !validApartment(data.apartment, known))) {
     throw new Error("Invalid project");
   }
@@ -68,8 +71,11 @@ export function readProject(json: string): Project {
 
 function validRoom(room: PlannerRoom) {
   return Boolean(room) && [room.width, room.length, room.height].every(validDimension) && validOpenings(room) &&
-    (room.open === undefined || (Array.isArray(room.open) && room.open.length <= 20 &&
-      room.open.every(o => o && [o.offset, o.width].every(Number.isFinite))));
+    (room.open === undefined || (Array.isArray(room.open) && room.open.length <= 32 &&
+      room.open.every((o, i) => o && WALLS.includes(o.wall) && [o.offset, o.width].every(Number.isFinite) &&
+        o.width > 0 && o.offset >= o.width / 2 - 1e-6 && o.offset + o.width / 2 <= wallLength(room, o.wall) + 1e-6 &&
+        ![...room.doors, ...(room.windows ?? []), ...room.open!.slice(0, i)].some(b => b.wall === o.wall &&
+          Math.abs(o.offset - b.offset) < (o.width + b.width) / 2 - 1e-6))));
 }
 
 function validItems(items: PlacedItem[], known: Record<string, Product>) {
@@ -120,7 +126,7 @@ export const localProjects = {
       const stored = localStorage.getItem(key);
       return { project: stored ? readProject(stored) : emptyProject, saved: !!stored, error: "" };
     } catch {
-      return { project: emptyProject, saved: false, error: "Couldn’t open the local save. Starting with an empty room." };
+      return { project: emptyProject, saved: false, error: tr("Couldn’t open the local save. Starting with an empty room.") };
     }
   },
   save(project: Project) {

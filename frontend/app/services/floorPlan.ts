@@ -1,4 +1,5 @@
 import type { Wall } from "../../src/lib/types";
+import { tr } from "../i18n";
 
 export type Region = { x: number; y: number; width: number; height: number };
 export type Entrance = { wall: Wall; fraction: number; span: number };
@@ -101,17 +102,17 @@ export function detectRooms(image: Pick<ImageData, "data" | "width" | "height">)
 
 export async function readFloorPlan(file: File) {
   if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 15 * 1024 ** 2) {
-    throw new Error("Choose a PNG, JPEG or WebP image up to 15 MB.");
+    throw new Error(tr("Choose a PNG, JPEG or WebP image up to 15 MB."));
   }
   const bitmap = await createImageBitmap(file).catch(() => null);
-  if (!bitmap) throw new Error("Couldn’t decode the floor plan. Try another image.");
+  if (!bitmap) throw new Error(tr("Couldn’t decode the floor plan. Try another image."));
   try {
     const scale = Math.min(1, 1100 / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(bitmap.width * scale);
     canvas.height = Math.round(bitmap.height * scale);
     const ctx = canvas.getContext("2d");
-    if (!ctx || Math.min(canvas.width, canvas.height) < 48) throw new Error("Use a larger floor plan image.");
+    if (!ctx || Math.min(canvas.width, canvas.height) < 48) throw new Error(tr("Use a larger floor plan image."));
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);

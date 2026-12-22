@@ -4,19 +4,20 @@ description: "An architectural watercolor and a room planner on warm ivory."
 colors:
   paper: "#f6f3e8"
   ivory: "#f5f3eb"
-  ink: "#262823"
-  text: "#505347"
-  muted: "#66695f"
-  green: "#41543d"
-  sage: "#a4b296"
-  wash: "#e7ebdf"
+  ink: "#111111"
+  text: "#1c1a17"
+  muted: "#66605a"
+  accent: "#5a3a22"
+  accent-hover: "#744d2f"
+  accent-active: "#3f2817"
+  accent-soft: "#c9a888"
+  wash: "#f1e6d8"
   sky: "#d6e2e8"
   wood: "#c9b39a"
-  line: "#dfdfd5"
-  warning: "#96442e"
+  line: "#e4ddd2"
+  warning: "#b3261e"
   panel: "#fffef9"
-  action: "#2e392c"
-  canvas: "#f1f0e9"
+  canvas: "#f3efe7"
 typography:
   display:
     fontFamily: "Google Sans, sans-serif"
@@ -54,6 +55,7 @@ rounded:
   row: "4px"
   field: "5px"
   button: "6px"
+  pill: "999px"
   search: "10px"
 spacing:
   gap: "8px"
@@ -62,27 +64,29 @@ spacing:
   gutter: "clamp(28px, 6.3vw, 140px)"
 components:
   button-primary:
-    backgroundColor: "{colors.action}"
+    backgroundColor: "{colors.accent}"
     textColor: "{colors.panel}"
     rounded: "{rounded.button}"
     padding: "0 20px"
   button-primary-hover:
-    backgroundColor: "{colors.green}"
+    backgroundColor: "{colors.accent-hover}"
   button-primary-active:
-    backgroundColor: "{colors.ink}"
+    backgroundColor: "{colors.accent-active}"
   button-start:
-    backgroundColor: "{colors.action}"
+    backgroundColor: "{colors.accent}"
     textColor: "{colors.panel}"
     typography: "{typography.link}"
-    rounded: "{rounded.button}"
-    padding: "0 22px 0 26px"
+    rounded: "{rounded.pill}"
+    padding: "0 32px"
+  button-header:
+    rounded: "{rounded.pill}"
   button-icon:
     width: "38px"
     height: "38px"
     rounded: "{rounded.button}"
   button-icon-hover:
     backgroundColor: "{colors.wash}"
-    textColor: "{colors.green}"
+    textColor: "{colors.accent}"
   nav-link:
     textColor: "{colors.ink}"
     typography: "{typography.link}"
@@ -95,11 +99,11 @@ components:
     padding: "0 10px"
   category-selected:
     backgroundColor: "{colors.wash}"
-    textColor: "{colors.green}"
+    textColor: "{colors.accent}"
     rounded: "{rounded.row}"
     padding: "9px 12px"
   view-selected:
-    backgroundColor: "{colors.green}"
+    backgroundColor: "{colors.accent}"
     textColor: "{colors.panel}"
     rounded: "{rounded.row}"
     height: "32px"
@@ -120,15 +124,15 @@ The timber house sets the scale and warmth of the landing page. Open space separ
 
 In the planner, the room takes the place of the illustration. Fine dividers and compact controls keep measurements, prices and furniture choices close to the plan.
 
-- Charcoal type on warm ivory
+- Black type on warm ivory
 - Regular and medium Google Sans
-- Dark green actions and pale sage selections
+- Walnut brown actions and pale sand selections
 
 ## Colors
 
-Dark green marks primary actions and the current room view. A pale sage wash highlights the selected category. Wood and sage echo the house and trees, while sky blue highlights selected text.
+Walnut brown marks primary actions, the current room view and selected furniture. A pale sand wash highlights the selected category. Brown and sand echo the timber house, while sky blue marks windows and selected text.
 
-Warm paper surrounds the painting. The planner uses a slightly darker canvas between light panels. Charcoal carries headings and values, muted text carries units and notes, and rust signals invalid measurements, overlaps or excess cost.
+Warm paper surrounds the painting. The planner uses a slightly darker canvas between light panels. Near-black carries headings, values and body text, warm grey muted text carries units and notes, and a clear red signals invalid measurements, overlaps or excess cost, kept apart from the brown accent.
 
 ## Typography
 
@@ -136,7 +140,13 @@ Warm paper surrounds the painting. The planner uses a slightly darker canvas bet
 
 Use 400 for the invitation and reading text. Use 500 for planner headings and actions.
 
+Google Sans covers the Russian interface and the ₸ sign.
+
 The display size scales with the viewport. The planner uses tabular numerals so prices and dimensions stay aligned as they change.
+
+**Language**
+
+The interface reads in English or Russian. An EN and RU pill pair sits in the landing header and the planner header. The browser language picks the first language, and the choice is kept in this browser.
 
 ## Layout
 
@@ -150,13 +160,13 @@ Fine borders separate flat panels and product rows. A soft shadow lifts the sear
 
 ## Shapes
 
-Use compact corners on rows, fields and buttons. The search form has a wider curve. Icons use thin strokes with rounded caps and joins.
+Use compact corners on rows, fields and buttons. Start planning and the header's Estimate and Save project buttons are fully rounded pills. The search form has a wider curve. Icons use thin strokes with rounded caps and joins.
 
 ## Components
 
 - **Navigation** pairs the supplied aula logo with a single Room Planner link that underlines on hover. The logo links home on both pages. Use the original square SVG at `frontend/public/aula.svg` for the logo and favicon.
-- **Start planning** uses a taller primary button. Its arrow moves 4px on hover. Reduced motion disables transitions and the invitation entrance.
-- **Keyboard focus** uses a green outline around links and buttons. Numeric fields and search outline the whole input group.
+- **Start planning** uses a taller, fully rounded primary button with text only. Reduced motion disables transitions and the invitation entrance.
+- **Keyboard focus** uses a brown outline around links and buttons. Numeric fields and search outline the whole input group.
 - **Room view** opens a new project empty. The 3D and 2D switch appears when WebGL 2 is available. Otherwise the editor opens in 2D.
 - **Recommendations** show a preview, name, dimensions and price per row with a separate add button.
 

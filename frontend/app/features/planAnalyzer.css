@@ -6,7 +6,7 @@
 .analyze-plan {
   margin-top: 12px;
   min-height: 36px;
-  color: var(--green);
+  color: var(--accent);
   font-weight: 500;
 }
 .analyze-plan:hover, .plan-actions > button:not(.primary):hover { text-decoration: underline; }
@@ -34,20 +34,20 @@
 .plan-review .plan-source { background: var(--ivory); position: sticky; top: 64px; align-self: start; }
 .plan-source svg { width: 100%; height: min(48dvh, 480px); cursor: crosshair; touch-action: none; }
 .plan-source svg rect, .plan-source svg line { vector-effect: non-scaling-stroke; stroke-width: 1.5; }
-.plan-source .found { fill: #8097762e; stroke: #778c71; }
-.plan-source .chosen { fill: #afcda953; stroke: #2e693b; stroke-width: 3; }
+.plan-source .found { fill: #a0784f2e; stroke: #a0784f; }
+.plan-source .chosen { fill: #c9a88855; stroke: #5a3a22; stroke-width: 3; }
 .plan-source svg line { stroke-width: 6; }
 .plan-file {
   position: relative;
   justify-content: center;
   background: var(--wash);
-  color: var(--green);
+  color: var(--accent);
   font-weight: 500;
   min-height: 42px;
   border-radius: 6px;
 }
-.plan-file:hover { background: #dbe4d1; }
-.plan-file:focus-within { outline: 2px solid var(--green); }
+.plan-file:hover { background: #e9dac6; }
+.plan-file:focus-within { outline: 2px solid var(--accent); }
 .plan-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .analyzer p { font-size: .84375rem; color: var(--muted); }
 .analyzer .warning { color: var(--warning); padding: 12px 24px; background: var(--panel); position: sticky; bottom: 0; }
@@ -60,7 +60,7 @@
   height: 38px;
   min-width: 0;
   width: 100%;
-  border: 1px solid #b9beaf;
+  border: 1px solid #cbbfb0;
   border-radius: 5px;
   background: var(--panel);
   padding-inline: 8px;
@@ -71,7 +71,7 @@
 .plan-details .plan-check input { width: 18px; height: 18px; }
 .plan-notes { margin: 0; padding: 10px 24px 14px 42px; font-size: .8125rem; color: var(--muted); }
 .plan-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.plan-actions { justify-content: space-between; font-weight: 500; color: var(--green); font-size: .875rem; }
+.plan-actions { justify-content: space-between; font-weight: 500; color: var(--accent); font-size: .875rem; }
 .plan-actions .primary { padding-inline: 12px; }
 @media (max-width: 760px) {
   .plan-review { display: block; }
@@ -90,13 +90,13 @@
   color: var(--text);
   font-size: .875rem;
 }
-.analyzer-modes button[aria-pressed=true] { background: var(--wash); border-color: var(--green); color: var(--green); font-weight: 500; }
+.analyzer-modes button[aria-pressed=true] { background: var(--wash); border-color: var(--accent); color: var(--accent); font-weight: 500; }
 .plan-source img { width: 100%; max-height: min(48dvh, 480px); object-fit: contain; }
-.plan-source svg .flat-wall { fill: #3f4139; fill-opacity: .82; stroke: none; }
+.plan-source svg .flat-wall { fill: #3b342e; fill-opacity: .82; stroke: none; }
 .plan-source svg .opening-door { fill: #b64e2e; stroke: none; }
 .plan-source svg .opening-window { fill: #337ca2; stroke: none; }
 .plan-source svg g:has(> .found) { cursor: pointer; }
-.flat-caption { font-size: .3px; text-anchor: middle; dominant-baseline: central; fill: #1f2a1c; font-weight: 600; pointer-events: none; }
+.flat-caption { font-size: .3px; text-anchor: middle; dominant-baseline: central; fill: #111111; font-weight: 600; pointer-events: none; }
 .flat-caption.small { font-size: .24px; font-weight: 400; }
 .flat-rooms { margin: 0; padding-left: 18px; font-size: .84375rem; }
 .flat-rooms li { padding-block: 3px; }

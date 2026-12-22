@@ -1,4 +1,5 @@
 import { STYLES, type Placement, type Style } from "../../src/lib/types";
+import { tr } from "../i18n";
 import { products as demo, samples, type Category, type Product } from "./catalog";
 import { fitsAt } from "../state/edit";
 import { listingCategories, listingProduct, serviceCategory, type Listing, type Store } from "./listing";
@@ -7,8 +8,10 @@ import { validFlat, type Flat } from "./apartment";
 import { serviceRoom, WALLS } from "./openings";
 import type { Project } from "./projects";
 
-/** Base URL of the Python AI service. Unset means the planner runs on the demo catalogue only. */
-export const aiUrl: string | undefined = import.meta.env.VITE_AI_URL?.replace(/\/$/, "") || undefined;
+/** Vite proxies the local Python service in development. Static deployments opt in explicitly. */
+const configured = import.meta.env.VITE_AI_URL?.replace(/\/$/, "");
+export const aiUrl: string | undefined = configured === "off" ? undefined
+  : configured || (import.meta.env.DEV && !import.meta.env.TEST ? "/aula-api" : undefined);
 
 export type Status = "clarify" | "empty" | "individual" | "validated_set";
 
@@ -53,7 +56,7 @@ export interface Health {
 export class ServiceError extends Error {}
 
 async function call<T>(path: string, signal: AbortSignal, body?: object): Promise<T> {
-  if (!aiUrl) throw new ServiceError("The AI service isn’t configured. Set VITE_AI_URL.");
+  if (!aiUrl) throw new ServiceError(tr("The AI service isn’t configured. Set VITE_AI_URL."));
   const response = await fetch(`${aiUrl}/v1/${path}`, {
     signal,
     ...(body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
@@ -62,11 +65,11 @@ async function call<T>(path: string, signal: AbortSignal, body?: object): Promis
   try {
     data = await response.json();
   } catch {
-    throw new ServiceError(`The AI service returned an unreadable response (${response.status}).`);
+    throw new ServiceError(tr("The AI service returned an unreadable response ({status}).", { status: response.status }));
   }
   if (!response.ok) {
     throw new ServiceError(typeof data.detail === "string" ? data.detail
-      : response.status === 422 ? "Check your request and room settings." : "The AI service failed. Try again.");
+      : response.status === 422 ? tr("Check your request and room settings.") : tr("The AI service failed. Try again."));
   }
   return data as T;
 }
@@ -92,13 +95,13 @@ type Raw = {
 
 export function readResults(data: Raw): Results {
   if (!["clarify", "empty", "individual", "validated_set"].includes(data.status) || !Array.isArray(data.results)) {
-    throw new ServiceError("The AI service returned an unexpected response.");
+    throw new ServiceError(tr("The AI service returned an unexpected response."));
   }
   const offers = data.results.map(result => {
     const item = listingProduct(result.product);
     const { placement } = result;
     if (placement.item_id !== item.id || ![placement.x, placement.z].every(Number.isFinite)) {
-      throw new ServiceError("The AI service returned an unexpected placement.");
+      throw new ServiceError(tr("The AI service returned an unexpected placement."));
     }
     return { item, reasons: result.reasons, placement };
   });
@@ -108,16 +111,19 @@ export function readResults(data: Raw): Results {
 }
 
 export async function recommend(query: string, category: Category | "", project: Project,
-  products: Record<string, Product>, signal: AbortSignal, previous?: string): Promise<Results> {
+  products: Record<string, Product>, signal: AbortSignal, previous?: string, source?: Store): Promise<Results> {
+  const elsewhere = Object.values(project.apartment?.visited ?? {}).flatMap(v => v.items)
+    .reduce((total, item) => total + products[item.item_id].price, 0);
+  if (project.budget <= elsewhere) throw new ServiceError(tr("The other rooms have used the furniture budget."));
   const data = await call<Raw>("recommendations", signal, {
-    query, previous_query: previous ?? null, existing: describeRoom(project, products),
-    room: serviceRoom(project.room), budget: project.budget,
+    query, source, previous_query: previous ?? null, existing: describeRoom(project, products),
+    room: serviceRoom(project.room), budget: project.budget - elsewhere,
     style: project.style || null, category: category || null,
   });
   try {
     return readResults(data);
   } catch (error) {
-    throw error instanceof ServiceError ? error : new ServiceError("The AI service returned an invalid product.");
+    throw error instanceof ServiceError ? error : new ServiceError(tr("The AI service returned an invalid product."));
   }
 }
 
@@ -141,12 +147,38 @@ export async function arrangeRoom(project: Project, products: Record<string, Pro
   const uids = new Set(pieces.map(p => p.id));
   const valid = Array.isArray(data.placements) && Array.isArray(data.unplaced) && data.placements.every(p =>
     uids.has(p.item_id) && [p.x, p.z].every(Number.isFinite) && [0, 90, 180, 270].includes(p.rotation));
-  if (!valid) throw new ServiceError("The AI service returned an unexpected layout.");
-  return { placements: data.placements, unplaced: data.unplaced.filter(id => uids.has(id)) };
+  if (!valid) throw new ServiceError(tr("The AI service returned an unexpected layout."));
+  const note = data.warnings?.find(w => typeof w === "string" && w.length > 0);
+  return { placements: data.placements, unplaced: data.unplaced.filter(id => uids.has(id)), ...(note && { note }) };
 }
 
-/** Only confirmed measurements and the user's brief leave the browser. */
-export async function furnishPlan(project: Project, instructions: string, signal: AbortSignal) {
+/** Preview one confirmed room. Independent offers are alternatives, never a set. */
+export async function furnishPlan(project: Project, instructions: string, signal: AbortSignal, store?: Store) {
+  if (store) {
+    const result = await recommend(instructions, "", project, demo, signal, undefined, store);
+    if (result.status === "clarify" || !result.offers.length) {
+      throw new ServiceError(result.question || tr("No match. Change the brief, budget or store."));
+    }
+    const offers = result.status === "validated_set" ? result.offers : result.offers.slice(0, 1);
+    const listings: Record<string, Listing> = {};
+    const catalog = { ...demo };
+    const items: Project["items"] = [];
+    let total = 0;
+    for (const { item, placement } of offers) {
+      if (item.listing?.source !== store || !fitsAt(item, placement, project.room, items, catalog) ||
+          total + item.price > Math.min(project.budget, result.remaining, result.budget)) {
+        throw new ServiceError(tr("The selected listings failed the store, space or budget checks."));
+      }
+      total += item.price;
+      catalog[item.id] = item;
+      listings[item.id] = item.listing;
+      const { x, z, rotation } = placement;
+      items.push({ uid: crypto.randomUUID(), item_id: item.id, x, z, rotation });
+    }
+    const warnings = [...result.warnings];
+    if (offers.length < result.offers.length) warnings.push(tr("Showing the first fitting alternative only."));
+    return { plan: { ...project, items, listings }, total, warnings };
+  }
   const options = samples.map(p => ({
     id: p.id, name: p.name, category: serviceCategory(p), styles: p.styles, finish: p.finish,
     width: p.width, depth: p.depth, height: p.height, price_kzt: p.price,
@@ -155,20 +187,20 @@ export async function furnishPlan(project: Project, instructions: string, signal
     "plan", signal, { room: serviceRoom(project.room), instructions, options, budget: project.budget,
       style: project.style || null });
   if (!Array.isArray(data.placements) || !data.placements.length) {
-    throw new ServiceError("No sample pieces fit this request. Check the budget, dimensions and furniture list.");
+    throw new ServiceError(tr("No sample pieces fit this request. Check the budget, dimensions and furniture list."));
   }
   const items: Project["items"] = [];
   let total = 0;
   for (const spot of data.placements) {
     const item = demo[spot.item_id];
     if (!item || !fitsAt(item, spot, project.room, items, demo) || total + item.price > project.budget) {
-      throw new ServiceError("The proposed plan failed its size or budget checks. Try fewer pieces.");
+      throw new ServiceError(tr("The proposed plan failed its size or budget checks. Try fewer pieces."));
     }
     total += item.price;
     items.push({ uid: crypto.randomUUID(), item_id: item.id, x: spot.x, z: spot.z, rotation: spot.rotation });
   }
   const style = data.style && STYLES.includes(data.style) ? data.style : project.style;
-  const warnings = [...data.warnings, ...data.unplaced.map(id => `${demo[id]?.name ?? "A piece"} didn’t fit.`)];
+  const warnings = [...data.warnings, ...data.unplaced.map(id => tr("{name} didn’t fit.", { name: demo[id]?.name ?? tr("A piece") }))];
   return { plan: { ...project, items, style }, total, warnings };
 }
 
@@ -199,7 +231,7 @@ export async function recognizeFloorPlan(preview: string, width: number, height:
     data.rooms.every(r => ROOM_TYPES.includes(r.type as never) && [r.x, r.y, r.width, r.height].every(Number.isFinite) &&
       Array.isArray(r.openings) && r.openings.every(o => ["door", "window"].includes(o.kind) &&
         WALLS.includes(o.wall) && fraction(o.centre) && fraction(o.span)));
-  if (!valid) throw new ServiceError("The floor plan service returned an unexpected response.");
+  if (!valid) throw new ServiceError(tr("The floor plan service returned an unexpected response."));
   const rooms = data.rooms.map((r): DetectedRoom => {
     const door = r.openings.find(o => o.kind === "door");
     return {
@@ -233,7 +265,7 @@ export async function recreateApartment(preview: string, signal: AbortSignal): P
   const { model, warnings, scale, image, ...flat } = data;
   if (!validFlat(flat) || !Array.isArray(warnings) || !scale ||
       (image && ![image.x, image.y, image.metres_per_pixel].every(Number.isFinite))) {
-    throw new ServiceError("The floor plan service returned an unexpected apartment.");
+    throw new ServiceError(tr("The floor plan service returned an unexpected apartment."));
   }
   return {
     model, warnings,
@@ -256,16 +288,17 @@ const plainWords: Record<Category, string> = {
  * and the answers are interleaved, so one kind does not crowd out the others.
  */
 export async function browseCatalog(query: string, category: Category | "", budget: number,
-  signal: AbortSignal): Promise<Product[]> {
+  signal: AbortSignal, source?: Store): Promise<Product[]> {
   const q = query.trim() || (category ? plainWords[category] : "furniture");
   const kinds = category ? listingCategories(category) : [undefined];
   const per = Math.max(10, Math.ceil(40 / kinds.length));
   const lists = await Promise.all(kinds.map(kind => {
     const params = new URLSearchParams({ q, limit: String(per), max_price: String(budget) });
+    if (source) params.set("source", source);
     if (kind) params.set("category", kind);
     return call<Listing[]>(`catalog?${params}`, signal);
   }));
-  if (!lists.every(Array.isArray)) throw new ServiceError("The AI service returned an unexpected catalogue.");
+  if (!lists.every(Array.isArray)) throw new ServiceError(tr("The AI service returned an unexpected catalogue."));
   const seen = new Set<string>();
   const out: Product[] = [];
   for (let i = 0; i < per; i++) {
@@ -276,7 +309,7 @@ export async function browseCatalog(query: string, category: Category | "", budg
         out.push(listingProduct(row));
         seen.add(row.id);
       } catch {
-        throw new ServiceError("The AI service returned an invalid product.");
+        throw new ServiceError(tr("The AI service returned an invalid product."));
       }
     }
   }

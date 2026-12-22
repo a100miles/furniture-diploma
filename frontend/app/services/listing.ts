@@ -1,8 +1,8 @@
 import { STYLES } from "../../src/lib/types";
 import type { Product } from "./catalog";
 
-/** Marketplaces the AI service may return. Market.kz is the configured default. */
-export const stores = { market_kz: "Market.kz", mebel_kz: "Mebel.kz" } as const;
+/** Marketplaces the AI service may return. The service reports which stores have indexed snapshots. */
+export const stores = { market_kz: "Market.kz", mebel_kz: "Mebel.kz", lifedeco_kz: "LifeDeco.kz" } as const;
 export type Store = keyof typeof stores;
 
 /** AI service category -> planner category and provisional parametric model. */

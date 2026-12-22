@@ -1,0 +1,5 @@
+veneer.jpg is the unmodified base colour texture embedded in B07DBFFFYZ.glb.
+Amazon Berkeley Objects (ABO), © Amazon.com, CC BY 4.0
+https://amazon-berkeley-objects.s3.amazonaws.com/index.html
+https://creativecommons.org/licenses/by/4.0/
+aula maps a section of its wood surface to new door and floor geometry.
