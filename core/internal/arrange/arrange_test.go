@@ -103,6 +103,41 @@ func TestOpeningsStayFree(t *testing.T) {
 	}
 }
 
+func TestPartitionsAreWalls(t *testing.T) {
+	// A wall across the middle of a 6 m room, with a door near the back.
+	room := Room{Width: 6, Length: 4, Height: 2.7, Walls: []Partition{{"z", 3, 0, 4, []Gap{{.8, .9}}}}}
+	in := func(x, z float64) []string {
+		return Check(&room, nil, []Placed{{piece("desk", 1, .5, .75), x, z, 0}})
+	}
+	for _, tc := range []struct {
+		x, z float64
+		want string
+	}{{3, 3, "desk: stands in a wall"}, {2.4, 1, "desk: blocks a door or window"}, {3.6, 1, "desk: blocks a door or window"}} {
+		if got := in(tc.x, tc.z); !slices.Contains(got, tc.want) {
+			t.Errorf("at %v, %v: %q, want %q", tc.x, tc.z, got, tc.want)
+		}
+	}
+	if got := in(2.44, 3); len(got) != 0 {
+		t.Errorf("beside the wall: %q", got)
+	}
+	// What belongs together stays on one side, also when the open room would spread it out.
+	got := solve(t, Request{Room: room, Pieces: []Piece{sofa, table, tv, piece("armchair", .8, .8, .8)}})
+	side := at(t, got, "sofa").X < 3
+	for _, p := range got.Placements {
+		if p.X < 3 != side {
+			t.Errorf("%s stands behind the wall from the sofa: %+v", p.ID, got.Placements)
+		}
+	}
+	// A partition is something to stand against: here it is the only free wall.
+	narrow := Room{Width: 6, Length: 2, Height: 2.7, Doors: []Opening{{"back", 1, 1.6}, {"left", 1, 1.6}, {"front", 1, 1.6}},
+		Walls: []Partition{{"z", 2.8, 0, 2, nil}}}
+	shelf := at(t, solve(t, Request{Room: narrow, Existing: []Placed{{piece("bed", 3.1, 1.9, 1), 4.4, 1, 0}},
+		Pieces: []Piece{piece("bookshelf", .8, .3, 2)}}), "bookshelf")
+	if x := shelf.Rect().X1; math.Abs(x-2.75) > .001 {
+		t.Errorf("the bookshelf does not stand at the partition: %+v", shelf)
+	}
+}
+
 func TestCheckNamesEveryViolation(t *testing.T) {
 	room := Room{Width: 3, Length: 3, Height: 2.4, Doors: []Opening{{"front", 1.5, .9}}}
 	got := Check(&room, nil, []Placed{
@@ -196,6 +231,9 @@ func TestRandomRoomsStayLegal(t *testing.T) {
 		room := Room{Width: 2 + 5*rng.Float64(), Length: 2 + 5*rng.Float64(), Height: 2.7}
 		room.Doors = []Opening{{"back", .5 + rng.Float64()*(room.Width-1), .9}}
 		room.Windows = []Window{{Opening{"left", room.Length / 2, 1.2}, .5, .8}}
+		if rng.IntN(2) == 0 {
+			room.Walls = []Partition{{"x", room.Length * (.3 + .4*rng.Float64()), 0, room.Width, []Gap{{room.Width / 2, .8}}}}
+		}
 		var pieces []Piece
 		for range 1 + rng.IntN(7) {
 			pieces = append(pieces, piece(order[rng.IntN(len(order))], .4+1.8*rng.Float64(), .4+rng.Float64(), .4+1.8*rng.Float64()))

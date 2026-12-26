@@ -1,8 +1,10 @@
 package arrange
 
 import (
+	"cmp"
 	"fmt"
 	"math"
+	"slices"
 )
 
 const eps = 1e-6
@@ -16,6 +18,23 @@ func (r Rect) Intersects(o Rect) bool {
 
 func (r Rect) Inside(room *Room) bool {
 	return r.X0 >= -eps && r.Z0 >= -eps && r.X1 <= room.Width+eps && r.Z1 <= room.Length+eps
+}
+
+// crosses tells whether the straight line between two points passes through r.
+func (r Rect) crosses(x0, z0, x1, z1 float64) bool {
+	low, high := 0., 1.
+	for _, side := range [2][4]float64{{x0, x1 - x0, r.X0, r.X1}, {z0, z1 - z0, r.Z0, r.Z1}} {
+		from, by, a, b := side[0], side[1], side[2], side[3]
+		if math.Abs(by) < eps {
+			if from <= a || from >= b {
+				return false
+			}
+			continue
+		}
+		t0, t1 := (a-from)/by, (b-from)/by
+		low, high = max(low, min(t0, t1)), min(high, max(t0, t1))
+	}
+	return low < high-eps
 }
 
 func (r Rect) expand(m float64) Rect { return Rect{r.X0 - m, r.Z0 - m, r.X1 + m, r.Z1 + m} }
@@ -39,14 +58,69 @@ type Window struct {
 	Sill      float64 `json:"sill"`
 }
 
+// PartitionWidth is the thickness of a wall inside a room.
+const PartitionWidth = .1
+
+// Partition is a wall inside the room, along x or z. At is its middle line on
+// the other axis. From, To and the centres of its doors are measured along it.
+type Partition struct {
+	Along string  `json:"along"`
+	At    float64 `json:"at"`
+	From  float64 `json:"from"`
+	To    float64 `json:"to"`
+	Doors []Gap   `json:"doors"`
+}
+
+// Gap is a doorway in a partition.
+type Gap struct {
+	Offset float64 `json:"offset"`
+	Width  float64 `json:"width"`
+}
+
+func (p Partition) strip(from, to, half float64) Rect {
+	if p.Along == "x" {
+		return Rect{from, p.At - half, to, p.At + half}
+	}
+	return Rect{p.At - half, from, p.At + half, to}
+}
+
+// solids are the parts of the wall between its doorways.
+func (p Partition) solids() []Rect {
+	var out []Rect
+	doors := slices.Clone(p.Doors)
+	slices.SortFunc(doors, func(a, b Gap) int { return cmp.Compare(a.Offset, b.Offset) })
+	at := p.From
+	for _, d := range append(doors, Gap{Offset: p.To}) {
+		if end := d.Offset - d.Width/2; end-at > eps {
+			out = append(out, p.strip(at, end, PartitionWidth/2))
+		}
+		at = d.Offset + d.Width/2
+	}
+	return out
+}
+
 // Room is a rectangular room.
 type Room struct {
-	Width   float64   `json:"width"`
-	Length  float64   `json:"length"`
-	Height  float64   `json:"height"`
-	Doors   []Opening `json:"doors"`
-	Windows []Window  `json:"windows"`
-	Open    []Opening `json:"open"` // edges without a wall
+	Width   float64     `json:"width"`
+	Length  float64     `json:"length"`
+	Height  float64     `json:"height"`
+	Doors   []Opening   `json:"doors"`
+	Windows []Window    `json:"windows"`
+	Open    []Opening   `json:"open"` // edges without a wall
+	Walls   []Partition `json:"walls"`
+}
+
+// partitions are the solid parts of the walls inside the room, as things that
+// stand in it: pieces go around them and line up along them.
+func (room *Room) partitions() []anchor {
+	var out []anchor
+	for _, w := range room.Walls {
+		for _, r := range w.solids() {
+			out = append(out, anchor{Piece{Category: Notch, Width: r.X1 - r.X0, Depth: r.Z1 - r.Z0, Height: room.Height},
+				spot{(r.X0 + r.X1) / 2, (r.Z0 + r.Z1) / 2, 0}, r})
+		}
+	}
+	return out
 }
 
 // Piece is something to place.
@@ -125,6 +199,12 @@ func (room *Room) DoorZones() []Rect {
 	for _, d := range room.Doors {
 		out = append(out, strip(room, d, d.Width))
 	}
+	// A door in a partition needs its square on both sides.
+	for _, w := range room.Walls {
+		for _, d := range w.Doors {
+			out = append(out, w.strip(d.Offset-d.Width/2, d.Offset+d.Width/2, PartitionWidth/2+d.Width))
+		}
+	}
 	return out
 }
 
@@ -153,6 +233,7 @@ func Check(room *Room, existing, added []Placed) []string {
 	for _, p := range existing {
 		taken = append(taken, p.Rect())
 	}
+	walls := room.partitions()
 	for _, p := range added {
 		r := p.Rect()
 		if p.Height > room.Height+eps {
@@ -166,6 +247,9 @@ func Check(room *Room, existing, added []Placed) []string {
 		}
 		if hits(r, taken) {
 			problems = append(problems, fmt.Sprintf("%s: overlaps another piece", p.ID))
+		}
+		if slices.ContainsFunc(walls, func(w anchor) bool { return r.Intersects(w.rect) }) {
+			problems = append(problems, fmt.Sprintf("%s: stands in a wall", p.ID))
 		}
 		taken = append(taken, r)
 	}

@@ -262,8 +262,11 @@ def explain(provider: Provider, request: Request, intent: Intent, knowledge, sel
 
 
 def whole_room(request: Request, intent: Intent, source: str, designer: Designer | None) -> str | None:
-    """The room to furnish when the request names a room and no piece, filter or position."""
-    if designer is None or source != STORE or intent.needs or request.category or intent.spatial:
+    """The room to furnish when the request names a room and no piece, filter or position.
+
+    Designs are made for one open floor, so a room divided by walls is not furnished as a whole.
+    """
+    if designer is None or source != STORE or intent.needs or request.category or intent.spatial or request.room.walls:
         return None
     return purpose(request, intent)
 

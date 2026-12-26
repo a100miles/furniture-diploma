@@ -129,7 +129,7 @@ def furnish(request: Request, room: str, index: Index, designer: Designer, remai
         return []
     said = words(request)
     body = dict(
-        room=request.room.model_dump(mode="json"), purpose=room, activities=find(ACTIVITIES, said),
+        room=request.room.model_dump(mode="json", exclude={"walls"}), purpose=room, activities=find(ACTIVITIES, said),
         budget_kzt=remaining, taste=scale(candidates),
         existing=[p.model_dump(include={"category", "x", "z", "rotation", "width", "depth", "height"})
                   for p in request.existing])
