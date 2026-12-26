@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500" font-family="Helvetica, Arial, sans-serif" font-size="14">
+<rect width="800" height="500" fill="#ffffff"/>
+<text x="76" y="28" font-size="18" font-weight="bold" fill="#222222">Points of the best proposal against budget</text>
+<text x="76" y="50" font-size="13" fill="#555555">cases completed by all three methods per level - 1.0: 39, 1.25: 39, 1.5: 39, 2.5: 39</text>
+<line x1="76.0" y1="434.0" x2="610.0" y2="434.0" stroke="#dddddd"/>
+<text x="68.0" y="439.0" text-anchor="end" fill="#222222">60</text>
+<line x1="76.0" y1="345.0" x2="610.0" y2="345.0" stroke="#dddddd"/>
+<text x="68.0" y="350.0" text-anchor="end" fill="#222222">70</text>
+<line x1="76.0" y1="256.0" x2="610.0" y2="256.0" stroke="#dddddd"/>
+<text x="68.0" y="261.0" text-anchor="end" fill="#222222">80</text>
+<line x1="76.0" y1="167.0" x2="610.0" y2="167.0" stroke="#dddddd"/>
+<text x="68.0" y="172.0" text-anchor="end" fill="#222222">90</text>
+<line x1="76.0" y1="78.0" x2="610.0" y2="78.0" stroke="#dddddd"/>
+<text x="68.0" y="83.0" text-anchor="end" fill="#222222">100</text>
+<line x1="107.4" y1="434.0" x2="107.4" y2="439.0" stroke="#444444"/>
+<text x="107.4" y="456.0" text-anchor="middle" fill="#222222">1</text>
+<line x1="185.9" y1="434.0" x2="185.9" y2="439.0" stroke="#444444"/>
+<text x="185.9" y="456.0" text-anchor="middle" fill="#222222">1.25</text>
+<line x1="264.5" y1="434.0" x2="264.5" y2="439.0" stroke="#444444"/>
+<text x="264.5" y="456.0" text-anchor="middle" fill="#222222">1.5</text>
+<line x1="421.5" y1="434.0" x2="421.5" y2="439.0" stroke="#444444"/>
+<text x="421.5" y="456.0" text-anchor="middle" fill="#222222">2</text>
+<line x1="578.6" y1="434.0" x2="578.6" y2="439.0" stroke="#444444"/>
+<text x="578.6" y="456.0" text-anchor="middle" fill="#222222">2.5</text>
+<line x1="76.0" y1="434.0" x2="610.0" y2="434.0" stroke="#444444" stroke-width="1.5"/>
+<line x1="76.0" y1="434.0" x2="76.0" y2="78.0" stroke="#444444" stroke-width="1.5"/>
+<text x="343.0" y="484" text-anchor="middle" fill="#222222">Budget level, multiple of the cheapest complete set</text>
+<text transform="translate(20 256.0) rotate(-90)" text-anchor="middle" fill="#222222">Mean points</text>
+<polyline points="107.4,338.8 185.9,284.3 264.5,253.7 578.6,212.2" fill="none" stroke="#009E73" stroke-width="2.5" stroke-linejoin="round"/>
+<polygon points="107.4,330.4 99.7,345.1 115.1,345.1" fill="#009E73" stroke="#ffffff" stroke-width="1"/>
+<polygon points="185.9,275.9 178.2,290.6 193.6,290.6" fill="#009E73" stroke="#ffffff" stroke-width="1"/>
+<polygon points="264.5,245.3 256.8,260.0 272.2,260.0" fill="#009E73" stroke="#ffffff" stroke-width="1"/>
+<polygon points="578.6,203.8 570.9,218.5 586.3,218.5" fill="#009E73" stroke="#ffffff" stroke-width="1"/>
+<polyline points="107.4,337.0 185.9,270.8 264.5,247.6 578.6,210.6" fill="none" stroke="#D55E00" stroke-width="2.5" stroke-linejoin="round"/>
+<rect x="98.9" y="328.5" width="17.0" height="17.0" fill="#D55E00" stroke="#ffffff" stroke-width="1"/>
+<rect x="177.4" y="262.3" width="17.0" height="17.0" fill="#D55E00" stroke="#ffffff" stroke-width="1"/>
+<rect x="256.0" y="239.1" width="17.0" height="17.0" fill="#D55E00" stroke="#ffffff" stroke-width="1"/>
+<rect x="570.1" y="202.1" width="17.0" height="17.0" fill="#D55E00" stroke="#ffffff" stroke-width="1"/>
+<polyline points="107.4,336.6 185.9,268.1 264.5,247.6 578.6,202.6" fill="none" stroke="#0072B2" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="107.4" cy="336.6" r="10.0" fill="#0072B2" stroke="#ffffff" stroke-width="1"/>
+<circle cx="185.9" cy="268.1" r="10.0" fill="#0072B2" stroke="#ffffff" stroke-width="1"/>
+<circle cx="264.5" cy="247.6" r="10.0" fill="#0072B2" stroke="#ffffff" stroke-width="1"/>
+<circle cx="578.6" cy="202.6" r="10.0" fill="#0072B2" stroke="#ffffff" stroke-width="1"/>
+<line x1="634.0" y1="90.0" x2="664.0" y2="90.0" stroke="#0072B2" stroke-width="2.5"/>
+<circle cx="649.0" cy="90.0" r="10.0" fill="#0072B2" stroke="#ffffff" stroke-width="1"/>
+<text x="674.0" y="95.0" fill="#222222">joint</text>
+<line x1="634.0" y1="116.0" x2="664.0" y2="116.0" stroke="#D55E00" stroke-width="2.5"/>
+<rect x="640.5" y="107.5" width="17.0" height="17.0" fill="#D55E00" stroke="#ffffff" stroke-width="1"/>
+<text x="674.0" y="121.0" fill="#222222">seq_quality</text>
+<line x1="634.0" y1="142.0" x2="664.0" y2="142.0" stroke="#009E73" stroke-width="2.5"/>
+<polygon points="649.0,133.6 641.3,148.3 656.7,148.3" fill="#009E73" stroke="#ffffff" stroke-width="1"/>
+<text x="674.0" y="147.0" fill="#222222">seq_cheapest</text>
+</svg>
