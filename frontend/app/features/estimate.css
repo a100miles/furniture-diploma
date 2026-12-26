@@ -1,0 +1,68 @@
+.estimate-open, .estimate-footer, .estimate h3, .estimate-items > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.estimate-open { border-radius: 999px; border: 0; padding: 9px; justify-content: center; color: var(--accent); font-weight: 500; }
+.estimate-open:hover { background: var(--wash); }
+.planner dialog.estimate {
+  margin: auto;
+  width: min(570px, 96vw);
+  max-height: 94dvh;
+  border-radius: 12px;
+  padding: 18px 24px 22px;
+  box-shadow: 0 12px 45px #36372c26;
+}
+.estimate { font-variant-numeric: tabular-nums; }
+.estimate .panel-title { margin-bottom: 12px; }
+.estimate .estimate-scope { padding: 0; gap: 6px; margin-bottom: 12px; }
+.estimate-summary { background: var(--wash); padding: 13px 16px; border-radius: 7px; color: var(--accent); font-size: .875rem; }
+.estimate-summary strong { display: block; font-size: 1.8rem; font-weight: 500; letter-spacing: -.03em; }
+.estimate .note { margin-top: 11px; }
+.estimate h3, .estimate-footer, .estimate-items > div { justify-content: space-between; }
+.estimate h3, .estimate-items summary { font-size: 1rem; font-weight: 500; }
+.estimate section { padding: 15px 0 10px;  }
+.estimate-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 114px 110px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: .875rem;
+}
+.estimate-line > span { text-align: right; }
+.estimate-line label { display: flex; align-items: center; justify-content: end; gap: 6px; color: var(--muted); }
+.estimate-line input {
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  text-align: right;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  border-radius: 5px;
+  padding: 6px;
+  font: inherit;
+}
+.estimate small { display: block; color: var(--muted); font-size: .78rem; }
+.estimate a { text-decoration: underline; text-underline-offset: 3px; }
+.estimate summary { cursor: pointer; }
+.estimate-items { padding-block: 14px; }
+.estimate-items summary span { float: right; }
+.estimate-items > div { margin-top: 10px; font-size: .875rem; }
+.estimate-items > div > span:last-child { white-space: nowrap; }
+.estimate-total { padding-top: 12px;  color: var(--accent); }
+.estimate .assumptions { margin-block: 12px; color: var(--text); font-size: .84375rem; }
+.estimate .assumptions p { margin-top: 8px; }
+.estimate-footer { margin-top: 18px; }
+@media (max-width: 670px) {
+
+  .saving > span { display: none; }
+  .planner .saving { gap: 8px; }
+  .planner dialog.estimate { padding: 14px; }
+  .estimate-line { grid-template-columns: minmax(0, 1fr) 85px 87px; font-size: .8125rem; gap: 6px; }
+}
+@media (max-width: 410px) {
+  .estimate-line { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .estimate-line > div { grid-column: 1/-1; }
+  .estimate-line label { max-width: 120px; }
+}

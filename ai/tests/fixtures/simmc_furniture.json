@@ -1,0 +1,6 @@
+{"split": "dev", "version": 1.0, "year": 2020, "domain": "furniture", "dialogue_data": [
+  {"dialogue_idx": 7, "domains": ["furniture"], "dialogue": [
+    {"turn_idx": 0, "transcript": "I need a grey sofa for my living room.", "system_transcript": "Here is a grey sofa. Do you prefer fabric or leather?", "turn_label": [{"act": "DA:REQUEST:GET:SOFA", "slots": []}]},
+    {"turn_idx": 1, "transcript": "Fabric please.", "system_transcript": "", "turn_label": []}
+  ]}
+]}

@@ -1,0 +1,104 @@
+.analyze-plan, .analyzer-title, .plan-actions, .plan-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.analyze-plan {
+  margin-top: 12px;
+  min-height: 36px;
+  color: var(--accent);
+  font-weight: 500;
+}
+.analyze-plan:hover, .plan-actions > button:not(.primary):hover { text-decoration: underline; }
+.planner dialog.analyzer {
+  margin: auto;
+  width: min(960px, 94vw);
+  max-height: 92dvh;
+  border-radius: 10px;
+  color: var(--ink);
+  overflow-y: auto;
+}
+.planner dialog.analyzer:has(.plan-start) { width: min(465px, 94vw); }
+.analyzer-title {
+  padding: 12px 18px 12px 24px;
+  justify-content: space-between;
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.plan-review { display: grid; grid-template-columns: 1fr minmax(335px, 40%); }
+.plan-source, .plan-details, .plan-details fieldset { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.plan-source, .plan-details { padding: 22px 24px; }
+.plan-review .plan-source { background: var(--ivory); position: sticky; top: 64px; align-self: start; }
+.plan-source svg { width: 100%; height: min(48dvh, 480px); cursor: crosshair; touch-action: none; }
+.plan-source svg rect, .plan-source svg line { vector-effect: non-scaling-stroke; stroke-width: 1.5; }
+.plan-source .found { fill: #4886ad2e; stroke: #4886ad; }
+.plan-source .chosen { fill: #86bfdf66; stroke: var(--accent); stroke-width: 3; }
+.plan-source svg line { stroke-width: 6; }
+.plan-file {
+  position: relative;
+  justify-content: center;
+  background: var(--wash);
+  color: var(--accent);
+  font-weight: 500;
+  min-height: 42px;
+  border-radius: 6px;
+}
+.plan-file:hover { background: var(--sky); }
+.plan-file:focus-within { outline: 2px solid var(--accent); }
+.plan-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.analyzer p { font-size: .84375rem; color: var(--muted); }
+.analyzer .warning { color: var(--warning); padding: 12px 24px; background: var(--panel); position: sticky; bottom: 0; }
+.plan-details fieldset { border: 0; margin: 0; padding: 0; }
+.plan-details h3, .plan-details strong { font-size: 1rem; font-weight: 500; }
+.plan-details ol { margin: 0; padding-left: 22px; }
+.plan-details li { padding-block: 5px; }
+.plan-details label { display: grid; gap: 4px; color: var(--text); font-size: .84375rem; min-width: 0; }
+.plan-details input, .plan-details select {
+  height: 38px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--panel);
+  padding-inline: 8px;
+  color: var(--ink);
+  font-size: .9375rem;
+}
+.plan-details label.plan-check { display: flex; align-items: center; gap: 8px; grid-column: 1 / -1; }
+.plan-details .plan-check input { width: 18px; height: 18px; }
+.plan-notes { margin: 0; padding: 10px 24px 14px 42px; font-size: .8125rem; color: var(--muted); }
+.plan-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.plan-actions { justify-content: space-between; font-weight: 500; color: var(--accent); font-size: .875rem; }
+.plan-actions .primary { padding-inline: 12px; }
+@media (max-width: 760px) {
+  .plan-review { display: block; }
+  .plan-review .plan-source { position: static; }
+  .plan-source svg { height: 32dvh; }
+  .plan-source, .plan-details { padding: 16px; }
+  .plan-details input, .plan-details select, .plan-details textarea { font-size: 1rem; }
+}
+
+/* Whole-apartment mode */
+.analyzer-modes { display: flex; gap: 6px; padding: 12px 24px 0; }
+.analyzer-modes button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: .875rem;
+}
+.analyzer-modes button[aria-pressed=true] { background: var(--wash); border-color: var(--accent); color: var(--accent); font-weight: 500; }
+.plan-source img { width: 100%; max-height: min(48dvh, 480px); object-fit: contain; }
+.plan-source svg .flat-wall { fill: #3b342e; fill-opacity: .82; stroke: none; }
+.plan-source svg .opening-door { fill: #b64e2e; stroke: none; }
+.plan-source svg .opening-window { fill: #337ca2; stroke: none; }
+.plan-source svg g:has(> .found) { cursor: pointer; }
+.flat-caption { font-size: .3px; text-anchor: middle; dominant-baseline: central; fill: #111111; font-weight: 600; pointer-events: none; }
+.flat-caption.small { font-size: .24px; font-weight: 400; }
+.flat-rooms { margin: 0; padding-left: 18px; font-size: .84375rem; }
+.flat-rooms li { padding-block: 3px; }
+.flat-rooms strong { font-size: .875rem; }
+.flat-rooms small { display: block; color: var(--warning); }
+.plan-details form { display: grid; gap: 12px; }

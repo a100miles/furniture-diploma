@@ -1,10 +1,10 @@
-# Arca: Web-Based System for AI-Assisted Furniture Selection and 3D Room Planning
+# aula — Web-Based System for AI-Assisted Furniture Selection and 3D Room Planning
 
 **Diploma Project** · Astana IT University · Software Engineering, group SE-2420 · 2026–2027
 
 *Thesis title: Development of a Web-Based System for AI-Assisted Furniture Selection and 3D Room Planning*
 
-Arca is a web application that collects furniture from several Kazakhstan online stores into one catalogue, recommends furniture fitting a user's room, style and budget, explains each recommendation, arranges the furniture automatically without collisions, and lets the user refine the result in an interactive 3D view.
+aula is a web application that collects furniture from several Kazakhstan online stores into one catalogue, recommends furniture fitting a user's room, style and budget, explains each recommendation, arranges the furniture automatically without collisions, and lets the user refine the result in an interactive 3D view.
 
 ![Prototype: auto-arranged living room](docs/assets/prototype/03-auto-layout.png)
 
@@ -59,6 +59,7 @@ Details: [proposal](docs/proposal.md) · [evaluation plan](docs/evaluation-plan.
 | Verification and evaluation plan | ✅ [docs/evaluation-plan.md](docs/evaluation-plan.md) |
 | Project management, risks, backlog | ✅ [docs/project-management.md](docs/project-management.md) |
 | Supervisor feedback | Template ready — [docs/supervisor-feedback.md](docs/supervisor-feedback.md) |
+| AI recommendations (DIP-29, MVP branch) | Qwen3-4B and E5 search Mebel.kz and LifeDeco.kz snapshots. A ProcTHOR pair model and geometry checks guide placement. Market.kz requires a supplied export. See [the service guide](docs/ai-service.md). |
 
 **Prototype works today** (single Python service; the Go core API and Python ML service replace it, see [architecture](docs/architecture.md#prototype-vs-target-architecture)): room setup, 3D view, drag/rotate/remove, explained recommendations (25-item demo catalog), auto-layout, live validation, cost summary, save/load (in memory). **Known limitations:** demo catalog with illustrative prices; boxes instead of 3D models; 90° rotations only; projects lost on backend restart; walkway clearance is a soft rule.
 
@@ -91,12 +92,15 @@ backend/            prototype FastAPI service (to be split into Go core API + Py
   app/              API, recommender, layout solver, geometry, catalog
   data/             demo furniture catalog (JSON)
   tests/            pytest tests
+ai/                 Python AI service: Qwen intent extraction, RAG retrieval, ranking, placement (FastAPI)
+  tests/            isolated tests (mock provider, hashing encoder) and opt-in live tests
 pipeline/           catalogue parsers for Kazakhstan stores (Python)
   catalog_pipeline/ fetcher (robots.txt, rate limit), normalisation, store parsers
   data/             parsed catalogue (JSON) + import report
   tests/            pytest tests
 frontend/           React + three.js 3D editor
-  src/components/   UI and 3D scene
+  app/              MVP planner (landing, room editor, AI and demo discovery)
+  src/components/   prototype UI and 3D scene
   src/lib/          API client, types, geometry (+ vitest tests)
 docs/               proposal, requirements, reviews, comparisons, plans
   diagrams/src/     editable Mermaid sources
@@ -107,6 +111,12 @@ project-management/ YouTrack backlog import
 ```
 
 ## Setup and running
+
+The [MVP frontend](frontend/README.md) uses a local catalogue service in development. Install the dependencies and local models following the [setup guide](docs/ai-service.md#10-running-locally). Then run `.venv\Scripts\python.exe -m ai.dev` from this directory and open [the planner](http://127.0.0.1:5173/planner). Press Ctrl+C to stop the local processes.
+
+Use **Find furniture** to browse a store or ask Qwen for a set. Use **Arrange room** to describe the layout. Drag the empty 3D view to turn or tilt it. **Estimate** calculates finishing costs in tenge for one room or the apartment. To use only the sample catalogue, run `npm run dev` in `frontend/` with `VITE_AI_URL=off`.
+
+The original proof of concept remains available at `/prototype.html` on the Vite development server. Use the steps below to run it with FastAPI.
 
 Requirements for the prototype: Python 3.11+, Node.js 20+.
 
@@ -128,9 +138,11 @@ The frontend dev server proxies `/api` to the backend. Configuration options are
 ## Testing
 
 ```bash
-cd backend && pytest          # 35 tests: geometry, recommender, layout, API
+cd backend && pytest          # 36 tests: geometry, recommender, layout, API
 cd pipeline && pytest         # catalogue parser and robots.txt tests
-cd frontend && npm test       # client geometry tests
+cd frontend && npm test       # client geometry, persistence, doors and windows, arrangement and AI client tests
+.venv/Scripts/python -m pytest ai/tests -q        # AI service, from the repository root (no model needed)
+.venv/Scripts/python -m pytest ai/tests -m live   # AI service with the local Qwen server and index
 cd frontend && npm run build  # type check + production build
 ```
 

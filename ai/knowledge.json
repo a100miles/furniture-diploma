@@ -1,0 +1,6 @@
+[
+  {"id":"footprint","reference":"docs/architecture.md section 5","text":"For a sofa, table or bed, compare the complete footprint with the clear floor area. Rotating by a quarter turn exchanges width and depth. Проверяйте габариты мебели и свободную площадь после поворота."},
+  {"id":"clearance","reference":"backend/app/geometry.py","text":"Keep door swings free and avoid overlapping furniture. Планировка комнаты должна учитывать открывание дверей и пересечение предметов мебели."},
+  {"id":"living-room","reference":"backend/app/layout.py score","text":"Living room design example: a coffee table in front of the sofa, an armchair nearby. В гостиной журнальный столик можно расположить перед диваном, кресло рядом. This is a layout preference, not an ergonomic standard."},
+  {"id":"finishes","reference":"docs/database-schema.md","text":"Check listed materials, colours and styles for seating, tables and storage. Unknown finishes need confirmation from the seller. Сверьте цвет, материал и стиль с данными продавца."}
+]

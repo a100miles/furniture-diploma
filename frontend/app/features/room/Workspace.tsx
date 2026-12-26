@@ -1,0 +1,206 @@
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { aiUrl } from "../../services/ai";
+import type { useArrange } from "../../state/useArrange";
+import { useNavigation } from "./navigation";
+import type { WallMode } from "./camera";
+import type { Editor } from "../../state/useProject";
+import { allItems } from "../../services/projects";
+import { Icon, IconButton } from "../../ui/Icon";
+import { FloorPlan } from "./FloorPlan";
+import { ATTRIBUTION, LICENSE_URL, genericFor, useGenericModels } from "./generic";
+import { defaultLight, type LightAngles } from "./windowLight";
+import { useI18n } from "../../i18n";
+import "./workspace.css";
+
+const Scene = lazy(() => import("./Scene"));
+const supports3D = Boolean(document.createElement("canvas").getContext("webgl2"));
+
+function LightControls({ angles, change }: { angles: LightAngles; change: (next: LightAngles) => void }) {
+  const { t } = useI18n();
+  return <div className="light-settings" role="group" aria-label={t("Window light")}>
+      <div><strong>{t("Window light")}</strong><button onClick={() => change(defaultLight)}>{t("Reset")}</button></div>
+      {(["direction", "elevation"] as const).map(key =>
+        <label key={key}>
+          {key === "direction" ? t("Direction") : t("Height")} <span aria-hidden="true">{angles[key]}°</span>
+          <input type="range" min={key === "direction" ? -55 : 15} max={key === "direction" ? 55 : 80}
+            value={angles[key]} aria-valuetext={t("{n} degrees", { n: angles[key] })}
+            onChange={event => change({ ...angles, [key]: event.target.valueAsNumber })} />
+        </label>)}
+  </div>;
+}
+
+function useEditingKeys(editor: Editor) {
+  useEffect(() => {
+    const selected = editor.selected;
+    if (!selected) return;
+    function handle(event: KeyboardEvent) {
+      if (!selected || document.querySelector("dialog[open]") ||
+          event.ctrlKey || event.metaKey || event.altKey ||
+          event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+      const step = event.shiftKey ? .25 : .05;
+      const { x, z } = selected;
+      switch (event.key.toLowerCase()) {
+        case "arrowleft": editor.move(selected, x - step, z); break;
+        case "arrowright": editor.move(selected, x + step, z); break;
+        case "arrowup": editor.move(selected, x, z - step); break;
+        case "arrowdown": editor.move(selected, x, z + step); break;
+        case "r": editor.rotate(event.shiftKey ? -1 : 1); break;
+        case "delete": editor.remove(); break;
+        case "escape": editor.select(null); break;
+        default: return;
+      }
+      event.preventDefault();
+    }
+    window.addEventListener("keydown", handle);
+    return () => window.removeEventListener("keydown", handle);
+  }, [editor]);
+}
+
+export function Workspace({ editor, setup, browse, arranging, expanded, expand }: {
+  expanded: boolean; expand: () => void;
+  editor: Editor; setup?: () => void; browse?: () => void; arranging: ReturnType<typeof useArrange>;
+}) {
+  const { t, tn } = useI18n();
+  const [view, setView] = useState(supports3D ? "3D" : "2D");
+  const [walls, setWalls] = useState<WallMode>("cut");
+  const [isolate, setIsolate] = useState(false);
+  const [labels, setLabels] = useState(true);
+  const [options, setOptions] = useState(false);
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const { light: angles, watercolor, detailed } = editor.project.design!;
+  const { selected, project: { items, room, apartment } } = editor;
+  const three = view === "3D";
+  const nav = useNavigation(editor, three, isolate);
+  const { frame, camera, setCamera } = nav;
+  const models = useGenericModels(detailed);
+  useEditingKeys(editor);
+  useEffect(() => {
+    if (!options) return;
+    function outside(event: PointerEvent) {
+      if (!optionsRef.current?.contains(event.target as Node)) setOptions(false);
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOptions(false);
+        optionsRef.current?.querySelector("button")?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [options]);
+  useEffect(() => {
+    if (!editor.message || editor.canUndoArrangement) return;
+    const timer = setTimeout(() => editor.say(""), 4500);
+    return () => clearTimeout(timer);
+  }, [editor.message, editor.canUndoArrangement, editor.say]);
+  const generic = selected ? genericFor(editor.products[selected.item_id], models.index, editor.project.style) : undefined;
+  const credited = options && three && allItems(editor.project).some(entry => genericFor(editor.products[entry.item_id], models.index));
+  const warning = editor.conflicts.size ? t("Marked pieces overlap or block a door or window. Move them.")
+    : editor.total > editor.project.budget ? t("The room is over budget.") : "";
+  return (
+    <section className="workspace" aria-label={t("Room editor")}>
+      <div className="tools">
+        {setup && <button className="tool-label glass" aria-label={t("Room settings")} title={t("Room settings")} onClick={setup}>
+          <Icon name="plan" /><span>{t("Room settings")}</span>
+        </button>}
+        {supports3D && <div className="modes glass" data-view={view} role="group" aria-label={t("Room view")}>
+          {["3D", "2D"].map(mode => <button key={mode} aria-pressed={mode === view} onClick={() => setView(mode)}>{mode}</button>)}
+        </div>}
+        <div ref={optionsRef} className="view-menu">
+          <IconButton className="glass" icon="layers" label={t("View settings")} aria-expanded={options}
+            onClick={() => setOptions(!options)} />
+          {options && <div className="view-options glass" role="group" aria-label={t("View settings")}>
+            <div className="panel-title"><h3>{t("View settings")}</h3>
+              <IconButton icon="close" label={t("Close panel")} onClick={() => setOptions(false)} />
+            </div>
+            {three && <>
+              <label>{t("Wall visibility")}
+                <select value={walls} onChange={e => setWalls(e.target.value as WallMode)}>
+                  <option value="cut">{t("Cutaway")}</option><option value="low">{t("Low walls")}</option><option value="full">{t("Full walls")}</option>
+                </select>
+              </label>
+              {models.available && <label>{t("Furniture models")}
+                <select value={detailed ? "abo" : "simple"} onChange={e => editor.setDesign({ detailed: e.target.value === "abo" })}>
+                  <option value="abo">ABO</option><option value="simple">{t("Simple")}</option>
+                </select>
+              </label>}
+              <label>{t("Watercolor")}<input type="checkbox" checked={watercolor} onChange={() => editor.setDesign({ watercolor: !watercolor })} /></label>
+              {!!room.windows?.length && <LightControls angles={angles} change={light => editor.setDesign({ light })} />}
+            </>}
+            {apartment && <>
+              <label>{t("Room only")}<input type="checkbox" checked={isolate} onChange={() => setIsolate(!isolate)} /></label>
+              {three && !isolate && <label>{t("Labels")}<input type="checkbox" checked={labels} onChange={() => setLabels(!labels)} /></label>}
+            </>}
+            <p>{three ? t("Drag to orbit. Shift-drag to pan.") : t("Drag the plan to pan.")} {t("Pinch or scroll to zoom. Use two fingers to pan.")}</p>
+            {!supports3D && <p>{t("3D needs WebGL 2. Editing in 2D.")}</p>}
+            {three && <p className="model-credit">
+              {credited && <>
+                {t("Some pieces use generic models at their listed sizes.")}{" "}
+                <a title={ATTRIBUTION} href={generic?.page ?? "https://amazon-berkeley-objects.s3.amazonaws.com/index.html"}
+                  target="_blank" rel="noreferrer">ABO</a> © Amazon.com,{" "}
+                <a href={LICENSE_URL} target="_blank" rel="noreferrer">CC BY 4.0</a>, {t("scaled")} · </>}
+              <a href="/textures/credits.txt" target="_blank" rel="noreferrer">{t("Wood texture")} © Amazon · CC BY 4.0</a>
+            </p>}
+          </div>}
+        </div>
+        {aiUrl && items.length > 0 && <button className="tool-label glass" onClick={() => arranging.arrange()} disabled={arranging.busy}
+          aria-label={arranging.busy ? t("Arranging…") : t("Arrange")} title={t("Arrange all pieces automatically")}>
+          <Icon name="arrange" size={18} /><span>{arranging.busy ? t("Arranging…") : t("Arrange")}</span>
+        </button>}
+        {browse && <button className="tool-label glass browse" onClick={browse} aria-label={t("Furniture")} title={t("Furniture")}>
+          <Icon name="sofa" /><span>{t("Furniture")}</span>
+        </button>}
+      </div>
+      <div className="stage">
+        <div ref={nav.viewport} className="viewport" data-hand={nav.hand} {...nav.events}
+          role="group" aria-label={t("{view} room, {w} by {l} metres", { view, w: room.width, l: room.length }) + ", " + tn(items.length, "{n} piece", "{n} pieces")}>
+          {three ? <Suspense fallback={<p className="loading" role="status">{t("Preparing 3D view…")}</p>}>
+            <Scene view={camera} mode={walls} isolate={isolate} labels={labels} frame={frame} pick={nav.pick} editor={editor} models={models.index}
+              onFail={models.fail} watercolor={watercolor} angles={angles} />
+          </Suspense> : <FloorPlan frame={frame} pick={nav.pick} isolate={isolate} editor={editor} />}
+        </div>
+        <div className="feedback" role="status">
+          {editor.storageError && <p className="warning">{editor.storageError}</p>}
+          {(editor.message || editor.canUndoArrangement) && <p>{t(editor.message)}
+            {editor.canUndoArrangement && <button className="undo" onClick={editor.undoArrangement}>{t("Undo")}</button>}</p>}
+          {warning && <p className="warning">{warning}</p>}
+        </div>
+      </div>
+      <div className="scene-footer">
+        <div className="camera-controls glass" role="group" aria-label={t("Camera and walls")}>
+          {three && <>
+            <IconButton icon="rotate" className="reverse" label={t("Turn view left")} onClick={() =>
+              setCamera(c => ({ ...c, azimuth: c.azimuth - Math.PI / 4 }))} />
+            <IconButton icon="rotate" label={t("Turn view right")} onClick={() =>
+              setCamera(c => ({ ...c, azimuth: c.azimuth + Math.PI / 4 }))} />
+          </>}
+          <IconButton icon="hand" label={t("Pan view")} aria-pressed={nav.hand} onClick={() => nav.setHand(!nav.hand)} />
+          <IconButton icon="minus" label={t("Zoom out")} disabled={frame.zoom <= .45} onClick={() => nav.zoom(1 / 1.2)} />
+          <IconButton icon="fit" label={t("Reset view")} onClick={() => { nav.reset(); setWalls("cut"); setIsolate(false); setLabels(true); }} />
+          <IconButton icon="plus" label={t("Zoom in")} disabled={frame.zoom >= 6} onClick={() => nav.zoom(1.2)} />
+          <IconButton icon={expanded ? "shrink" : "expand"} label={expanded ? t("Show panels") : t("Expand room")} onClick={expand} />
+        </div>
+        {items.length > 0 && <div className="selection glass">
+          <select aria-label={t("Select furniture in the room")} value={selected?.uid ?? ""}
+            onChange={event => { nav.setHand(false); editor.select(event.target.value || null); }}>
+            <option value="">{t("In room ({n})", { n: items.length })}</option>
+            {items.map((entry, i) => <option key={entry.uid} value={entry.uid}>
+              {i + 1}. {t(editor.products[entry.item_id].name)}
+            </option>)}
+          </select>
+          {selected && <>
+            <IconButton icon="rotate" className="reverse" label={t("Rotate left 90°")} onClick={() => editor.rotate(-1)} />
+            <IconButton icon="rotate" label={t("Rotate 90° (R)")} onClick={() => editor.rotate()} />
+            <IconButton icon="remove" label={t("Remove furniture (Delete)")} onClick={editor.remove} />
+            <IconButton icon="close" label={t("Deselect")} onClick={() => editor.select(null)} />
+          </>}
+        </div>}
+      </div>
+    </section>
+  );
+}

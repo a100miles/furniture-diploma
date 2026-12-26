@@ -1,0 +1,4 @@
+external_id,name,category,price_kzt,width_cm,depth_cm,height_cm,color,material,url,collected_at
+C-1,Тестовый стол письменный Плюс,desk,65000,120,60,75,Белый,ЛДСП,https://market.kz/test/desk-plus,2026-12-01T10:00:00Z
+C-2,Тестовая тумба ТВ,tv_stand,40000,160,40,50,,,https://market.kz/test/tv-stand,2026-12-01T10:00:00Z
+C-3,Ошибка единиц,desk,65000,1200,60,75,,,https://market.kz/test/mm-as-cm,2026-12-01T10:00:00Z
