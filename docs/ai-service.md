@@ -278,6 +278,8 @@ An amount in the request caps that purchase. With a 289,000 ₸ sofa already pla
 
 **Errors:** `422` for invalid input, such as a query without letters, room sizes outside 1–50 m, unknown fields or a fractional budget. `503` with a `detail` message when Qwen, the embedder, the index or the configured catalogue is unavailable. `404` for an unknown product.
 
+**Whole rooms.** A request that names one supported room and no pieces ("a cosy living room", "спальня") is not answered with a question. `ai/designer.py` scores the Mebel.kz snapshot against the request and asks the Go designer (`POST /v1/designs` of `core/cmd/server`) to choose and place the pieces. The answer is rebuilt from indexed products and must pass `geometry.verify`, otherwise the next design is tried. Supported rooms are the living room, bedroom and office. Kitchens, children's rooms, studios, category filters and requested positions still get the question, and so does every request while the designer is not running. Requests that name pieces use the Python layout.
+
 ### `POST /v1/layout`
 
 Request: `{"room": {...}, "existing": [...], "product_ids": ["mebel_kz:296368"], "pieces": [{"id": "a1", "category": "sofa", "width": 2.1, "depth": 0.9, "height": 0.82}]}`. Up to 12 product IDs and 30 pieces, at least one in all, each ID once. Products are looked up in the index; pieces are placed by size and kind and their `id` is echoed back as `item_id`. Response: `status` (`validated_set`, `partial` or `empty`), `placements` (same shape as above), `unplaced`, `warnings` and `references`.
@@ -437,7 +439,7 @@ A Market.kz export needs `external_id`, `name`, `category` (one of the 10 catego
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `AULA_SOURCE` | `mebel_kz` | Default store. Also supports `lifedeco_kz` and an imported `market_kz` snapshot. |
-| `AULA_PROVIDER` | `llama` | `llama` (llama.cpp OpenAI API) or `ollama` |
+| `AULA_PROVIDER` | `llama` | `llama` (llama.cpp OpenAI API), `ollama` or `gemini` (hosted) |
 | `AULA_BASE_URL` | `http://127.0.0.1:8081` | Inference server |
 | `AULA_MODEL` | `qwen3-4b-instruct-2507` | Model alias the server must list |
 | `AULA_TIMEOUT` | `60` | Seconds per Qwen call (up to 300) |
@@ -445,8 +447,12 @@ A Market.kz export needs `external_id`, `name`, `category` (one of the 10 catego
 | `AULA_DATA` | `.aula` | Folder with model files and `aula.sqlite` |
 | `AULA_CORS` | localhost:5173 and :4173 | Comma-separated browser origins |
 | `VITE_AI_URL` | unset | Development uses the local proxy on port 8001. Set `off` for demo mode. Production builds require an explicit service URL for AI features. |
+| `AULA_CORE_URL` | `http://127.0.0.1:8080` | Go room designer (`core/cmd/server`) |
+| `GEMINI_API_KEY` | unset | Needed only with `AULA_PROVIDER=gemini` |
 
-No API keys are needed. Inference runs locally.
+By default inference runs locally and needs no API key. The service also reads the ignored `.env` in the repository root.
+
+**Hosted model.** `AULA_PROVIDER=gemini` sends the request text, room settings and retrieved knowledge to the Gemini API instead of a local Qwen. The default model is then `gemini-3.8-flash`. Each search makes two or three paid calls.
 
 ## 11. Verification
 

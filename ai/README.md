@@ -16,7 +16,8 @@ $env:AULA_SOURCE = "mebel_kz"                           # development opt-in; de
 |--------|----------------|
 | `api.py` | FastAPI endpoints |
 | `service.py` | Recommendation workflow |
-| `provider.py` | Qwen client and prompts |
+| `provider.py` | Qwen and Gemini clients, prompts |
+| `designer.py` | Whole-room requests through the Go designer |
 | `lexicon.py` | Language detection, multilingual normalization |
 | `index.py` | E5 embeddings, persistent vector index |
 | `ranking.py` | Hard filters and content-based ranking |

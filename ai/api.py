@@ -12,10 +12,11 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from .config import Settings
+from .designer import Core
 from .geometry import as_placed, missed_walls, order, solve_set, verify
 from .index import E5, Index, Unavailable
 from .preferences import INTERPRET, SELECT, Preferences, Selection, preferred_order
-from .provider import Qwen
+from .provider import connect
 from .apartment import reconstruct
 from .floorplan import Reader, Segmenter, analyze, decode
 from .schemas import Apartment, FloorPlanAnalysis, FloorPlanRequest, PlanRequest, PlanResponse
@@ -49,7 +50,11 @@ def get_reader() -> Reader | None:
 
 
 def get_provider():
-    return Qwen(settings)
+    return connect(settings)
+
+
+def get_designer():
+    return Core(settings.core_url)
 
 
 @app.exception_handler(Unavailable)
@@ -71,12 +76,13 @@ def index_status():
 
 
 @app.get("/v1/health")
-def health(provider=Depends(get_provider)):
+def health(provider=Depends(get_provider), designer=Depends(get_designer)):
     counts, error = index_status()
     available = provider.available()
     return dict(service="ok", model=settings.model, provider=settings.provider, model_available=available,
                 source=settings.source, counts=counts, index_error=error,
                 floorplan_model=(settings.data / "dfp" / "floorplan.onnx").exists(),
+                designer_available=designer.available(),
                 ready=available and bool(counts.get(settings.source)))
 
 
@@ -86,7 +92,7 @@ def model_health(provider=Depends(get_provider)):
     available = provider.available()
     return dict(provider=settings.provider, model=settings.model, available=available,
                 checked_ms=round((time.perf_counter() - started) * 1000),
-                detail=None if available else "Start the local Qwen server or check AULA_BASE_URL and AULA_MODEL.")
+                detail=None if available else "Add GEMINI_API_KEY to .env." if settings.provider == "gemini" else "Start the local Qwen server or check AULA_BASE_URL and AULA_MODEL.")
 
 
 def require_catalog(index: Index, source: Store) -> int:
@@ -128,8 +134,10 @@ def product(product_id: Annotated[str, Path(max_length=200, pattern=r"^[a-z_]+:.
 
 
 @app.post("/v1/recommendations", response_model=Response)
-def suggestions(body: Request, index: Index = Depends(get_index), provider=Depends(get_provider)):
-    return recommend(body, index, provider, settings.model_copy(update={"source": body.source or settings.source}))
+def suggestions(body: Request, index: Index = Depends(get_index), provider=Depends(get_provider),
+                designer=Depends(get_designer)):
+    return recommend(body, index, provider, settings.model_copy(update={"source": body.source or settings.source}),
+                     designer)
 
 
 @app.post("/v1/layout", response_model=LayoutResponse)

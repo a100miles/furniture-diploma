@@ -1,6 +1,7 @@
 """Local JSON inference, with no catalogue authority delegated to the model."""
 from typing import Protocol, TypeVar, Literal
 import json
+import os
 
 import httpx
 from pydantic import Field
@@ -94,6 +95,50 @@ class Qwen:
             raise Unavailable("Qwen inference failed. Check the local server and model alias.") from exc
         except (ValueError,KeyError,IndexError,TypeError) as exc:
             raise Unavailable("Qwen returned invalid structured data. Please rephrase.") from exc
+
+
+class Gemini:
+    """The hosted Gemini API. The request text and room settings leave this computer."""
+    URL = "https://generativelanguage.googleapis.com/v1beta/models/"
+
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.key = os.environ.get("GEMINI_API_KEY", "")
+
+    def available(self):
+        return bool(self.key)  # a real check would spend quota on every health request
+
+    def generate(self, task: str, data: dict, schema: type[T]) -> T:
+        if not self.key:
+            raise Unavailable("GEMINI_API_KEY is not set. Add it to .env in the project root.")
+        body = {
+            "systemInstruction": {"parts": [{"text": SYSTEM + "\n" + task}]},
+            "contents": [{"role": "user", "parts": [{"text": json.dumps(data, ensure_ascii=False)}]}],
+            "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 4096,
+                                 "responseJsonSchema": schema.model_json_schema(),
+                                 "thinkingConfig": {"thinkingLevel": "low"}},
+        }
+        try:
+            res = httpx.post(f"{self.URL}{self.settings.model}:generateContent", json=body,
+                             headers={"x-goog-api-key": self.key}, timeout=self.settings.timeout)
+            res.raise_for_status()
+            parts = res.json()["candidates"][0]["content"]["parts"]
+            text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+            return schema.model_validate_json(text, strict=True)
+        except httpx.TimeoutException as exc:
+            raise Unavailable("Gemini timed out. Retry or increase AULA_TIMEOUT.") from exc
+        except httpx.HTTPStatusError as exc:
+            if exc.response is not None and exc.response.status_code == 429:
+                raise Unavailable("The Gemini quota or spending cap is used up.") from exc
+            raise Unavailable("Gemini refused the request. Check the key and AULA_MODEL.") from exc
+        except httpx.HTTPError as exc:
+            raise Unavailable("Could not reach Gemini. Check the connection.") from exc
+        except (ValueError, KeyError, IndexError, TypeError) as exc:
+            raise Unavailable("Gemini returned invalid structured data. Please rephrase.") from exc
+
+
+def connect(settings: Settings) -> Provider:
+    return Gemini(settings) if settings.provider == "gemini" else Qwen(settings)
 
 
 def extract(provider: Provider, request: Request) -> Intent:

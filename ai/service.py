@@ -11,6 +11,7 @@ import math
 import re
 
 from .config import Settings
+from .designer import STORE, Designer, furnish, purpose
 from .geometry import anchor, as_placed, existing_problems, order, place, solve_set, verify
 from .index import Index, Unavailable
 from .lexicon import RUSSIAN
@@ -21,6 +22,8 @@ from .schemas import Document, Intent, Reference, Request, Response, Result
 
 TRIES = 40  # catalogue options tried per piece before giving up on placement
 LIMIT = 12  # pieces per response
+UNCHECKED = "Check extra constraints manually. Only placed furniture occupies space."
+UNLISTED = "Availability is not listed. Confirm with the seller before buying."
 
 QUESTIONS = {
     "category": {"en": "Which furniture do you need? For example: a sofa and a coffee table.",
@@ -269,7 +272,15 @@ def explain(provider: Provider, request: Request, intent: Intent, knowledge, sel
                                        reference=reference(candidate.doc)))
 
 
-def recommend(request: Request, index: Index, provider: Provider, cfg: Settings) -> Response:
+def whole_room(request: Request, intent: Intent, source: str, designer: Designer | None) -> str | None:
+    """The room to furnish when the request names a room and no piece, filter or position."""
+    if designer is None or source != STORE or intent.needs or request.category or intent.spatial:
+        return None
+    return purpose(request, intent)
+
+
+def recommend(request: Request, index: Index, provider: Provider, cfg: Settings,
+              designer: Designer | None = None) -> Response:
     count = index.counts().get(cfg.source, 0)
     if not count:
         raise Unavailable(f"No {cfg.source} catalogue is indexed. Import an authorized snapshot first.")
@@ -281,6 +292,26 @@ def recommend(request: Request, index: Index, provider: Provider, cfg: Settings)
     if note:
         response.warnings.append(note)
     response.question = clarification(request, intent)
+    room = whole_room(request, intent, cfg.source, designer)
+    if room and response.question == QUESTIONS["category"][intent.language] and remaining:
+        try:
+            selected = furnish(request, room, index, designer, remaining, count)
+        except Unavailable as exc:
+            response.warnings.append(str(exc))
+            return response
+        response.question = None
+        if not selected:
+            response.status = "empty"
+            response.warnings.append("No complete set fits this room and budget. "
+                                     "Raise the budget or name the pieces you need.")
+            return response
+        response.status = "validated_set"
+        if intent.constraints or intent.existing_furniture:
+            response.warnings.append(UNCHECKED)
+        explain(provider, request, intent, retrieve(index, request, intent, cfg.top_k, response), selected, response)
+        if any(c.product.available is None for _, c, _ in selected):
+            response.warnings.append(UNLISTED)
+        return response
     if response.question:
         return response
     if existing_problems(request.room, request.existing):
@@ -296,7 +327,7 @@ def recommend(request: Request, index: Index, provider: Provider, cfg: Settings)
         except Unavailable:
             response.warnings.append("Could not interpret the placement preferences. Using standard placement.")
     if intent.constraints or intent.existing_furniture:
-        response.warnings.append("Check extra constraints manually. Only placed furniture occupies space.")
+        response.warnings.append(UNCHECKED)
     knowledge = retrieve(index, request, intent, cfg.top_k, response)
     if not remaining:
         response.status = "empty"
@@ -317,5 +348,5 @@ def recommend(request: Request, index: Index, provider: Provider, cfg: Settings)
     if selected:
         explain(provider, request, intent, knowledge, selected, response)
         if any(c.product.available is None for _, c, _ in selected):
-            response.warnings.append("Availability is not listed. Confirm with the seller before buying.")
+            response.warnings.append(UNLISTED)
     return response
