@@ -24,7 +24,11 @@ func handRows() []Row {
 	groups := map[string]string{"r1": GroupBedroom, "r2": GroupL, "r3": GroupTiny, "r4": GroupBedroom}
 	var rows []Row
 	for _, d := range data {
-		for m, pts := range map[Method]int{Joint: d.j, SeqQuality: d.q, SeqCheapest: d.c} {
+		for _, mp := range []struct {
+			method Method
+			points int
+		}{{Joint, d.j}, {SeqQuality, d.q}, {SeqCheapest, d.c}} {
+			m, pts := mp.method, mp.points
 			r := Row{Room: d.room, Group: groups[d.room], Purpose: "bedroom", Level: d.level, Method: m, Valid: true, BudgetKZT: 100000, PackedKZT: 90000}
 			if pts > 0 {
 				r.Complete, r.Proposals, r.Points, r.Items, r.Utility, r.Diversity = true, 2, pts, 4, 0.5, 0.4
