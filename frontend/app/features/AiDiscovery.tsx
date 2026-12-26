@@ -178,8 +178,9 @@ export function AiDiscovery({ discovery, editor, add, addSet, close }: Props) {
         </>}
       </div>
       <Notices results={results} />
-      {offers.map(offer => (
-        <div className="product" key={offer.item.id}>
+      {offers.map((offer, i) => (
+        // A set may hold the same product twice.
+        <div className="product" key={`${offer.item.id}:${i}`}>
           <button className="product-info" onClick={() => setActive(offer)}>
             <Photo item={offer.item} />
             <span>

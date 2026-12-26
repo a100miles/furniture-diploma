@@ -8,9 +8,10 @@ import sys
 import time
 
 from .config import Settings
+from .designer import Core
 from .index import E5, Index, Unavailable
 from .ingest import prepare
-from .provider import Qwen
+from .provider import Qwen, connect
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
@@ -38,6 +39,19 @@ def check_catalogues(cfg: Settings, check_only: bool):
         print(f"{source} · {counts.get(source, 0):,} indexed")
     if not counts.get(cfg.source):
         raise Unavailable(f"Missing {cfg.source}. Import a snapshot or set AULA_SOURCE to an indexed store.")
+
+
+def build_designer(cfg: Settings) -> Path | None:
+    """Compile the Go designer. Without it, whole-room requests ask for the pieces instead."""
+    go = shutil.which("go")
+    if not go:
+        print("Install Go to furnish whole rooms.")
+        return None
+    target = (cfg.data / ("designer.exe" if os.name == "nt" else "designer")).resolve()
+    if subprocess.run([go, "build", "-o", str(target), "./cmd/server"], cwd=ROOT / "core").returncode:
+        print("The Go designer did not compile, so whole rooms are off. Check the messages above.", flush=True)
+        return None
+    return target
 
 
 def launch(commands):
@@ -85,6 +99,8 @@ def main():
         if not args.check and not Qwen(cfg).available():
             commands.append(("Qwen", [server, "--host", "127.0.0.1", "--port", "8081", "-m", model, "--alias",
                                      cfg.model, "-ngl", "99", "-c", "8192", "-np", "1", "--no-webui"], ROOT))
+    elif cfg.provider == "gemini":
+        print(f"Hosted model · {cfg.model}" if connect(cfg).available() else "Add GEMINI_API_KEY to .env for AI search.")
     else:
         print(f"Start {cfg.model} separately at {cfg.base_url} for AI search and placement instructions.")
     if not (cfg.data / "dfp/floorplan.onnx").is_file():
@@ -92,6 +108,10 @@ def main():
     if args.check:
         print("Local file check complete. No servers started.")
         return
+    if cfg.core_url.rstrip("/") == Settings().core_url and not Core(cfg.core_url).available():
+        designer = build_designer(cfg)
+        if designer:
+            commands.append(("Room designer", [designer], ROOT / "core"))
     commands.extend([
         ("AI service", [sys.executable, "-m", "uvicorn", "ai.api:app", "--host", "127.0.0.1", "--port", "8001"], ROOT),
         ("Planner", [node, vite, "--host", "127.0.0.1", "--port", "5173", "--strictPort"], FRONTEND),

@@ -3,9 +3,9 @@ import json
 import httpx
 import pytest
 
-from ai.config import Settings
+from ai.config import Settings, load_env
 from ai.index import Unavailable
-from ai.provider import Qwen, extract
+from ai.provider import Qwen, connect, extract
 from ai.schemas import Extracted
 
 from .conftest import MockProvider, extracted, need, request
@@ -114,3 +114,39 @@ def test_unrequested_colours_materials_and_styles_do_not_bias_recommendations():
     assert intent.needs[0].model_dump() == need("sofa")
     intent = extract(provider, request("из ткани", previous_query="Нужен чёрный диван в современном стиле"))
     assert intent.needs[0].model_dump() == need("sofa", colors=["black"], materials=["fabric"], style="modern")
+
+
+def test_gemini_request_keeps_the_key_out_of_the_url(monkeypatch):
+    sent = {}
+
+    def post(url, json, headers, timeout):
+        sent.update(url=url, body=json, headers=headers)
+        text = __import__("json").dumps(extracted(needs=[need("sofa")]))
+        return Reply({"candidates": [{"content": {"parts": [{"text": "hm", "thought": True}, {"text": text}]}}]})
+
+    monkeypatch.setattr(httpx, "post", post)
+    monkeypatch.setenv("GEMINI_API_KEY", "secret")
+    provider = connect(Settings(provider="gemini", model="gemini-3.8-flash"))
+    assert provider.available() and provider.generate("task", {"query": "sofa"}, Extracted).needs[0].category == "sofa"
+    assert sent["url"].endswith("/gemini-3.8-flash:generateContent") and "secret" not in sent["url"]
+    assert sent["headers"] == {"x-goog-api-key": "secret"}
+    assert sent["body"]["generationConfig"]["responseJsonSchema"]["title"] == "Extracted"
+
+
+def test_gemini_without_a_key_is_unavailable(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    provider = connect(Settings(provider="gemini"))
+    assert not provider.available()
+    with pytest.raises(Unavailable, match="GEMINI_API_KEY"):
+        provider.generate("task", {}, Extracted)
+
+
+def test_env_file_does_not_override_the_environment(monkeypatch, tmp_path):
+    file = tmp_path / ".env"
+    file.write_text('# note\nAULA_TEST_A="file"\nAULA_TEST_B=file   # why\n')
+    monkeypatch.setenv("AULA_TEST_A", "real")
+    monkeypatch.setenv("AULA_TEST_B", "gone")
+    monkeypatch.delenv("AULA_TEST_B")
+    load_env(file)
+    import os
+    assert (os.environ["AULA_TEST_A"], os.environ["AULA_TEST_B"]) == ("real", "file")
