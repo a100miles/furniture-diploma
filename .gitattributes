@@ -1,0 +1,3 @@
+# Go tests compare generated files with committed ones byte by byte.
+core/** text=auto eol=lf
+spec/** text=auto eol=lf
