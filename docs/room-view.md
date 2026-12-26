@@ -1,0 +1,35 @@
+# The 3D room
+
+How the planner builds and draws a room. The code is in [`frontend/app/features/room`](../frontend/app/features/room).
+
+## Building
+
+A single room and a whole apartment become the same description, `Building` ([`building.ts`](../frontend/app/features/room/building.ts)): boxes of wall, places of doors and windows, skirting and floors. Openings are real holes. A window leaves wall below and above it, a door leaves a lintel, and an open side leaves nothing.
+
+[`architecture.ts`](../frontend/app/features/room/architecture.ts) turns the description into geometry, one mesh per material:
+
+| Part | What is modelled |
+|---|---|
+| Walls | 20 cm for a room, the thickness on the plan for an apartment, with closed corners |
+| Doors | Lining, stops, casings on both faces, a two-panel leaf standing ajar, hinges, handles, lock plates |
+| Windows | Frame set back in the wall, one to four sashes by width, transom above 1.25 m, handles, sill boards inside and outside, glass that only reflects |
+| View | A landscape behind the glass that shifts as the view turns |
+
+**Cutaway.** Every vertex knows which side of the room its wall is on. The vertex shader lowers the walls on the viewer's side, so turning the view rebuilds nothing. The cut shows in one flat colour, like a section on a drawing, and a window in a lowered wall leaves a blue strip.
+
+## Light
+
+- **Sun:** enters through the windows only. An invisible roof and the full-height walls cast its shadow even where the view cuts them away.
+- **Sky:** light from the open top of the model.
+- **Reflections:** a small synthetic room, prefiltered once.
+- **Tone mapping:** Khronos PBR Neutral, which keeps furniture close to its catalogue colour.
+
+While the view moves, one frame is drawn with an estimate of the sky. When it rests for 0.11 s, [`pipeline.ts`](../frontend/app/features/room/pipeline.ts) draws 64 frames with a slightly different sun, sky direction and pixel position, and averages them. That gives soft shadows, shading in corners and clean edges, and then nothing is drawn until something changes. Watercolor is the same picture with another last step.
+
+## Materials
+
+Floors, veneer and plaster are CC0 textures from Poly Haven and ambientCG ([list](../frontend/public/textures/credits.txt)). Each floor covering knows the real size of its picture, so a board is as wide in the room as in the shop.
+
+## Loading
+
+The room is shown once walls, floors and models are ready, or after 7 seconds with simple shapes for what is missing. Shaders compile in the background. If the browser refuses WebGL 2, the planner continues in 2D.

@@ -6,6 +6,8 @@
   flex-direction: column;
   isolation: isolate;
 }
+/* The paper of the watercolor goes on behind the controls. */
+.workspace[data-painted=true] { background: #f1f0e9; border-radius: inherit; }
 .glass, .discovery form, .flat-label {
   background: var(--glass);
   backdrop-filter: blur(16px) saturate(115%);
@@ -118,6 +120,8 @@
 .stage { flex: 1; min-height: 0; position: relative; }
 .viewport { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .viewport:active, .viewport[data-hand=true] .footprint { cursor: grabbing; }
+/* Over the empty canvas until the first picture of the room is ready. */
+.viewport > .painting { position: absolute; inset: 0; pointer-events: none; }
 .feedback {
   position: absolute;
   top: 6px;
@@ -227,8 +231,9 @@
 .flat-wall { fill: #375164; }
 .flat-window { fill: #9fc3d6; }
 .flat-door { fill: #f6f1e5; }
-.flat-name, .flat-size { text-anchor: middle; dominant-baseline: central; fill: var(--text); pointer-events: none; }
-.flat-name { font-size: .26px; font-weight: 500; }
+/* The page's letter-spacing is in pixels, which are metres in here. */
+.flat-name, .flat-size { letter-spacing: 0; text-anchor: middle; dominant-baseline: central; fill: var(--text); pointer-events: none; }
+.flat-name { font-weight: 500; }
 .flat-size { font-size: .2px; fill: var(--muted, #66605a); }
 .flat-label {
   display: grid;
@@ -241,4 +246,5 @@
   cursor: pointer;
 }
 .flat-label small { color: var(--muted, #66605a); font-size: .75rem; }
-.flat-label:disabled { cursor: default; opacity: .75; }
+.flat-label:disabled { cursor: default; opacity: .75; padding: 3px 8px; font-size: .75rem; }
+.flat-label:disabled small { display: none; }

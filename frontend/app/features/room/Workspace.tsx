@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { aiUrl } from "../../services/ai";
 import type { useArrange } from "../../state/useArrange";
 import { useNavigation } from "./navigation";
@@ -8,13 +8,24 @@ import { allItems } from "../../services/projects";
 import { Icon, IconButton } from "../../ui/Icon";
 import { Painting } from "../../ui/Painting";
 import { FloorPlan } from "./FloorPlan";
-import { ATTRIBUTION, LICENSE_URL, genericFor, useGenericModels } from "./generic";
+import { ATTRIBUTION, LICENSE_URL, fetchModel, genericFor, useGenericModels } from "./generic";
 import { defaultLight, type LightAngles } from "./windowLight";
 import { useI18n } from "../../i18n";
 import "./workspace.css";
 
-const Scene = lazy(() => import("./Scene"));
-const supports3D = Boolean(document.createElement("canvas").getContext("webgl2"));
+const loadScene = () => import("./Scene");
+const Scene = lazy(loadScene);
+const promises3D = "WebGL2RenderingContext" in window;
+// Most of the code is the 3D view: fetch it while the page around it is being built.
+if (promises3D) void loadScene().catch(() => {});
+
+/** A browser can promise WebGL 2 and still refuse it, for example with a blocked graphics driver. */
+class Refusal extends Component<{ refused: () => void; children: ReactNode }, { refused: boolean }> {
+  state = { refused: false };
+  static getDerivedStateFromError() { return { refused: true }; }
+  componentDidCatch() { this.props.refused(); }
+  render() { return this.state.refused ? null : this.props.children; }
+}
 
 function LightControls({ angles, change }: { angles: LightAngles; change: (next: LightAngles) => void }) {
   const { t } = useI18n();
@@ -62,6 +73,7 @@ export function Workspace({ editor, setup, browse, arranging, expanded, expand }
   editor: Editor; setup?: () => void; browse?: () => void; arranging: ReturnType<typeof useArrange>;
 }) {
   const { t, tn } = useI18n();
+  const [supports3D, setSupports3D] = useState(promises3D);
   const [view, setView] = useState(supports3D ? "3D" : "2D");
   const [walls, setWalls] = useState<WallMode>("cut");
   const [isolate, setIsolate] = useState(false);
@@ -71,9 +83,19 @@ export function Workspace({ editor, setup, browse, arranging, expanded, expand }
   const { light: angles, watercolor, detailed } = editor.project.design!;
   const { selected, project: { items, room, apartment } } = editor;
   const three = view === "3D";
+  const [drawn, setDrawn] = useState(false);
+  const showScene = useCallback(() => setDrawn(true), []);
+  useEffect(() => { if (!three) setDrawn(false); }, [three]);
   const nav = useNavigation(editor, three, isolate);
   const { frame, camera, setCamera } = nav;
   const models = useGenericModels(detailed);
+  useEffect(() => {
+    // The view asks for these too, but only once it has started.
+    if (three) for (const { item_id } of items) {
+      const model = genericFor(editor.products[item_id], models.index, editor.project.style);
+      if (model) void fetchModel(model);
+    }
+  }, [three, items.length, models.index]);
   useEditingKeys(editor);
   useEffect(() => {
     if (!options) return;
@@ -104,7 +126,7 @@ export function Workspace({ editor, setup, browse, arranging, expanded, expand }
   const warning = editor.conflicts.size ? t("Marked pieces overlap or block a door or window. Move them.")
     : editor.total > editor.project.budget ? t("The room is over budget.") : "";
   return (
-    <section className="workspace" aria-label={t("Room editor")}>
+    <section className="workspace" data-painted={three && watercolor} aria-label={t("Room editor")}>
       <div className="tools">
         {setup && <button className="tool-label glass" aria-label={t("Room settings")} title={t("Room settings")} onClick={setup}>
           <Icon name="plan" /><span>{t("Room settings")}</span>
@@ -145,7 +167,7 @@ export function Workspace({ editor, setup, browse, arranging, expanded, expand }
                 <a title={ATTRIBUTION} href={generic?.page ?? "https://amazon-berkeley-objects.s3.amazonaws.com/index.html"}
                   target="_blank" rel="noreferrer">ABO</a> © Amazon.com,{" "}
                 <a href={LICENSE_URL} target="_blank" rel="noreferrer">CC BY 4.0</a>, {t("scaled")} · </>}
-              <a href="/textures/credits.txt" target="_blank" rel="noreferrer">{t("Wood texture")} © Amazon · CC BY 4.0</a>
+              <a href="/textures/credits.txt" target="_blank" rel="noreferrer">{t("Surfaces")}: Poly Haven, ambientCG · CC0</a>
             </p>}
           </div>}
         </div>
@@ -160,10 +182,13 @@ export function Workspace({ editor, setup, browse, arranging, expanded, expand }
       <div className="stage">
         <div ref={nav.viewport} className="viewport" data-hand={nav.hand} {...nav.events}
           role="group" aria-label={t("{view} room, {w} by {l} metres", { view, w: room.width, l: room.length }) + ", " + tn(items.length, "{n} piece", "{n} pieces")}>
-          {three ? <Suspense fallback={<Painting still label={t("Preparing 3D view…")} />}>
-            <Scene view={camera} mode={walls} isolate={isolate} labels={labels} frame={frame} pick={nav.pick} editor={editor} models={models.index}
-              onFail={models.fail} watercolor={watercolor} angles={angles} />
-          </Suspense> : <FloorPlan frame={frame} pick={nav.pick} isolate={isolate} editor={editor} />}
+          {three ? <>
+            <Refusal refused={() => { setSupports3D(false); setView("2D"); }}><Suspense fallback={null}>
+              <Scene view={camera} mode={walls} isolate={isolate} labels={labels} frame={frame} pick={nav.pick} editor={editor} models={models.index}
+                detailed={detailed} onFail={models.fail} watercolor={watercolor} angles={angles} onDrawn={showScene} />
+            </Suspense></Refusal>
+            {!drawn && <Painting still label={t("Preparing 3D view…")} />}
+          </> : <FloorPlan frame={frame} pick={nav.pick} isolate={isolate} editor={editor} />}
         </div>
         <div className="feedback" role="status">
           {editor.storageError && <p className="warning">{editor.storageError}</p>}

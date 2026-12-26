@@ -572,7 +572,7 @@ export const ru: Record<string, string> = {
   "at the listed size. The real product looks different.": "в указанном размере. Реальный товар выглядит иначе.",
   "Some pieces use generic models at their listed sizes.": "Часть мебели показана типовыми моделями в указанных размерах.",
   "scaled": "масштабировано",
-  "Wood texture": "Текстура дерева",
+  "Surfaces": "Поверхности",
   "Select furniture in the room": "Выбрать мебель в комнате",
   "In room ({n})": "В комнате ({n})",
   "Drag or use arrow keys to move": "Тяните или двигайте стрелками",

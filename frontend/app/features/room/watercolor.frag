@@ -1,8 +1,11 @@
-uniform sampler2D room;
+uniform sampler2D live;
+uniform sampler2D still;
 uniform sampler2D depth;
 uniform sampler2D paper;
 uniform vec2 size;
 uniform float depthRange;
+uniform float settled;
+uniform vec3 page;
 varying vec2 vUv;
 
 // All brush sizes are in CSS pixels. Keep the paper fixed as the camera turns.
@@ -10,12 +13,14 @@ vec4 noiseAt(vec2 p, float scale) {
   return texture2D(paper, p / (256. * scale)) - .5;
 }
 
-// The offscreen texture is sampled in linear light. Work with sRGB pigments
-// and composite the translucent contact shadows over the planner's ivory.
-const vec3 ivory = vec3(241., 240., 233.) / 255.;
+// The room is kept in linear light. Develop it, work with sRGB pigments and
+// composite the translucent shadows over the colour of the page.
 vec3 pigment(vec2 uv) {
-  vec4 c = texture2D(room, uv);
-  return sRGBTransferOETF(vec4(c.rgb + (1. - c.a) * sRGBTransferEOTF(vec4(ivory, 1.)).rgb, 1.)).rgb;
+  vec4 c = mix(texture2D(live, uv), texture2D(still, uv), settled);
+  #ifdef TONE_MAPPING
+    c.rgb = toneMapping(c.rgb / max(c.a, 1e-4)) * c.a;
+  #endif
+  return sRGBTransferOETF(vec4(c.rgb + (1. - c.a) * sRGBTransferEOTF(vec4(page, 1.)).rgb, 1.)).rgb;
 }
 
 float luma(vec3 c) { return dot(c, vec3(.299, .587, .114)); }

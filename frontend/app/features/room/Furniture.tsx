@@ -1,31 +1,39 @@
-import { useLoader } from "@react-three/fiber";
-import { Component, memo, Suspense, useEffect, useMemo, type ReactNode } from "react";
-import { Mesh } from "three";
+import { memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Mesh, type Group } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Style } from "../../../src/lib/types";
 import type { Product } from "../../services/catalog";
-import { genericFor, modelUrl, type GenericIndex, type GenericModel } from "./generic";
+import { fetchModel, genericFor, type GenericIndex, type GenericModel } from "./generic";
 import { createModel, genericModel } from "./model";
+import { useStage } from "./Stage";
 
-/** Shows the parametric shape if the generic model cannot be loaded. */
-class Fallback extends Component<{ fallback: ReactNode; children: ReactNode; onError: () => void },
-  { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch() { this.props.onError(); }
-  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+const files = new Map<string, Promise<Group>>();
+const loaded = new Map<string, Group>();
+
+/** Downloads a generic model once. Geometry and materials are shared by every copy in the room. */
+export function loadModel(model: GenericModel) {
+  let file = files.get(model.id);
+  if (!file) {
+    file = fetchModel(model).then(data => new GLTFLoader().parseAsync(data, "")).then(({ scene }) => {
+      loaded.set(model.id, scene);
+      return scene;
+    });
+    files.set(model.id, file);
+  }
+  return file;
 }
 
-/** A generic ABO model stretched to the product's catalogue dimensions. */
-function Generic({ model, product }: { model: GenericModel; product: Product }) {
-  const gltf = useLoader(GLTFLoader, modelUrl(model));
-  const object = useMemo(() => genericModel(gltf.scene, product), [gltf, product]);
-  // Geometry and materials belong to the loader cache.
+function Generic({ source, product }: { source: Group; product: Product }) {
+  const { refresh } = useStage();
+  const object = useMemo(() => genericModel(source, product), [source, product]);
+  useLayoutEffect(refresh, [refresh, object]);
   return <primitive object={object} dispose={null} />;
 }
 
 function Simple({ product }: { product: Product }) {
+  const { refresh } = useStage();
   const model = useMemo(() => createModel(product), [product]);
+  useLayoutEffect(refresh, [refresh, model]);
   useEffect(() => () => {
     model.traverse(child => {
       if (child instanceof Mesh) {
@@ -37,15 +45,23 @@ function Simple({ product }: { product: Product }) {
   return <primitive object={model} />;
 }
 
-/** The product's generic model where one matches, otherwise its parametric shape. */
+/**
+ * The product's generic model where one matches, otherwise its parametric shape. The shape also
+ * stands in until a model has loaded, and for good if it cannot be loaded.
+ */
 export const Furniture = memo(function Furniture({ product, models, style, onFail }: {
   product: Product; models: GenericIndex; style: Style | ""; onFail: (asset: string) => void;
 }) {
-  const simple = <Simple product={product} />;
+  const { warm, hold } = useStage();
   const generic = genericFor(product, models, style);
-  return generic ? <Fallback key={generic.id} fallback={simple} onError={() => onFail(generic.id)}>
-    <Suspense fallback={simple}>
-      <Generic model={generic} product={product} />
-    </Suspense>
-  </Fallback> : simple;
+  const [shown, setShown] = useState(() => generic && loaded.has(generic.id) ? generic.id : "");
+  useEffect(() => {
+    if (!generic || shown === generic.id) return;
+    let live = true;
+    hold(loadModel(generic).then(source => warm(source))
+      .then(() => { if (live) setShown(generic.id); }, () => { if (live) onFail(generic.id); }));
+    return () => { live = false; };
+  }, [generic, shown, warm, hold, onFail]);
+  const source = generic && shown === generic.id ? loaded.get(generic.id) : undefined;
+  return source ? <Generic source={source} product={product} /> : <Simple product={product} />;
 });

@@ -17,9 +17,9 @@ export function frame(wall: Wall, w: number, d: number): {
   }
 }
 
-/** Both the visible casement and the shadow mask use these clear glass dimensions. */
-export function casement({ width, height }: Window) {
-  const leaves = width >= 1.1 ? 2 : 1;
+/** Frame, sashes and clear glass of a window. Wide windows get more sashes, as real ones do. */
+export function casement({ width, height }: Pick<Window, "width" | "height">) {
+  const leaves = width < 1.1 ? 1 : width < 2.05 ? 2 : width < 3.1 ? 3 : 4;
   const bar = .06, sash = .05, mullion = .05;
   const inner = width - 2 * bar;
   const leaf = (inner - (leaves - 1) * mullion) / leaves;
@@ -32,7 +32,7 @@ export function casement({ width, height }: Window) {
   return { bar, sash, mullion, inner, leaf, light, transom, h, centres, panes };
 }
 
-/** Clear rectangles in local wall coordinates, including the two cutaway walls. */
+/** Clear glass in local wall coordinates, wall by wall. */
 export function daylightWalls(room: PlannerRoom) {
   return WALLS.map(wall => {
     const f = frame(wall, room.width, room.length);
@@ -42,7 +42,13 @@ export function daylightWalls(room: PlannerRoom) {
   });
 }
 
-/** One parallel light per glazed wall. Angles are relative to that wall, independent of the camera. */
+/** The wall with the most glass, which the sun shines through. */
+export function sunnyWall(room: PlannerRoom) {
+  const area = (w: { panes: { width: number; height: number }[] }) => w.panes.reduce((n, p) => n + p.width * p.height, 0);
+  return daylightWalls(room).filter(w => w.panes.length).sort((a, b) => area(b) - area(a))[0];
+}
+
+/** The sun as a parallel light. Angles are relative to the wall it shines through, independent of the camera. */
 export function lightPosition(room: Room, rotation: number, angles: LightAngles): Point {
   const azimuth = rotation + angles.direction * Math.PI / 180;
   const altitude = angles.elevation * Math.PI / 180;

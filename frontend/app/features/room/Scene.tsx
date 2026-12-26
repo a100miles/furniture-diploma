@@ -1,18 +1,20 @@
 import { Line } from "@react-three/drei/core/Line";
-import { Canvas, createPortal, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, createPortal, useThree } from "@react-three/fiber";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { OrthographicCamera, Scene as Overlay, Vector3 } from "three";
+import { MeshBasicMaterial, NeutralToneMapping, OrthographicCamera, Scene as Overlay, Vector3 } from "three";
 import type { PlacedItem } from "../../../src/lib/types";
+import type { PlannerRoom } from "../../services/openings";
 import type { Editor } from "../../state/useProject";
 import type { Frame } from "./navigation";
+import { apartmentBuilding, roomBuilding, type Building } from "./building";
+import { BuildingModel } from "./BuildingModel";
 import { projectedSize, type View, type WallMode } from "./camera";
-import { Apartment } from "./Apartment";
 import { Furniture } from "./Furniture";
-import type { GenericIndex } from "./generic";
-import { Shell } from "./Shell";
+import { loadIndex, type GenericIndex } from "./generic";
+import { estimate } from "./materials";
+import { Neighbours } from "./Neighbours";
+import { StageView, useStage } from "./Stage";
 import { contactShadow } from "./textures";
-import { Daylight } from "./Daylight";
-import { createWatercolor } from "./watercolor";
 import type { LightAngles, Point } from "./windowLight";
 
 /** What the camera frames: the room, or the whole apartment around it. x and z are its top-left corner. */
@@ -37,9 +39,20 @@ function FitCamera({ room, view, frame }: { room: Bounds; view: View; frame: Fra
     camera.translateX(-frame.x / camera.zoom);
     camera.translateY(frame.y / camera.zoom);
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
     invalidate();
   }, [room, size, camera, view, frame, invalidate]);
   return null;
+}
+
+/** Soft patches under furniture, shown while the view moves. At rest real shadows replace them. */
+let blob: MeshBasicMaterial | undefined;
+function contact() {
+  if (!blob) {
+    blob = new MeshBasicMaterial({ map: contactShadow(), transparent: true, depthWrite: false });
+    blob.onBeforeRender = () => { blob!.opacity = estimate.value; };
+  }
+  return blob;
 }
 
 const Piece = memo(function Piece({ item, product, style, selected, invalid, models, onFail, pick }: {
@@ -47,9 +60,9 @@ const Piece = memo(function Piece({ item, product, style, selected, invalid, mod
   item: PlacedItem; product: Editor["products"][string]; style: Editor["project"]["style"];
   selected: boolean; invalid: boolean; models: GenericIndex; onFail: (asset: string) => void;
 }) {
-  const shadow = useMemo(contactShadow, []);
-  useEffect(() => () => shadow.dispose(), [shadow]);
-
+  const { refresh } = useStage();
+  useLayoutEffect(refresh, [refresh, item, product, selected, invalid]);
+  useLayoutEffect(() => refresh, [refresh]);
   return (
     <group position={[item.x, 0, item.z]} rotation-y={-item.rotation * Math.PI / 180}>
       <mesh visible={false} position-y={product.height / 2}
@@ -57,36 +70,19 @@ const Piece = memo(function Piece({ item, product, style, selected, invalid, mod
         <boxGeometry args={[product.width, product.height, product.depth]} />
       </mesh>
       <Furniture product={product} models={models} style={style} onFail={onFail} />
-      <mesh rotation-x={-Math.PI / 2} position-y={.005} raycast={() => {}}>
+      <mesh rotation-x={-Math.PI / 2} position-y={.006} raycast={() => {}} material={contact()} dispose={null}>
         <planeGeometry args={[product.width * 1.45, product.depth * 1.45]} />
-        <meshBasicMaterial map={shadow} transparent depthWrite={false} />
       </mesh>
       {(selected || invalid) && <mesh rotation-x={-Math.PI / 2} position-y={.01}>
         <planeGeometry args={[product.width + .08, product.depth + .08]} />
-        <meshBasicMaterial color={invalid ? "#c62d1f" : "#529ac8"} transparent opacity={.64} />
+        <meshBasicMaterial color={invalid ? "#c62d1f" : "#529ac8"} transparent opacity={.5} depthWrite={false} />
       </mesh>}
     </group>
   );
 });
 
 /** Keep catalogue footprints sharp and legible on top of both render styles. */
-function RoomRender({ editor, watercolor }: { editor: Editor; watercolor: boolean }) {
-  const overlay = useMemo(() => new Overlay(), []);
-  const paint = useMemo(() => watercolor ? createWatercolor() : null, [watercolor]);
-  const invalidate = useThree(state => state.invalidate);
-  useLayoutEffect(() => {
-    invalidate();
-    return () => paint?.dispose();
-  }, [invalidate, paint]);
-  useFrame(({ gl, scene, camera }) => {
-    if (paint) paint.render(gl, scene, camera);
-    else gl.render(scene, camera);
-    if (!overlay.children.length) return;
-    const clear = gl.autoClear;
-    gl.autoClear = false;
-    gl.render(overlay, camera);
-    gl.autoClear = clear;
-  }, 1);
+function Outlines({ editor, overlay }: { editor: Editor; overlay: Overlay }) {
   return createPortal(<>
     {editor.project.items.map((item, i) => {
       const invalid = editor.conflicts.has(i);
@@ -103,10 +99,37 @@ function RoomRender({ editor, watercolor }: { editor: Editor; watercolor: boolea
   </>, overlay);
 }
 
-export default function Scene({ editor, frame, pick, models = {}, onFail = () => {}, watercolor, angles, view, mode, labels, isolate }: {
+function Light({ building, room, angles }: { building: Building; room: PlannerRoom; angles: LightAngles }) {
+  const { lighting, refresh } = useStage();
+  useLayoutEffect(() => {
+    lighting.aim(building, room, angles);
+    refresh();
+  }, [lighting, refresh, building, room, angles]);
+  return null;
+}
+
+/** The soft shadow of the whole model on the page. */
+function Ground({ building: { slab } }: { building: Building }) {
+  const shadow = useMemo(contactShadow, []);
+  useEffect(() => () => shadow.dispose(), [shadow]);
+  const w = slab.x1 - slab.x0, l = slab.z1 - slab.z0;
+  return <mesh position={[(slab.x0 + slab.x1) / 2, -.17, (slab.z0 + slab.z1) / 2]} rotation-x={-Math.PI / 2}>
+    <planeGeometry args={[w * 1.3, l * 1.3]} />
+    <meshBasicMaterial transparent map={shadow} depthWrite={false} />
+  </mesh>;
+}
+
+/** The first picture waits for the list of generic models, and through it for the models. */
+function HoldIndex() {
+  const { hold } = useStage();
+  useEffect(() => hold(loadIndex()), [hold]);
+  return null;
+}
+
+export default function Scene({ editor, frame, pick, models = {}, detailed, onFail = () => {}, onDrawn, watercolor, angles, view, mode, labels, isolate }: {
   view: View; pick: (item: PlacedItem) => void; mode: WallMode; labels: boolean; isolate: boolean;
-  editor: Editor; frame: Frame; models?: GenericIndex; onFail?: (asset: string) => void;
-  watercolor: boolean; angles: LightAngles;
+  editor: Editor; frame: Frame; models?: GenericIndex; detailed: boolean; onFail?: (asset: string) => void;
+  onDrawn: () => void; watercolor: boolean; angles: LightAngles;
 }) {
   const { room, items, style } = editor.project;
   const { products } = editor;
@@ -115,28 +138,30 @@ export default function Scene({ editor, frame, pick, models = {}, onFail = () =>
   const handlers = useRef({ pick, focusRoom: editor.focusRoom });
   useLayoutEffect(() => { handlers.current = { pick, focusRoom: editor.focusRoom }; });
   const selectPiece = useMemo(() => (item: PlacedItem) => handlers.current.pick(item), []);
+  const openRoom = useMemo(() => (id: string) => handlers.current.focusRoom(id), []);
   const apartment = isolate ? undefined : editor.project.apartment;
   const flatRoom = apartment?.plan.rooms.find(r => r.id === apartment.focus);
   const bounds = useMemo(() => apartment && flatRoom
     ? { x: -flatRoom.x, z: -flatRoom.z, width: apartment.plan.width, length: apartment.plan.length, height: room.height }
     : { x: 0, z: 0, ...room }, [apartment, flatRoom, room]);
-  const architecture = useMemo(() => apartment
-    ? <Apartment editor={{ project: { apartment, room, style }, products, focusRoom: id => handlers.current.focusRoom(id) }}
-        models={models} onFail={onFail} angle={view.azimuth} mode={mode} labels={labels} />
-    : <Shell room={room} angle={view.azimuth} mode={mode} />,
-    [apartment, room, style, products, models, onFail, view.azimuth, mode, labels]);
-  const daylight = useMemo(() => <Daylight room={room} angles={angles} />, [room, angles]);
+  const building = useMemo(() => apartment ? apartmentBuilding(apartment, room) : roomBuilding(room), [apartment, room]);
+  const overlay = useMemo(() => new Overlay(), []);
   return (
-    <Canvas orthographic shadows frameloop="demand" dpr={[1, 1.5]} camera={{ far: 250 }}>
-      <FitCamera room={bounds} frame={frame} view={view} />
-      <RoomRender editor={editor} watercolor={watercolor} />
-      <hemisphereLight color="#fffdf7" groundColor="#e3d9cf" intensity={1.83} />
-      <directionalLight position={[3, 6, 4]} intensity={1.32} />
-      {daylight}
-      {architecture}
-      {items.map((item, i) => <Piece key={item.uid} pick={selectPiece} item={item} product={products[item.item_id]}
-        style={style} selected={editor.selected?.uid === item.uid} invalid={editor.conflicts.has(i)}
-        models={models} onFail={onFail} />)}
+    <Canvas orthographic shadows="percentage" frameloop="demand" dpr={[1, 1.5]} camera={{ far: 250 }}
+      gl={{ antialias: false, toneMapping: NeutralToneMapping, powerPreference: "high-performance" }}>
+      <StageView watercolor={watercolor} overlay={overlay} onDrawn={onDrawn}>
+        <FitCamera room={bounds} frame={frame} view={view} />
+        <Light building={building} room={room} angles={angles} />
+        <Outlines editor={editor} overlay={overlay} />
+        {detailed && <HoldIndex />}
+        <Ground building={building} />
+        <BuildingModel building={building} angle={view.azimuth} mode={mode} />
+        {apartment && <Neighbours apartment={apartment} products={products} style={style} models={models}
+          onFail={onFail} labels={labels} open={openRoom} />}
+        {items.map((item, i) => <Piece key={item.uid} pick={selectPiece} item={item} product={products[item.item_id]}
+          style={style} selected={editor.selected?.uid === item.uid} invalid={editor.conflicts.has(i)}
+          models={models} onFail={onFail} />)}
+      </StageView>
     </Canvas>
   );
 }

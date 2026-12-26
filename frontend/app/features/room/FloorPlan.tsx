@@ -43,7 +43,7 @@ function Flat({ apartment, editor }: { apartment: ApartmentState; editor: Editor
   const { plan, focus } = apartment;
   const { walls, openings } = useMemo(() => structure(apartment, editor.project.room), [apartment, editor.project.room]);
   return <svg className="flat-plan" viewBox={`0 0 ${plan.width} ${plan.length}`}>
-    {plan.rooms.filter(r => r.id !== focus).map(r => <g key={r.id}>
+    {plan.rooms.filter(r => r.id !== focus).map(r => <g key={r.id} style={{ fontSize: Math.min(.26, 1.5 * r.width / t(r.name).length) }}>
       <rect x={r.x} y={r.z} width={r.width} height={r.length} className="flat-room" />
       {focusable(r) ? <a role="button" tabIndex={0} aria-label={t("Furnish: {room}", { room: t(r.name).toLowerCase() })}
         onClick={() => editor.focusRoom(r.id)}
@@ -51,7 +51,7 @@ function Flat({ apartment, editor }: { apartment: ApartmentState; editor: Editor
         <rect x={r.x} y={r.z} width={r.width} height={r.length} className="flat-target" />
         <text x={r.x + r.width / 2} y={r.z + r.length / 2} className="flat-name">{t(r.name)}</text>
       </a> : <text x={r.x + r.width / 2} y={r.z + r.length / 2} className="flat-name">{t(r.name)}</text>}
-      <text x={r.x + r.width / 2} y={r.z + r.length / 2 + .32} className="flat-size">{t("{w} × {l} m", { w: r.width, l: r.length })}</text>
+      {focusable(r) && <text x={r.x + r.width / 2} y={r.z + r.length / 2 + .32} className="flat-size">{t("{w} × {l} m", { w: r.width, l: r.length })}</text>}
     </g>)}
     {walls.map((w, i) => <rect key={i} x={w.x0} y={w.z0} width={w.x1 - w.x0} height={w.z1 - w.z0} className="flat-wall" />)}
     {openings.map((o, i) => <rect key={`o${i}`} x={o.x0} y={o.z0} width={o.x1 - o.x0} height={o.z1 - o.z0}

@@ -69,6 +69,23 @@ export function modelUrl(model: GenericModel) {
   return `${import.meta.env.BASE_URL}models/${model.file}`;
 }
 
+const files = new Map<string, Promise<ArrayBuffer>>();
+
+/** The file of a model, downloaded once. */
+export function fetchModel(model: GenericModel) {
+  let file = files.get(model.id);
+  if (!file) {
+    file = fetch(modelUrl(model)).then(response => {
+      if (!response.ok) throw new Error(`${model.file}: ${response.status}`);
+      return response.arrayBuffer();
+    });
+    // The caller that shows the model handles a failure.
+    file.catch(() => {});
+    files.set(model.id, file);
+  }
+  return file;
+}
+
 type Vec = [number, number, number];
 
 /**

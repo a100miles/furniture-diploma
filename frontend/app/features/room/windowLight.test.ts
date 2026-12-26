@@ -23,6 +23,12 @@ describe("window light", () => {
     expect(top.bottom + top.height).toBeCloseTo(1.74);
   });
 
+  it("adds sashes to wide windows, so that none is wider than a real one", () => {
+    const sashes = (width: number) => casement({ width, height: 1.5 }).centres.length;
+    expect([.6, 1.4, 2.2, 3.6].map(sashes)).toEqual([1, 2, 3, 4]);
+    for (const width of [.6, 1.4, 2.2, 3.6]) expect(casement({ width, height: 1.5 }).leaf).toBeLessThan(1);
+  });
+
   it("moves and resizes the light with each window and groups panes on the same wall", () => {
     const windows = [opening, { ...opening, offset: 3, width: 1.2, sill: .8 }];
     const walls = daylightWalls({ ...room, length: 7, windows }).filter(w => w.panes.length);

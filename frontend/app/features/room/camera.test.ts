@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { flat } from "../../services/apartment.fixture";
-import { homeView, orbitFrom, projectedSize, visibleWalls, wallHeight } from "./camera";
+import { homeView, orbitFrom, projectedSize } from "./camera";
 
 describe("apartment camera", () => {
   it("makes complete turns in both directions and keeps the eye above ground", () => {
@@ -11,8 +11,6 @@ describe("apartment camera", () => {
     expect(right.azimuth).toBeCloseTo(homeView.azimuth + 2 * Math.PI);
     expect(left.elevation).toBeLessThan(Math.PI / 2);
     expect(right.elevation).toBeGreaterThan(0);
-    expect(visibleWalls(left.azimuth)).toEqual(visibleWalls(homeView.azimuth));
-    expect(visibleWalls(homeView.azimuth + Math.PI)).toEqual(["right", "front"]);
   });
 
   it("keeps every corner inside the projected bounds in every quadrant", () => {
@@ -26,14 +24,5 @@ describe("apartment camera", () => {
         expect(Math.abs(y * Math.cos(e) - depth * Math.sin(e))).toBeLessThan(h);
       }
     }
-  });
-
-  it("cuts the partition only when it hides the active room", () => {
-    const height = (a: number, mode: "full" | "low" | "cut") =>
-      wallHeight(flat.walls[2], flat.rooms[0], 2.7, a, mode);
-    expect(height(Math.PI / 2, "cut")).toBe(2.7);
-    expect(height(-Math.PI / 2, "cut")).toBe(.22);
-    expect(height(-Math.PI / 2, "full")).toBe(2.7);
-    expect(height(Math.PI / 2, "low")).toBe(.22);
   });
 });
