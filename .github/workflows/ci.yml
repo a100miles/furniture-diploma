@@ -32,6 +32,30 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: pytest -q
 
+  core:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - run: go vet ./...
+      - run: go test ./...
+
+  ai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r ai/requirements-dev.txt -r backend/requirements-dev.txt
+      - run: pytest ai/tests -q
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
