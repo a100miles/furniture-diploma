@@ -11,9 +11,8 @@
   inset: 0 0 auto;
   z-index: 3;
 }
-/* The footer lies on the grass, within the first screen. */
-.landing .footer { position: absolute; inset: auto 0 0; z-index: 3; }
-.projects-link { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; }
+/* The first part fills the screen exactly, so an arrow tells that the page goes on. */
+.more { position: absolute; z-index: 3; left: 50%; bottom: 8px; display: grid; place-items: center; width: 44px; height: 44px; translate: -50%; }
 .hero {
   min-height: max(100svh, 540px);
   display: flex;

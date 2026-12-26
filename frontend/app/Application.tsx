@@ -1,19 +1,21 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
+import { About } from "./pages/About";
 import { Landing } from "./pages/Landing";
 import { Sketch } from "./pages/Sketch";
 import { useI18n } from "./i18n";
 import { Painting, preparePainting } from "./ui/Painting";
 
 const Planner = lazy(() => import("./pages/Planner"));
-const inPlanner = () => /^\/planner\/?$/.test(location.pathname);
+const here = () => /^\/planner\/?$/.test(location.pathname) ? "studio" : /^\/about\/?$/.test(location.pathname) ? "about" : "home";
 
 export function Application() {
   const { t } = useI18n();
-  const [planner, setPlanner] = useState(inPlanner);
+  const [page, setPage] = useState(here);
   const [drawing, setDrawing] = useState(false);
   useEffect(() => {
-    document.title = planner ? t("Room Planner") + " · aula" : "aula";
-  }, [planner, t]);
+    document.title = page === "home" ? "aula" : (page === "studio" ? t("Room Planner") : t("About us")) + " · aula";
+  }, [page, t]);
   useEffect(() => { void preparePainting().catch(() => {}); }, []);
   useEffect(() => {
     // Use a real navigation on history traversal so the editor can flush pending changes.
@@ -22,14 +24,22 @@ export function Application() {
     return () => window.removeEventListener("popstate", restore);
   }, []);
 
-  if (!planner) return <Landing start={event => {
+  const open = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     history.pushState(null, "", event.currentTarget.href);
-    window.scrollTo(0, 0);
-    setDrawing(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-    setPlanner(true);
-  }} />;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const change = () => {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      setDrawing(here() === "studio" && !calm);
+      setPage(here());
+    };
+    // One page fades into the other; the studio has an opening of its own.
+    if (calm || here() === "studio" || !("startViewTransition" in document)) change();
+    else (document as Document & { startViewTransition(change: () => void): void }).startViewTransition(() => flushSync(change));
+  };
+  if (page === "home") return <Landing open={open} />;
+  if (page === "about") return <About open={open} />;
 
   return <>
     <Suspense fallback={drawing ? null : <div className="opening"><Painting label={t("Opening room…")} /></div>}>

@@ -1,0 +1,187 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type PointerEvent } from "react";
+import { kzt } from "../../src/lib/format";
+import { useI18n } from "../i18n";
+import { GlassLink } from "../ui/GlassLink";
+import { Icon } from "../ui/Icon";
+import { createScene, pencilled, pieces, type Piece, type Scene } from "../ui/roomScene";
+import "./possibilities.css";
+
+/** Real items like the ones in the picture, with their sizes in centimetres. From pipeline/data/mebel_kz.json,
+ * collected on 23 October 2026. flag: where the price tag points at in the picture. */
+const items: Partial<Record<Piece, { name: string; width: number; depth: number; price: number; flag: [number, number] }>> = {
+  sofa: { name: "Numo", width: 216, depth: 90, price: 321480, flag: [1010, 1085] },
+  table: { name: "Jonas", width: 82, depth: 82, price: 176020, flag: [1905, 1205] },
+  shelf: { name: "Torvall", width: 80, depth: 40, price: 160700, flag: [1690, 632] },
+  side: { name: "Digars", width: 163, depth: 40, price: 214300, flag: [2010, 1030] },
+  chair: { name: "Tilar", width: 75, depth: 80, price: 214300, flag: [2640, 1066] },
+};
+
+type Word = { text: string; after: string; key?: Piece | "size"; at: number };
+/** Words of the story; [sofa:grey sofa] is a phrase that brings the sofa into the room. */
+const read = (story: string) => [...story.matchAll(/\[(\w+):([^\]]+)\](\S*)|\S+/g)]
+  .map(([whole, key, text, after], at): Word => key ? { text, after, key: key as Word["key"], at } : { text: whole, after: "", at });
+/** Every sentence starts on a new line. */
+const sentences = (story: Word[]) => story.reduce<Word[][]>((all, word, i) => {
+  if (!i || /\.$/.test(story[i - 1].text + story[i - 1].after)) all.push([]);
+  all[all.length - 1].push(word);
+  return all;
+}, []);
+
+const between = (value: number, from: number, to: number) => Math.min(1, Math.max(0, (value - from) / (to - from)));
+const ease = (x: number) => x * x * (3 - 2 * x);
+
+/** A number that counts its way to a new value. */
+function useCount(goal: number, still: boolean) {
+  const [shown, setShown] = useState(goal);
+  const now = useRef(goal);
+  useEffect(() => {
+    const from = now.current, began = performance.now();
+    let frame = 0;
+    const step = (time: number) => {
+      const part = still ? 1 : 1 - (1 - between(time - began, 0, 700)) ** 3;
+      setShown(now.current = Math.round(from + (goal - from) * part));
+      if (part < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [goal, still]);
+  return shown;
+}
+
+/** The second part of the main page: a sentence that furnishes a room. It is told by scrolling, and its
+ * words and the furniture itself can be clicked at any time. */
+export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorElement> }) {
+  const { t, tn } = useI18n();
+  const story = useMemo(() => read(t("My living room is [size:5.2 by 4.1 metres]. I need a [sofa:grey sofa], a [table:wooden coffee table], a [shelf:bookshelf] for the corner, a [side:TV stand] and an [chair:armchair] by the window. [home:Make it feel like home.]")), [t]);
+  const [still] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [touch] = useState(() => matchMedia("(hover: none)").matches);
+  const section = useRef<HTMLElement>(null), stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
+  const [scene, setScene] = useState<Scene>();
+  const [told, setTold] = useState(still ? story.length : 0);
+  const [choice, setChoice] = useState<Partial<Record<Piece | "size", boolean>>>({});
+  const [pointed, setPointed] = useState<Piece | "size">();
+  const isOn = (key: Piece | "size") => choice[key] ?? story.findIndex(word => word.key === key) < told;
+  const inRoom = pieces.filter(isOn), shown = inRoom.join();
+  const bought = inRoom.flatMap(piece => items[piece] ?? []);
+  const total = useCount(bought.reduce((sum, item) => sum + item.price, 0), still);
+
+  // The page is laid out in the picture's own measure, so that words and marks keep their place on it.
+  const place = useCallback((view: Scene["view"]) => {
+    if (!stage.current) return;
+    for (const [name, value] of [["--vx", view.x], ["--vy", view.y], ["--vs", view.scale], ["--dry", view.dry]] as const) stage.current.style.setProperty(name, value.toFixed(4));
+    stage.current.dataset.dry = String(view.dry === 1);
+  }, []);
+
+  useEffect(() => {
+    if (!canvas.current) return;
+    const made = createScene(canvas.current, still, place);
+    const fit = () => made.resize(canvas.current!.clientHeight < stage.current!.clientHeight * .9);
+    const watch = new ResizeObserver(fit);
+    watch.observe(canvas.current);
+    fit();
+    setScene(made);
+    // The first screen comes first: the pictures of the room wait until the browser has nothing better to do.
+    // Without them the pencil drawing stays.
+    const load = () => { made.load().catch(() => {}); };
+    const later = "requestIdleCallback" in window ? requestIdleCallback(load, { timeout: 1500 }) : void setTimeout(load, 300);
+    return () => { if (later) cancelIdleCallback(later); watch.disconnect(); made.end(); };
+  }, [still, place]);
+
+  // Scrolling pencils the room, paints it, opens the house around it and dries the painting into a photograph.
+  // Then it tells the story word by word.
+  useEffect(() => {
+    if (still) return;
+    const follow = () => {
+      if (!section.current) return;
+      const { top, height } = section.current.getBoundingClientRect(), screen = innerHeight, near = 1 - top / screen;
+      stage.current?.style.setProperty("--sketch", between(near, .04, .66).toFixed(4));
+      stage.current?.style.setProperty("--open", ease(between(near, .32, .97)).toFixed(4));
+      scene?.dry(between(near, .36, 1.12));
+      setTold(Math.round(between(-top / (height - screen), .05, .86) * story.length));
+    };
+    follow();
+    addEventListener("scroll", follow, { passive: true });
+    addEventListener("resize", follow);
+    return () => { removeEventListener("scroll", follow); removeEventListener("resize", follow); };
+  }, [still, story, scene]);
+
+  const before = useRef<string[]>([]);
+  useEffect(() => {
+    const now = shown ? shown.split(",") as Piece[] : [];
+    for (const piece of pieces) {
+      const on = now.includes(piece);
+      scene?.show(piece, on);
+      if (on && !before.current.includes(piece)) scene?.lookAt(piece);
+    }
+    before.current = now;
+  }, [shown, scene]);
+  useEffect(() => {
+    for (const piece of pieces) {
+      const on = isOn(piece);
+      scene?.glow(piece, on && pointed === piece);
+      scene?.sketch(piece, on || pointed === piece);
+    }
+  }, [pointed, shown, scene]);
+
+  const toggle = (key: Piece | "size") => setChoice(old => ({ ...old, [key]: !isOn(key) }));
+
+  // On a narrow screen the room is wider than the canvas, and a finger turns it.
+  const drag = useRef<{ x: number; moved: boolean }>();
+  const point = (event: PointerEvent<HTMLCanvasElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (drag.current && scene?.view.close) {
+      const by = event.clientX - drag.current.x;
+      if (Math.abs(by) > 4) drag.current.moved = true;
+      if (drag.current.moved) { scene.turn(by); drag.current.x = event.clientX; }
+    }
+    if (event.pointerType === "mouse") setPointed(scene?.at(event.clientX - box.left, event.clientY - box.top));
+  };
+  const item = pointed && pointed !== "size" ? items[pointed] : undefined;
+
+  return <section className="possibilities" id="possibilities" ref={section} aria-labelledby="possibilities-heading">
+    <div className="room-stage" ref={stage} style={{ "--open": +still, "--sketch": +still, "--dry": 0 } as CSSProperties}>
+      <div className="room">
+        <canvas ref={canvas} role="img" aria-label={t("A living room that fills with the furniture you choose")} data-pointing={Boolean(pointed)}
+          onPointerDown={event => { drag.current = { x: event.clientX, moved: false }; }}
+          onPointerMove={point}
+          onPointerLeave={() => { drag.current = undefined; setPointed(undefined); }}
+          onClick={event => {
+            const box = event.currentTarget.getBoundingClientRect(), dragged = drag.current?.moved;
+            drag.current = undefined;
+            const piece = dragged ? undefined : scene?.at(event.clientX - box.left, event.clientY - box.top);
+            if (piece) toggle(piece);
+          }} />
+        <svg className="on-room pencilled" viewBox="0 0 3104 1728" aria-hidden="true">
+          {pencilled.map((line, i) => <path key={line} pathLength="1" d={line} style={{ "--at": i / pencilled.length } as CSSProperties} />)}
+        </svg>
+        <svg className="on-room measures" viewBox="0 0 3104 1728" data-shown={isOn("size") && (!inRoom.length || pointed === "size")} aria-hidden="true">
+          <path pathLength="1" d="M1470 1236q620 24 1262 52M1477 1222l-13 28M2740 1273l-14 30" />
+          <path pathLength="1" d="M1556 1226Q1210 1394 930 1522M1546 1212l20 29M920 1503l20 36" />
+          <text transform="translate(2090 1318) rotate(2.3)">{t("4.1 m")}</text>
+          <text transform="translate(1270 1420) rotate(-24.5)">{t("5.2 m")}</text>
+        </svg>
+        {item && isOn(pointed as Piece) && <p className="flag" key={item.name} style={{ "--at-x": item.flag[0], "--at-y": item.flag[1] } as CSSProperties}>
+          <em>{item.name}</em> {t("{width} × {depth} cm", { width: item.width, depth: item.depth })} <b>{kzt(item.price)}</b>
+        </p>}
+      </div>
+      <div className="telling">
+        <h2 id="possibilities-heading">{t("Say what you need, and see it in your room")}</h2>
+        <p className="story">{sentences(story).map(words => <span className="sentence" key={words[0].at}>{words.map(({ text, after, key, at }, i) => {
+          const lit = at < told || Boolean(key && isOn(key));
+          // A short word stays on the line of the word it belongs to.
+          return [i > 0 && (words[i - 1].text.length < 3 ? "\u00a0" : " "), <span key={at} data-lit={lit}>{key
+            ? <button type="button" data-piece={key} aria-pressed={isOn(key)} onClick={() => toggle(key)}
+              onPointerEnter={event => { if (event.pointerType === "mouse") setPointed(key); }} onPointerLeave={() => setPointed(undefined)}
+              onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setPointed(key); }} onBlur={() => setPointed(undefined)}>{text}</button>
+            : text}{after}</span>];
+        })} </span>)}</p>
+        <p className="sum" data-shown={bought.length > 0}>
+          <b>{kzt(total)}</b> {tn(bought.length, "for {n} piece like this from Mebel.kz", "for {n} pieces like these from Mebel.kz")}
+        </p>
+        <p className="room-hint" data-over={told >= story.length} data-known={Object.keys(choice).length > 0}>{touch ? t("Tap a word, or a piece in the room, to take it out or put it back.") : t("Click a word, or a piece in the room, to take it out or put it back.")}</p>
+      </div>
+      <p className="source">{t("Example room. Prices from Mebel.kz, 23 October 2026.")}</p>
+      <GlassLink className="own-room" href="/planner" onClick={start} data-shown={told >= story.length}>{t("Plan your own room")}<Icon name="arrow" /></GlassLink>
+    </div>
+  </section>;
+}

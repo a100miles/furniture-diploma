@@ -41,6 +41,7 @@
   scrollbar-width: thin;
 }
 
+@media (prefers-reduced-motion: no-preference) { :root:has(.landing) { scroll-behavior: smooth; } }
 * { box-sizing: border-box; }
 body, h1, h2, h3, p { margin: 0; }
 button, input, select, textarea { font: inherit; letter-spacing: inherit; font-feature-settings: inherit; color: inherit; }

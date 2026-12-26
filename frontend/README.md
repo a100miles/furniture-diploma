@@ -7,7 +7,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. The landing page links to `/planner`. Development proxies `/aula-api` and `/api` to the [Go core](../core) on port 8080, which forwards to the [AI service](../docs/ai-service.md#10-running-locally). To launch the full stack after installing dependencies and model files, run `.venv\Scripts\python.exe -m ai.dev` from the repository root. Use `VITE_AI_URL=off` for a standalone demo. Production builds use the demo unless you set `VITE_AI_URL` to the core's URL before building. Static hosts need an `index.html` fallback for `/planner`.
+Open the URL printed by Vite. The landing page links to `/planner`. Development proxies `/aula-api` and `/api` to the [Go core](../core) on port 8080, which forwards to the [AI service](../docs/ai-service.md#10-running-locally). To launch the full stack after installing dependencies and model files, run `.venv\Scripts\python.exe -m ai.dev` from the repository root. Use `VITE_AI_URL=off` for a standalone demo. Production builds use the demo unless you set `VITE_AI_URL` to the core's URL before building. Static hosts need an `index.html` fallback for `/planner` and `/about`.
 
 The original proof of concept still runs at `/prototype.html` in development with the [Go core](../README.md#setup-and-running). Its React entry and screens remain in `src/`. The production build includes only the new entry.
 
@@ -41,7 +41,7 @@ Projects live in this browser at the current origin. Switching browsers, devices
 
 | Area | Current implementation and next step |
 | --- | --- |
-| Routing and composition | `app/main.tsx` and `app/pages/` use standard links and load the planner separately. Shared controls live in `app/ui/`. |
+| Routing and composition | `app/main.tsx` and `app/pages/` use standard links and load the planner separately. Shared controls live in `app/ui/`. All stylesheets are global, so give a new class a name that no other page uses. |
 | Editor | `app/state/` owns selections, edits and placement. It shares room types, footprint checks and snapping with `src/lib/`. The editor uses metres and floor-centred item coordinates. |
 | Discovery | Two tasks and a search method selector. **AI search**: `app/services/ai.ts` and `app/state/useDiscovery.ts` call `/v1/recommendations` with cancellation and stale-response protection; `app/features/AiDiscovery.tsx` shows its states and results. **Catalogue**: `app/state/useCatalog.ts` and `app/features/CatalogDiscovery.tsx` browse the marketplace snapshot through `/v1/catalog`, without the language model. **Demo**: `app/services/catalog.ts` keeps the 12 demo fixtures and keyword filter for offline use. `app/services/listing.ts` validates marketplace products. |
 | Room | `app/services/openings.ts` and `app/features/Openings.tsx` edit doors and windows per wall, with the same door squares and window rule (only pieces lower than the sill in front of a window) in the editor and in requests. **Arrange** in the workspace lays out every piece through `/v1/layout`, applies it only if all pieces fit and pass the planner's checks, and offers Undo. |
@@ -50,6 +50,12 @@ Projects live in this browser at the current origin. Switching browsers, devices
 
 ## Assets and checks
 
-The owner-supplied `public/house.jpeg` is unchanged. Its SHA-256 is `24ea1d6f62a788f70565bbde2dcb3d038d7b288573256ec1f7eab197f35acde9`. `public/hero_video.mp4`, also supplied by the owner, animates that picture on the main page. `app/ui/LivingPicture.tsx` plays it muted and dissolves the end into the start; the still picture shows while it loads and for visitors who prefer reduced motion. `app/assets/scenery.webp` carries the picture's sky and grass out over the whole page; `scripts/extend-picture.py` makes it from pieces of the picture itself. Product previews in `public/furniture/` are local WebP renders of the sample Three.js models. Fonts are bundled from Fontsource: Instrument Serif for the main headline and Poppins for the interface, with M PLUS U in the footer. Neither has Cyrillic, so Cormorant Garamond and Google Sans draw Russian and Kazakh. Icons use monochrome SVG outlines.
+The owner-supplied `public/house.jpeg` is unchanged. Its SHA-256 is `24ea1d6f62a788f70565bbde2dcb3d038d7b288573256ec1f7eab197f35acde9`. `public/hero_video.mp4`, also supplied by the owner, animates that picture on the main page. `app/ui/LivingPicture.tsx` plays it muted and dissolves the end into the start; the still picture shows while it loads and for visitors who prefer reduced motion. `app/assets/scenery.webp` carries the picture's sky and grass out over the whole page; `scripts/extend-picture.py` makes it from pieces of the picture itself.
+
+The second part of the main page (`app/pages/Possibilities.tsx`) is a sentence that furnishes a room, by scrolling or by clicking its words. `app/ui/roomScene.ts` draws the room with WebGL 2. The empty room and each piece of furniture with its shadow are separate pictures in `app/assets/room/`, cut by hand from two owner-supplied AI-generated pictures of one room. Without WebGL 2 the pictures appear without the pencil and paint steps. The names, sizes and prices in `items` are real Mebel.kz listings from the snapshot of 23 October 2026. `app/assets/wash-*.webp` are the brush strokes behind the words.
+
+The About page (`app/pages/About.tsx`, at `/about`) shows the team as a floor plan (`app/pages/TeamPlan.tsx`). Its numbers come from the [AI service guide](../docs/ai-service.md) and the [interview findings](../docs/relevance-evidence.md). Change them here when those documents change.
+
+Product previews in `public/furniture/` are local WebP renders of the sample Three.js models. Fonts are bundled from Fontsource: Instrument Serif for the main headline and Poppins for the interface, with M PLUS U in the footer. Neither has Cyrillic, so Cormorant Garamond and Google Sans draw Russian and Kazakh. Icons use monochrome SVG outlines.
 
 Run `npm test` for geometry, filtering, persistence, doors and windows, arrangement, AI client, catalogue and generic-model checks. With the Go core and AI service running, `AULA_LIVE_AI_URL=http://127.0.0.1:8080 npx vitest run app/services/ai.live.test.ts` checks the live integration. Run `npm run build` to type-check and bundle the MVP, then `npm run preview` to serve `dist/`.

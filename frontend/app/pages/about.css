@@ -1,0 +1,60 @@
+.landing.about .navbar { position: relative; inset: auto; }
+.about-opening {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px clamp(32px, 6vw, 120px);
+  padding: clamp(6px, 1.2vw, 24px) var(--gutter) clamp(28px, 3vw, 52px);
+}
+.about h1 {
+  font: 400 calc(var(--headline-scale) * clamp(3.1rem, 5.9vw, 7rem))/1.08 var(--serif);
+  letter-spacing: -.035em;
+}
+.about h1 em { display: block; }
+.about-opening p { flex: 0 1 26em; margin-bottom: .7em; font-size: clamp(1rem, 1.18vw, 1.25rem); line-height: 1.6; color: var(--text); text-wrap: pretty; }
+
+.about-why {
+  padding: clamp(90px, 11vw, 190px) var(--gutter) clamp(70px, 8vw, 140px);
+  display: grid;
+  grid-template-columns: 7fr 4fr;
+  gap: 28px clamp(32px, 6vw, 110px);
+  align-items: end;
+}
+.about-why h2 { font: 400 clamp(2.3rem, 4.5vw, 5.2rem)/1.1 var(--serif); letter-spacing: -.028em; text-wrap: balance; }
+.about-why p { margin-bottom: .6em; font-size: clamp(1rem, 1.18vw, 1.25rem); line-height: 1.6; color: var(--text); }
+
+.about-state { display: grid; grid-template-columns: 1fr 1fr; gap: 56px clamp(32px, 7vw, 130px); padding-inline: var(--gutter); }
+.about-state h2 { font: italic 400 clamp(1.9rem, 2.7vw, 3rem)/1.2 var(--serif); letter-spacing: -.02em; }
+.about-state ul { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 22px; }
+.about-state li { display: grid; grid-template-columns: 26px 1fr; gap: 16px; font-size: 1.0625rem; line-height: 1.55; color: var(--text); text-wrap: pretty; }
+.about-state li svg { margin-top: 1px; color: var(--ink); }
+
+/* The same meadow as on the main page, at the end of the walk. */
+.yours {
+  position: relative;
+  margin-top: clamp(80px, 9vw, 160px);
+  padding: 0 var(--gutter) clamp(120px, 15vw, 250px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 30px;
+  text-align: center;
+}
+.yours::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4vw -12vw -90px;
+  background: url("../assets/scenery.webp") 50% 100% / max(100%, 860px) auto no-repeat var(--paper);
+  background-blend-mode: multiply;
+  mask-image: linear-gradient(transparent, #000 90px);
+}
+.yours h2 { font: 400 clamp(3rem, 5.4vw, 6.2rem)/1.1 var(--serif); letter-spacing: -.035em; }
+.yours .glass-link { min-height: 56px; gap: 24px; padding-inline: 32px; border-radius: 999px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+.credits { padding: 0 var(--gutter) 10px; font-size: .75rem; color: var(--muted); }
+
+@media (max-width: 899px) {
+  .about-opening { display: block; padding-bottom: 30px; }
+  .about-opening p { max-width: 32em; margin: 18px 0 0; }
+  .about-why, .about-state { grid-template-columns: 1fr; }
+}

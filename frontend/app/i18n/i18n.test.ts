@@ -58,6 +58,12 @@ describe("Russian dictionary", () => {
       for (const form of forms) expect(names(form), key).toEqual(names(key.split("|")[0]));
     }
   });
+
+  it("keeps every phrase of the main page that can be clicked", () => {
+    const phrases = (text: string) => [...text.matchAll(/\[(\w+):[^\]]+\]/g)].map(m => m[1]).sort();
+    expect(Object.keys(ru).flatMap(phrases).length).toBeGreaterThan(5);
+    for (const [key, value] of Object.entries(ru)) expect(phrases(value), key).toEqual(phrases(key));
+  });
 });
 
 describe("translate", () => {
