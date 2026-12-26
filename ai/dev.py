@@ -42,14 +42,15 @@ def check_catalogues(cfg: Settings, check_only: bool):
 
 
 def build_designer(cfg: Settings) -> Path | None:
-    """Compile the Go designer. Without Go, whole-room requests ask for the pieces instead."""
+    """Compile the Go designer. Without it, whole-room requests ask for the pieces instead."""
     go = shutil.which("go")
     if not go:
         print("Install Go to furnish whole rooms.")
         return None
     target = (cfg.data / ("designer.exe" if os.name == "nt" else "designer")).resolve()
     if subprocess.run([go, "build", "-o", str(target), "./cmd/server"], cwd=ROOT / "core").returncode:
-        raise Unavailable("The Go designer did not compile. Check the messages above.")
+        print("The Go designer did not compile, so whole rooms are off. Check the messages above.", flush=True)
+        return None
     return target
 
 
@@ -108,10 +109,7 @@ def main():
         print("Local file check complete. No servers started.")
         return
     if cfg.core_url.rstrip("/") == Settings().core_url and not Core(cfg.core_url).available():
-        try:
-            designer = build_designer(cfg)
-        except Unavailable as exc:
-            parser.error(str(exc))
+        designer = build_designer(cfg)
         if designer:
             commands.append(("Room designer", [designer], ROOT / "core"))
     commands.extend([

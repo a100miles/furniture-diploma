@@ -3,6 +3,7 @@ import json
 import httpx
 import pytest
 
+from ai import dev
 from ai.designer import Core, purpose, scale, tastes
 from ai.geometry import verify
 from ai.index import Index, Unavailable
@@ -10,7 +11,7 @@ from ai.ingest import prepare
 from ai.schemas import Intent
 from ai.service import recommend
 
-from .conftest import FIXTURES, KNOWLEDGE, HashEncoder, MockProvider, extracted, request
+from .conftest import FIXTURES, KNOWLEDGE, HashEncoder, MockProvider, extracted, need, request
 from .test_service import placed
 
 ROWS = [("sofa", "S1", "Диван прямой бежевый", 200, 90, 85, 200000), ("sofa", "S2", "Диван прямой черный", 200, 90, 85, 150000),
@@ -116,6 +117,37 @@ def test_the_room_is_read_from_the_words(query, room_type, expected):
 def test_filters_and_positions_still_ask(store, settings, changes):
     designer = Scripted(GOOD)
     assert run(store, settings, designer, **changes).status == "clarify" and not designer.bodies
+
+
+@pytest.mark.parametrize("query,intent", [
+    ("уютная гостиная до 800 000 тенге", extracted(needs=[need("sofa"), need("coffee_table")])),
+    ("living room for watching TV", extracted(spatial=["near TV"])),
+])
+def test_pieces_and_positions_the_user_never_wrote_do_not_stop_the_design(store, settings, query, intent):
+    designer = Scripted(GOOD)
+    res = run(store, settings, designer, query, intent=intent)
+    assert res.status == "validated_set" and len(designer.bodies) == 1
+    assert not res.intent.needs and not res.intent.spatial
+
+
+@pytest.mark.parametrize("query,intent", [
+    ("диван в гостиную", extracted(needs=[need("sofa")])),
+    ("a couch for the living room", extracted(needs=[need("sofa")])),
+    ("living room, TV on the left wall", extracted(spatial=["TV on the left wall"])),
+])
+def test_written_pieces_and_positions_are_kept(store, settings, query, intent):
+    designer = Scripted(GOOD)
+    res = run(store, settings, designer, query, intent=intent)
+    assert not designer.bodies
+    assert [n.category for n in res.intent.needs] == [n["category"] for n in intent["needs"]]
+    assert res.intent.spatial == intent["spatial"]
+
+
+def test_a_failed_go_build_does_not_stop_the_launcher(monkeypatch, settings, capsys):
+    monkeypatch.setattr(dev.shutil, "which", lambda name: name)
+    monkeypatch.setattr(dev.subprocess, "run", lambda *a, **k: dev.subprocess.CompletedProcess(a, 1))
+    assert dev.build_designer(settings) is None
+    assert "did not compile" in capsys.readouterr().out
 
 
 def test_a_mood_read_as_a_constraint_does_not_stop_the_design(store, settings):

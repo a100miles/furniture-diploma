@@ -27,6 +27,20 @@ OTHER = {"other": ("kitchen", "kitchens", "кухн*", "ас үй", "kids", "kid
 ACTIVITIES = {"tv": ("tv", "television", "тв", "телевизор*", "теледидар"),
               "work": ("work", "working", "desk", "работ*", "жұмыс")}
 
+# Broad on purpose: any of these words means the user may have named a piece, so the model's list stands.
+PIECES = {"piece": (
+    "sofa*", "couch*", "settee*", "divan*", "armchair*", "chair*", "seat*", "seating", "table*", "desk*", "bookshelf",
+    "bookshelves", "bookcase*", "shelf", "shelves", "shelving", "rack*", "bed", "beds", "wardrobe*", "closet*", "cabinet*",
+    "dresser*", "nightstand*", "stand", "stands", "storage", "диван*", "кушетк*", "тахт*", "софа", "софу", "софы", "кресл*",
+    "кресел", "стул*", "стуль*", "стол*", "стеллаж*", "полк*", "полок", "шкаф*", "гардероб*", "кроват*", "тумб*", "тумбочк*",
+    "комод*", "хранен*", "мягкая мебель", "мягкую мебель", "мягкой мебели", "орындық", "орындықтар", "үстел", "үстелі",
+    "төсек", "кереует", "сөре", "сөресі", "шкафы")}
+POSITIONS = {"position": (
+    "near", "by", "beside", "next", "against", "opposite", "facing", "front", "behind", "under", "between", "left", "right",
+    "wall*", "window*", "corner*", "center", "centre", "middle", "door*", "у", "возле", "около", "рядом", "напротив", "против",
+    "перед", "за", "под", "между", "слева", "справа", "лев*", "прав*", "стен*", "окн*", "окон", "угол", "угл*", "центр*",
+    "посередин*", "двер*", "жанында", "қасында", "қарсы", "терезе", "қабырға", "бұрыш", "ортасында")}
+
 
 class Designer(Protocol):
     def available(self) -> bool: ...
@@ -52,9 +66,28 @@ class Core:
             raise Unavailable("The room designer is not running. Start core/cmd/server.") from exc
 
 
+def words(request: Request) -> str:
+    return " ".join(filter(None, [request.query, request.previous_query]))
+
+
+def as_said(request: Request, intent: Intent) -> Intent:
+    """For a named room, drop the pieces and positions that only the model came up with.
+
+    Qwen can answer "a cosy living room up to 800 000 tenge" with a sofa and a coffee table, and read
+    "for watching TV" as the position "near TV". Either would keep the whole room from being furnished.
+    """
+    said = words(request)
+    if not purpose(request, intent) or find(PIECES, said):
+        return intent
+    spatial = intent.spatial
+    if not find(POSITIONS, said):
+        spatial = [s for s in spatial if not find(ACTIVITIES, s)]
+    return intent.model_copy(update={"needs": [], "spatial": spatial})
+
+
 def purpose(request: Request, intent: Intent) -> str | None:
     """The single supported room the user names, in their words first."""
-    said = " ".join(filter(None, [request.query, request.previous_query]))
+    said = words(request)
     if find(OTHER, said):
         return None
     for text in (said, intent.room_type):
@@ -94,7 +127,7 @@ def furnish(request: Request, room: str, index: Index, designer: Designer, remai
     candidates = tastes(request, index, remaining, limit)
     if not candidates:
         return []
-    said = " ".join(filter(None, [request.query, request.previous_query]))
+    said = words(request)
     body = dict(
         room=request.room.model_dump(mode="json"), purpose=room, activities=find(ACTIVITIES, said),
         budget_kzt=remaining, taste=scale(candidates),

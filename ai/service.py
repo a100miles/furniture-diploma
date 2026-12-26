@@ -11,7 +11,7 @@ import math
 import re
 
 from .config import Settings
-from .designer import STORE, Designer, furnish, purpose
+from .designer import STORE, Designer, as_said, furnish, purpose
 from .geometry import anchor, as_placed, existing_problems, order, place, solve_set, verify
 from .index import Index, Unavailable
 from .lexicon import RUSSIAN
@@ -285,6 +285,8 @@ def recommend(request: Request, index: Index, provider: Provider, cfg: Settings,
     if not count:
         raise Unavailable(f"No {cfg.source} catalogue is indexed. Import an authorized snapshot first.")
     intent = extract(provider, request)
+    if designer is not None and cfg.source == STORE and not request.category:
+        intent = as_said(request, intent)
     left = max(0, request.budget - sum(i.price_kzt for i in request.existing))
     budget, remaining, note = budget_limit(request, intent, left)
     response = Response(source=cfg.source, intent=intent, budget_kzt=budget, remaining_kzt=remaining,
