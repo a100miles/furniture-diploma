@@ -4,7 +4,6 @@
   gap: 8px;
 }
 .estimate-open { border-radius: 999px; border: 0; padding: 9px; justify-content: center; color: var(--accent); font-weight: 500; }
-.estimate-open:hover { background: var(--wash); }
 .planner dialog.estimate {
   margin: auto;
   width: min(570px, 96vw);

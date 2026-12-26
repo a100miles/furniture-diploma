@@ -1,4 +1,4 @@
-"""ProcTHOR fetch, spacing statistics and the solver prior. No network."""
+"""ProcTHOR fetch and spacing statistics. No network."""
 import gzip
 import hashlib
 import json
@@ -8,8 +8,6 @@ import pytest
 
 from ai import layout_stats
 from ai.fetch_procthor import blob, fetch, pointer
-from ai.geometry import anchor, as_placed, place
-from ai.schemas import Product, Room
 
 from .conftest import write_procthor
 
@@ -99,63 +97,23 @@ def test_build_detects_angle_convention_and_load_filters(tmp_path):
     assert m["coffee_table_gap"]["n"] == 40 and m["coffee_table_gap"]["median"] == pytest.approx(.2)
     assert m["tv_sofa_distance"]["median"] == pytest.approx(3.0)
     assert m["nightstand_bed_gap"]["median"] == pytest.approx(.1)
-    path = tmp_path / "stats.json"
-    path.write_text(json.dumps(report), encoding="utf8")
-    loaded = layout_stats.load(path)
-    assert set(loaded) == {"coffee_table_gap", "tv_sofa_distance", "nightstand_bed_gap"}  # no armchairs
-    report["measures"]["coffee_table_gap"]["n"] = 5
-    report["measures"]["nightstand_bed_gap"]["median"] = -.05
-    path.write_text(json.dumps(report), encoding="utf8")
-    loaded = layout_stats.load(path)
-    assert "coffee_table_gap" not in loaded and loaded["nightstand_bed_gap"]["target"] == 0
-    assert layout_stats.load(tmp_path / "missing.json") == {}
+
+
+def test_build_reads_designers_rooms(tmp_path):
+    def piece(category, x, z, rotation, w, d):
+        return dict(category=category, x=x, z=z, rotation=rotation, width=w, depth=d, height=.5)
+    row = dict(kind="living room", pieces=[piece("sofa", 2, .45, 0, 2, .9), piece("coffee_table", 2, 1.5, 0, 1, .6),
+                                           piece("tv_stand", 2, 3.2, 180, 1.6, .4)])
+    path = tmp_path / "train.jsonl"
+    path.write_text((json.dumps(row) + "\n") * 5, encoding="utf8")
+    report = layout_stats.build(path)
+    assert report["angle_sign"] == 1 and report["split"] == "train" and report["rooms"] == {"living room": 5}
+    assert report["measures"]["coffee_table_gap"]["median"] == pytest.approx(.3)
+    assert report["measures"]["tv_sofa_distance"]["median"] == pytest.approx(2.75)
 
 
 def test_committed_statistics_keep_provenance():
     data = json.loads(layout_stats.PATH.read_text(encoding="utf8"))
-    assert data["revision"] and "Apache-2.0" in data["license"] and sum(data["rooms"].values()) > 30000
-    # Coffee tables and armchairs are rare in ProcTHOR: those measures keep the prototype constants.
-    assert set(layout_stats.load()) == {"tv_sofa_distance", "nightstand_bed_gap"}
-
-
-ROOM = Room(width=5, length=4, height=2.7)
-
-
-def product(category, width, depth, height, key):
-    return Product(id=f"market_kz:{key}", source="market_kz", external_id=key, category=category, name=key,
-                   price_kzt=1000, width=width, depth=depth, height=height, url=f"https://market.kz/test/{key}",
-                   collected_at="2026-12-01T10:00:00Z")
-
-
-def gap(stats):
-    sofa_product, table_product = product("sofa", 2.0, .9, .85, "S"), product("coffee_table", 1.0, .6, .45, "T")
-    sofa = as_placed(sofa_product, place(ROOM, sofa_product, [], [], stats))
-    table = place(ROOM, table_product, [anchor(sofa)], [], stats)
-    along = abs(table.z - sofa.z) if sofa.rotation in (0, 180) else abs(table.x - sofa.x)
-    return along - .45 - .3, table
-
-
-def test_spacing_prior_moves_the_table_to_the_observed_gap():
-    stats = {"coffee_table_gap": dict(n=100, median=.25, target=.25, p25=.15, p75=.35)}
-    prototype, _ = gap({})
-    observed, table = gap(stats)
-    assert prototype == pytest.approx(.45, abs=.06)
-    assert observed == pytest.approx(.25, abs=.06)
-    assert "ProcTHOR: median 0.25 m" in table.relationships[0] and "100 pairs" in table.relationships[0]
-    assert table.validation == "validated"
-
-
-def test_prior_is_zero_when_the_data_agrees_with_the_prototype():
-    """The prior swaps constants only: equal targets give exactly the prototype layout."""
-    from ai.geometry import PRIORS
-    same = {m: dict(n=100, median=c, target=c, p25=c, p75=c) for m, _, _, c in PRIORS.values()}
-    pieces = [product("sofa", 2.2, .95, .85, "1"), product("coffee_table", 1.1, .6, .45, "2"),
-              product("armchair", .8, .8, .85, "3"), product("tv_stand", 1.6, .4, .5, "4"),
-              product("bed", 1.6, 2.0, .9, "5"), product("nightstand", .45, .4, .5, "6")]
-    def layout(stats):
-        placed = []
-        for piece in pieces:
-            spot = place(Room(width=7, length=6, height=2.7), piece, [anchor(p) for p in placed], [], stats)
-            placed.append(as_placed(piece, spot))
-        return [(p.x, p.z, p.rotation) for p in placed]
-    assert layout(same) == layout({})
+    assert data["revision"] and "CC BY-NC 4.0" in data["license"] and data["split"] == "train"
+    # Designers' rooms have what ProcTHOR lacks: enough coffee tables and armchairs.
+    assert all(m["n"] > 1000 for m in data["measures"].values())

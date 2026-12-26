@@ -1,37 +1,20 @@
 package main
 
-import (
-	"net/http"
-	"net/http/httptest"
-	"strings"
-	"testing"
+import "testing"
 
-	"github.com/a100miles/furniture-diploma/core/internal/designer/kb"
-	"github.com/a100miles/furniture-diploma/core/internal/designer/planner"
-)
-
-func TestRoutes(t *testing.T) {
-	k, err := kb.Default()
+func TestBuildWithCommittedData(t *testing.T) {
+	const enriched = "../../../pipeline/data/mebel_kz.enriched.json"
+	s, err := build(enriched, "../../../pipeline/data/mebel_kz.json", "http://127.0.0.1:8001", " http://a.test, ")
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := routes(planner.New(k, nil))
-	const room = `"room":{"width":4,"length":3,"height":2.7}`
-	for _, tc := range []struct {
-		method, path, body string
-		status             int
-		want               string
-	}{
-		{"GET", "/v1/health", "", http.StatusOK, `"products":0`},
-		{"POST", "/v1/designs", `{` + room + `,"purpose":"office","budget_kzt":500000}`, http.StatusOK, `"designs":[]`},
-		{"POST", "/v1/designs", `{` + room + `,"purpose":"garage","budget_kzt":500000}`, http.StatusUnprocessableEntity, "garage"},
-		{"POST", "/v1/designs", `{"rooms":1}`, http.StatusBadRequest, "rooms"},
-		{"GET", "/v1/designs", "", http.StatusMethodNotAllowed, ""},
-	} {
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body)))
-		if w.Code != tc.status || !strings.Contains(w.Body.String(), tc.want) {
-			t.Errorf("%s %s %s: got %d %s", tc.method, tc.path, tc.body, w.Code, w.Body)
-		}
+	if s.Designer.Products() == 0 || s.Shop.Len() < 1000 || s.AI == nil || len(s.Origins) != 1 {
+		t.Errorf("got %d designer and %d shop products, AI %v, origins %q", s.Designer.Products(), s.Shop.Len(), s.AI, s.Origins)
+	}
+	if s, err = build(enriched, "demo", "off", ""); err != nil || s.Shop.Len() != 25 || s.AI != nil {
+		t.Errorf("demo: %v", err)
+	}
+	if _, err = build(enriched, "missing.json", "off", ""); err == nil {
+		t.Error("a missing catalogue must stop the server")
 	}
 }

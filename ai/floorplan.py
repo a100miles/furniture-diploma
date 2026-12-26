@@ -1,11 +1,14 @@
-"""Floor plan recognition with a DeepFloorplan CNN, then deterministic geometry.
+"""Floor plan recognition with a CNN, then deterministic geometry.
 
-The CNN labels every pixel: wall, opening (door or window, one class) and room type. Everything
-after that is plain code: rooms are enclosed free space, openings are attached to the nearest
-room edge, and metric scale is estimated from interior door widths. The scale is a suggestion the
-user confirms; the CNN itself knows nothing about metres.
+Our network (ai/training/net.py) labels every pixel as wall, door, window and room type, and
+estimates how many metres one pixel covers. Everything after that is plain code: rooms are enclosed
+free space and openings are attached to the nearest room edge. The scale comes from what is printed
+on the plan when that agrees with the drawing (room sizes, areas, dimension lines), else from the
+network. It is a suggestion the user confirms.
 
-Model: zcemycl/TF2DeepFloorplan (GPL-3.0), converted by ai/convert_floorplan.py.
+Without our weights the older DeepFloorplan model is used: zcemycl/TF2DeepFloorplan (GPL-3.0),
+converted by ai/convert_floorplan.py. It knows nothing about metres, so its fallback scale assumes
+common door widths and room areas.
 """
 import base64
 import binascii
@@ -13,6 +16,7 @@ import io
 import math
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
@@ -21,8 +25,8 @@ from .index import Unavailable
 from .schemas import FloorPlanAnalysis, PlanOpening, PlanRoom, PlanScale
 
 SIZE = 512
-# Room channels of the model (6-8 unused in training).
-ROOM_TYPES = {1: "closet", 2: "bathroom", 3: "living", 4: "bedroom", 5: "hall", 6: "balcony"}
+# Room channels. DeepFloorplan never uses the last two.
+ROOM_TYPES = {1: "closet", 2: "bathroom", 3: "living", 4: "bedroom", 5: "hall", 6: "balcony", 7: "kitchen", 8: "room"}
 WALL, OPENING = 2, 1
 # Nominal clear width of an interior door, frame included, used only to suggest a scale.
 DOOR_M = 0.85
@@ -34,15 +38,26 @@ MAX_PIXELS = 40_000_000
 MAX_BYTES = 15 * 1024 ** 2
 
 
+class Reading(NamedTuple):
+    """What a model sees in one SIZE x SIZE view of a plan."""
+    rooms: np.ndarray  # keys of ROOM_TYPES, 0 outside
+    boundary: np.ndarray  # WALL, OPENING or 0
+    doors: np.ndarray | None = None  # which openings are doors, if the model can tell
+    scale: float | None = None  # metres per pixel of this view
+    spread: float = 0.  # typical error of log(scale), as the model judges it
+
+
 class Segmenter:
-    """ONNX Runtime session for the converted model. Input in 0..1, NHWC."""
+    """ONNX Runtime session for DeepFloorplan. Input in 0..1, NHWC, stretched to a square."""
     name = "DeepFloorplan VGG16 (TF2DeepFloorplan, R3D)"
+    padded = False
+    missing = "The floor plan model is not installed. See docs/ai-service.md."
 
     def __init__(self, path: Path):
         import onnxruntime as ort
 
         if not path.exists():
-            raise Unavailable("The floor plan model is not installed. Run ai/convert_floorplan.py.")
+            raise Unavailable(self.missing)
         try:
             opts = ort.SessionOptions()
             opts.log_severity_level = 3
@@ -57,7 +72,28 @@ class Segmenter:
             rooms, boundary = self.session.run(["rooms", "boundary"], {"image": pixels[None]})
         except Exception as exc:
             raise Unavailable("Floor plan inference failed.") from exc
-        return rooms[0].argmax(-1), boundary[0].argmax(-1)
+        return Reading(rooms[0].argmax(-1), boundary[0].argmax(-1))
+
+
+class PlanNet(Segmenter):
+    """Our network, exported by ai/training/export_plans.py. The view keeps the plan's proportions."""
+    name = "aula PlanNet (ResNet-34 U-Net; ResPlan, SpatialLM, CubiCasa5K)"
+    padded = True
+
+    def __call__(self, pixels: np.ndarray) -> Reading:
+        try:
+            boundary, rooms, scale = self.session.run(["boundary", "rooms", "scale"],
+                                                      {"image": pixels.transpose(2, 0, 1)[None]})
+        except Exception as exc:
+            raise Unavailable("Floor plan inference failed.") from exc
+        parts = boundary[0].argmax(0)  # background, door, window, wall
+        return Reading(rooms[0].argmax(0), np.array([0, OPENING, OPENING, WALL])[parts], parts == 1,
+                       math.exp(scale[0, 0]), math.exp(scale[0, 1]))
+
+
+def load_segmenter(data: Path) -> Segmenter:
+    own = data / "plan" / "plan_net.onnx"
+    return PlanNet(own) if own.exists() else Segmenter(data / "dfp" / "floorplan.onnx")
 
 
 class Reader:
@@ -112,11 +148,23 @@ def decode(data: str):
     return Image.alpha_composite(white, image).convert("RGB")
 
 
-def prepare(image) -> np.ndarray:
-    """Stretch to the model's square input, as in training."""
+def prepare(image, padded=False) -> tuple[np.ndarray, float, float]:
+    """The model's square view, and how many image pixels one of its pixels covers along x and y.
+
+    padded: keep the proportions and fill the right or bottom with the page colour. Else stretch."""
     from PIL import Image
 
-    return np.asarray(image.resize((SIZE, SIZE), Image.BILINEAR), np.float32) / 255
+    if not padded:
+        view = np.asarray(image.resize((SIZE, SIZE), Image.BILINEAR), np.float32) / 255
+        return view, image.width / SIZE, image.height / SIZE
+    step = max(image.size) / SIZE
+    w, h = max(1, round(image.width / step)), max(1, round(image.height / step))
+    small = np.asarray(image.resize((w, h), Image.BOX if step > 1 else Image.BILINEAR), np.float32) / 255
+    edge = np.concatenate([small[0], small[-1], small[:, 0], small[:, -1]])
+    view = np.empty((SIZE, SIZE, 3), np.float32)
+    view[:] = np.median(edge, axis=0)
+    view[:h, :w] = small
+    return view, step, step
 
 
 @dataclass
@@ -157,6 +205,7 @@ class Gap:
     horizontal: bool
     bridged: bool  # a break between collinear wall runs, the way doorways are drawn
     interior: bool = False  # rooms on both sides
+    door: bool | None = None  # what the model calls it, if it can tell doors from windows
 
     @property
     def span(self):
@@ -232,14 +281,70 @@ def bridge(barrier: np.ndarray, thickness: int) -> tuple[np.ndarray, list[Gap]]:
     return closed, gaps
 
 
-def segment_rooms(room_map: np.ndarray, boundary: np.ndarray, thickness: int):
+BREAK_M = 1.  # the widest unmarked break in a wall that still separates two rooms
+
+
+def enclose(reading: Reading, boundary: np.ndarray, thickness: int) -> tuple[np.ndarray, list[Gap]]:
+    """Walls and openings as one barrier around every room, and the breaks closed for it.
+
+    A model that marks doors leaves few breaks. Wider ones are corridors and open plans, so only
+    narrow breaks are closed. On 60 real validation plans that raised the share of enclosed areas
+    that are rooms from 50% to 77%, and found as many rooms."""
+    from scipy import ndimage
+
+    size = 5 if reading.doors is None else 7
+    barrier = ndimage.binary_opening(boundary > 0, structure=np.ones((2, 2)))
+    barrier = ndimage.binary_closing(barrier, structure=np.ones((size, size)))
+    closed, gaps = bridge(barrier, thickness)
+    if reading.doors is None or not reading.scale:
+        return closed, gaps
+    gaps = [g for g in gaps if g.span * reading.scale <= BREAK_M]
+    for g in gaps:
+        barrier[g.y0:g.y1, g.x0:g.x1] = True
+    return barrier, gaps
+
+
+def model_openings(reading: Reading, walls: np.ndarray, thickness: int) -> list[Gap]:
+    """Doors and windows as the model marks them, cut to the thickness of the wall they are in."""
+    from scipy import ndimage
+
+    found = []
+    for door in (True, False):
+        mask = (reading.boundary == OPENING) & (reading.doors == door)
+        comps, _ = ndimage.label(ndimage.binary_closing(mask, np.ones((5, 5))))
+        for ys, xs in filter(None, ndimage.find_objects(comps)):
+            x0, y0, x1, y1 = xs.start, ys.start, xs.stop, ys.stop
+            w, h = x1 - x0, y1 - y0
+            if max(w, h) < 5:
+                continue
+            horizontal = w >= h
+            if max(w, h) < 1.5 * min(w, h):  # nearly square: the walls beside it tell the direction
+                beside = [walls[y0:y1, max(0, x0 - 3):x0], walls[y0:y1, x1:x1 + 3]]
+                above = [walls[max(0, y0 - 3):y0, x0:x1], walls[y1:y1 + 3, x0:x1]]
+                a, b = (sum(float(p.mean()) for p in side if p.size) for side in (beside, above))
+                horizontal = a > b if a != b else horizontal
+            grid = walls if horizontal else walls.T
+            (a0, a1), (c0, c1) = ((x0, x1), (y0, y1)) if horizontal else ((y0, y1), (x0, x1))
+            ends = []
+            for strip in (grid[:, max(0, a0 - 3):a0], grid[:, a1:a1 + 3]):
+                starts, stops = runs(strip.any(1)) if strip.size else ([], [])
+                for s, e in zip(starts, stops):
+                    # A perpendicular wall shows as a long run and says nothing about this one.
+                    if s < c1 and e > c0 and e - s <= 2 * thickness + 2:
+                        ends.append((int(s), int(e)))
+            if ends:
+                c0, c1 = (round(float(np.mean(v))) for v in zip(*ends))
+            found.append(Gap(a0, c0, a1, c1, True, False, door=door) if horizontal
+                         else Gap(c0, a0, c1, a1, False, False, door=door))
+    return found
+
+
+def segment_rooms(reading: Reading, thickness: int):
     """Enclosed free regions the model labels as a room, largest first, and the doorways closed."""
     from scipy import ndimage
 
-    # Smooth ragged wall edges so their small notches are not taken for doorways.
-    barrier = ndimage.binary_opening(boundary > 0, structure=np.ones((2, 2)))
-    barrier = ndimage.binary_closing(barrier, structure=np.ones((5, 5)))
-    barrier, doorways = bridge(barrier, thickness)
+    room_map = reading.rooms
+    barrier, doorways = enclose(reading, reading.boundary, thickness)
     labels, _ = ndimage.label(~barrier)
     edge = set(np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))) - {0}
     found = []
@@ -262,19 +367,22 @@ def segment_rooms(room_map: np.ndarray, boundary: np.ndarray, thickness: int):
             inner = largest_rectangle(mask)
             rect = Box(inner.x0 + bbox.x0, inner.y0 + bbox.y0, inner.x1 + bbox.x0, inner.y1 + bbox.y0)
         found.append(dict(index=index, kind=ROOM_TYPES.get(kind, "room"), rect=rect, fill=fill, area=area))
-    return sorted(found, key=lambda r: -r["area"]), labels, doorways
+    return sorted(found, key=lambda r: -r["area"]), labels, doorways, barrier
 
 
-def windows(boundary: np.ndarray) -> list[Gap]:
-    """Components of the model's opening class. On these plans they are mostly windows."""
+def marked(boundary: np.ndarray, doors: np.ndarray | None = None) -> list[Gap]:
+    """Openings the model marks. DeepFloorplan has one class for them, mostly used for windows."""
     from scipy import ndimage
 
-    comps, _ = ndimage.label(boundary == OPENING, structure=np.ones((3, 3)))
+    opening = boundary == OPENING
+    parts = [(None, opening)] if doors is None else [(True, opening & doors), (False, opening & ~doors)]
     found = []
-    for ys, xs in filter(None, ndimage.find_objects(comps)):
-        w, h = xs.stop - xs.start, ys.stop - ys.start
-        if max(w, h) >= 6:
-            found.append(Gap(xs.start, ys.start, xs.stop, ys.stop, w >= h, False))
+    for door, mask in parts:
+        comps, _ = ndimage.label(mask, structure=np.ones((3, 3)))
+        for ys, xs in filter(None, ndimage.find_objects(comps)):
+            w, h = xs.stop - xs.start, ys.stop - ys.start
+            if max(w, h) >= 6:
+                found.append(Gap(xs.start, ys.start, xs.stop, ys.stop, w >= h, False, door=door))
     return found
 
 
@@ -321,6 +429,75 @@ def estimate_scale(gaps: list[Gap], rooms: list[dict], sx: float, sy: float) -> 
                          basis=f"{reason}, so typical room areas were used. Measure one wall.")
     return PlanScale(metres_per_pixel=None, doors_used=0, confidence="none",
                      basis="No interior doors were found. Enter the room width.")
+
+
+def drawn_scale(reading: Reading, sx: float) -> PlanScale | None:
+    """The network's own estimate, for views that keep the proportions."""
+    if not reading.scale:
+        return None
+    # The model's Laplace spread is about its median error; calibrated on held-out plans.
+    return PlanScale(metres_per_pixel=reading.scale / sx, source="learned", doors_used=0,
+                     confidence="medium" if reading.spread < .08 else "low",
+                     basis="Estimated from the drawing itself by the network trained on plans of known size. Measure one wall.")
+
+
+# How far a scale read from the plan may be from the network's estimate, as a ratio. A larger
+# difference means the numbers were misread or belong to something else.
+DOUBT = 1.4
+
+
+def plausible(mpp: float, guess: float | None) -> bool:
+    return not guess or max(mpp, guess) / min(mpp, guess) <= DOUBT
+
+
+def whole_floor(mask: np.ndarray, boundary: np.ndarray) -> np.ndarray:
+    """A room up to its walls: closing gaps in the walls also covers the floor next to them."""
+    from scipy import ndimage
+
+    return ndimage.binary_dilation(mask, iterations=2) & (boundary == 0)
+
+
+def storeys(barrier: np.ndarray, thickness: int) -> list[np.ndarray]:
+    """Every separate outline on the sheet, filled up to the inner face of its outer walls."""
+    from scipy import ndimage
+
+    outlines, count = ndimage.label(barrier, structure=np.ones((3, 3)))
+    found = []
+    for index in range(1, count + 1):
+        outline = outlines == index
+        floor = ndimage.binary_fill_holes(outline) & ~outline
+        if floor.sum() >= SIZE * SIZE * .02:
+            # Closing the floors over the walls between rooms leaves the outer walls out.
+            size = 2 * thickness + 1
+            found.append(ndimage.binary_closing(floor, np.ones((size, size))) | floor)
+    return found
+
+
+def printed_scale(lines, floors: list[np.ndarray], boxes, sx: float, sy: float, guess: float | None,
+                  outlines: list[np.ndarray] = ()) -> PlanScale | None:
+    """The scale from printed areas or dimension lines. guess is the network's estimate, which tells
+    a plausible reading from a chance agreement of numbers. outlines are the drawn storeys."""
+    areas = [(value, sure, x / sx, y / sy) for value, sure, x, y in dimensions.areas(lines)]
+    found = dimensions.area_scale(areas, floors, guess and guess * sx)
+    if found:
+        mpp, count = found
+        return PlanScale(metres_per_pixel=mpp / math.sqrt(sx * sy), source="printed", labels_used=count, doors_used=0,
+                         confidence="high" if count >= 3 else "medium",
+                         basis=f"Scale based on the printed areas of {count} room{'s' if count != 1 else ''}.")
+    if guess and abs(sx - sy) < 1e-6:
+        chains = [(value, x / sx, y / sy) for value, x, y in dimensions.lengths(lines)]
+        found = dimensions.length_scale(chains, boxes, guess * sx)
+        if found:
+            mpp, count = found
+            return PlanScale(metres_per_pixel=mpp / sx, source="printed", labels_used=count, doors_used=0,
+                             confidence="high" if count >= 4 else "medium", basis=f"Scale based on {count} printed dimensions.")
+        found = dimensions.total_scale(areas, outlines, guess * sx)
+        if found:
+            mpp, count = found
+            return PlanScale(metres_per_pixel=mpp / sx, source="printed", labels_used=count, doors_used=0,
+                             confidence="high" if count >= 2 else "medium",
+                             basis="Scale based on the total floor area printed on the plan.")
+    return None
 
 
 def attach(rect: Box, gap: Gap, tolerance: int):
@@ -382,20 +559,28 @@ def printed_sizes(lines, rooms: list[dict], labels: np.ndarray, sx: float, sy: f
 def analyze(image, segmenter, reader=None) -> FloorPlanAnalysis:
     """Coordinates in the response are pixels of the image as sent. reader is optional OCR."""
     width, height = image.size
-    sx, sy = width / SIZE, height / SIZE
-    room_map, boundary = segmenter(prepare(image))
+    pixels, sx, sy = prepare(image, getattr(segmenter, "padded", False))
+    reading = Reading(*segmenter(pixels))
+    room_map, boundary = reading.rooms, reading.boundary
     thickness = wall_thickness(boundary == WALL)
-    rooms, labels, doorways = segment_rooms(room_map, boundary, thickness)
-    gaps = doorways + windows(boundary)
+    rooms, labels, doorways, closed = segment_rooms(reading, thickness)
+    gaps = doorways + marked(boundary, reading.doors)
     for gap in gaps:
         gap.interior = sides(gap, room_map, thickness + 6)
-    scale = estimate_scale(gaps, rooms, sx, sy)
+    learned = drawn_scale(reading, sx)
+    scale = learned or estimate_scale(gaps, rooms, sx, sy)
     printed, notes = {}, []
     if reader:
         try:
-            printed = printed_sizes(reader(image), rooms, labels, sx, sy)
+            lines = reader(image)
+            printed = {k: f for k, f in printed_sizes(lines, rooms, labels, sx, sy).items()
+                       if plausible(f.mpp, learned and learned.metres_per_pixel)}
+            if not printed:
+                from .apartment import wall_boxes
+                scale = printed_scale(lines, [whole_floor(labels == r["index"], boundary) for r in rooms], wall_boxes(boundary == WALL, thickness), sx, sy,
+                                      learned and learned.metres_per_pixel, storeys(closed, thickness)) or scale
         except Unavailable as exc:
-            notes.append(f"{exc} Sizes come from doorways and room areas.")
+            notes.append(f"{exc} Sizes are estimated from the drawing.")
     if printed:
         fits = list(printed.values())
         metric = [f for f in fits if f.label.metric] or fits
@@ -418,7 +603,7 @@ def analyze(image, segmenter, reader=None) -> FloorPlanAnalysis:
             if hit:
                 wall, centre, span = hit
                 # Doorways are breaks in the wall line; opening-class pixels on an outer wall are windows.
-                kind = "door" if gap.bridged or gap.interior else "window"
+                kind = "door" if gap.door or gap.door is None and (gap.bridged or gap.interior) else "window"
                 openings.append(PlanOpening(kind=kind, wall=wall, centre=round(centre, 4), span=round(span, 4)))
         openings = tidy(openings, sides_m)
         metres = (lambda v: round(v * mpp, 2)) if mpp else (lambda v: None)
@@ -431,7 +616,7 @@ def analyze(image, segmenter, reader=None) -> FloorPlanAnalysis:
     if mpp and scale.source != "printed" and not all(
             1 <= r.width_m <= 50 and 1 <= r.length_m <= 50 for r in result.rooms[:3]):
         result.scale = PlanScale(metres_per_pixel=None, doors_used=scale.doors_used, confidence="none",
-                                 basis="The doorway-based scale gave implausible room sizes. Enter the room width.")
+                                 basis="The estimated scale gave implausible room sizes. Enter the room width.")
         for r in result.rooms:
             r.width_m = r.length_m = None
     if not result.rooms:
@@ -442,7 +627,7 @@ def analyze(image, segmenter, reader=None) -> FloorPlanAnalysis:
     if result.scale.source == "printed":
         result.warnings.append("Sizes were read from text on the plan. Check them against the drawing.")
     elif result.scale.metres_per_pixel:
-        result.warnings.append("Sizes are estimated from doorway widths or room areas. Check them with a tape measure.")
+        result.warnings.append("Sizes are estimated from the drawing. Check them with a tape measure.")
     if any(r.openings for r in result.rooms):
         result.warnings.append("Doors and windows are guessed from the drawing. Check each one.")
     return result

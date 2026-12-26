@@ -16,22 +16,34 @@ Arca is a **distributed web application** with three runtime services and a data
 - **Interaction:** REST/JSON over HTTPS between client and core API; internal REST/JSON between core API and ML service (see `technology-comparison.md` §5).
 - **Infrastructure:** Docker Compose for all services, GitHub Actions CI, demo stand.
 
-### Prototype vs. target architecture
+### What runs today
 
-The pre-defense 1 prototype (`backend/`, `frontend/`) deliberately runs as **one Python service** so that the recommendation and layout ideas could be tried end to end before the services are split:
+The Go core in [`core/`](../core) is the single public address (`:8080`). Python is used only where a model needs it.
 
-| Prototype module (`backend/app/`) | Target location |
-|-----------------------------------|-----------------|
-| `recommender.py` | ML service (rule-based scorer becomes the baseline + feature set for the CLIP ranker) |
-| `layout.py`, `geometry.py` | Core API layout module (Go) — DIP-15, DIP-19 |
-| `catalog.py`, `data/catalog.json` | Core API catalogue service + PostgreSQL, filled by the parsers — DIP-25, DIP-26 |
-| project endpoints in `main.py` | Core API projects service + PostgreSQL — DIP-17 |
+```
+Browser ──► Go core :8080 ──► Python AI service :8001   (Qwen, embeddings, floor plan CNN)
+                 ▲                      │
+                 └── places and checks ─┘
+```
 
-The REST contract of the prototype (`/api/catalog`, `/api/recommendations`, `/api/layout`, `/api/validate`, `/api/projects`) is kept, so the web client does not change when the backend is replaced.
+| Go package | Responsibility |
+|------------|----------------|
+| `core/cmd/server` | Starts the API; settings from flags or `AULA_*` variables |
+| `core/internal/api` | HTTP handlers, input checks, CORS, forwarding to the AI service |
+| `core/internal/arrange` | Layout: legal positions, beam search, placement model, rules, validation |
+| `core/internal/shop` | Catalogue, filters and rule-based recommendations behind `/api` |
+| `core/internal/designer` | Chooses and places the furniture of a whole room (DIP-19) |
+| `core/cmd/layoutmodel` | Writes training examples and measures the placement model |
+
+If the AI service is down, the core still serves layouts, checks, designs and the `/api` catalogue, and `/v1/health` says what is missing.
+
+The Python prototype in `backend/` is no longer needed to run the product. It stays in the repository because the figures in the documentation were measured with it. On 143 random requests the Go `/api` gave the same answers; three differed by 1 ₸ in the rounding of an explanation text.
+
+Still open from the target: users and PostgreSQL storage (projects are in memory, DIP-17), an OpenAPI file, and CLIP embeddings (DIP-28).
 
 ### AI service (DIP-29)
 
-[`ai/`](../ai) is the first part of the Python ML service: a **domain-specialized, retrieval-augmented Qwen system** (Qwen3-4B-Instruct-2507, run locally through llama.cpp, not fine-tuned). Qwen extracts intent from English and Russian requests and selects which verified facts explain each offer. Retrieval uses multilingual E5 embeddings over four collections: design guidance, spatial relations, shopping dialogues and the catalogue. Prices, dimensions, links and placements come only from the indexed catalogue and from deterministic geometry that reuses `backend/app/geometry.py` and `layout.py` (ADR-3). Layout patterns and two spacing statistics come from ProcTHOR-10K (procedurally generated houses, Apache-2.0); the planner's generic 3D models come from Amazon Berkeley Objects (CC BY 4.0). The MVP planner calls it directly through `/v1/*` endpoints until the Go core API proxies them. Details, data sources, status and limitations: [ai-service.md](ai-service.md).
+[`ai/`](../ai) is the first part of the Python ML service: a **domain-specialized, retrieval-augmented Qwen system** (Qwen3-4B-Instruct-2507, run locally through llama.cpp, not fine-tuned). Qwen extracts intent from English and Russian requests and selects which verified facts explain each offer. Retrieval uses multilingual E5 embeddings over four collections: design guidance, spatial relations, shopping dialogues and the catalogue. Prices, dimensions, links and placements come only from the indexed catalogue and from the Go layout module (ADR-3). Its placement model and spacings are learned from rooms laid out by interior designers (SpatialLM-Dataset, CC BY-NC 4.0); the planner's generic 3D models come from Amazon Berkeley Objects (CC BY 4.0). The planner reaches it through the Go core. Details, data sources, status and limitations: [ai-service.md](ai-service.md).
 
 ## 2. System context
 
@@ -88,13 +100,13 @@ The REST contract of the prototype (`/api/catalog`, `/api/recommendations`, `/ap
 | 3D Room Editor | Room, doors/windows, drag/rotate, wall snapping, top-down and free camera, invalid highlight | Muzaffar | `frontend/src/components/Scene.tsx` |
 | Asset loader | GLB + Draco, LOD, parametric models from dimensions | Muzaffar | parametric shapes from dimensions (`model.ts`); generic CC0 glTF per category scaled to catalogue size (`generic.ts`, `npm run models`) |
 | State store / API client | Room, placed items, selection; typed REST calls | Muzaffar | `frontend/src/App.tsx`, `src/lib/api.ts`, `src/lib/geometry.ts` |
-| HTTP adapter | REST handlers, auth, OpenAPI contract | Sultanbek | `backend/app/main.py` |
-| Catalogue service | Search and filters over PostgreSQL (+ Redis cache) | Sultanbek | `backend/app/catalog.py` |
-| Projects service | Users, rooms, projects, placements | Sultanbek | in-memory store in `main.py` |
-| Layout module | Collision checks (AABB/OBB), walkways, doors, windows; constraint-based auto-layout | Sultanbek | `backend/app/geometry.py`, `layout.py` |
-| Recommendation port | Calls the ML service; baseline fallback | Sultanbek | — |
+| HTTP adapter | REST handlers, auth, OpenAPI contract | Sultanbek | `core/internal/api` |
+| Catalogue service | Search and filters over PostgreSQL (+ Redis cache) | Sultanbek | `core/internal/shop` (JSON snapshot) |
+| Projects service | Users, rooms, projects, placements | Sultanbek | in-memory store in `core/internal/api/shop.go` |
+| Layout module | Collision checks (AABB/OBB), walkways, doors, windows; constraint-based auto-layout | Sultanbek | `core/internal/arrange` |
+| Recommendation port | Calls the ML service | Sultanbek | `core/internal/api/ai.go` |
 | Catalogue pipeline | Store parsers, normalisation, deduplication | Sultanbek | `pipeline/catalog_pipeline/` (mebel.kz parser) |
-| ML API / Ranker | Ranking under room, budget and chosen-furniture constraints; explanations | Tamerlan | `backend/app/recommender.py` (rule-based baseline) |
+| ML API / Ranker | Ranking under room, budget and chosen-furniture constraints; explanations | Tamerlan | `ai/ranking.py`; rule-based baseline in `core/internal/shop` |
 | Embedding module | CLIP image and text vectors stored in pgvector | Tamerlan | — (DIP-28) |
 | Query parser | Free text → structured filters | Tamerlan | `ai/provider.py`, `ai/service.py` (DIP-29) |
 | Retrieval (RAG) | Embeddings, vector index, grounded explanations | Tamerlan | `ai/index.py`, `ai/ranking.py` (DIP-29) |
@@ -111,7 +123,7 @@ Project(id, user, room, styles, budget_kzt, placements[Placement(item, x_cm, z_c
 
 Coordinates: floor in the room's plane, x to the right and z towards the viewer; rotation 0° means the item's front faces +z, matching three.js `rotation.y`. The prototype uses metres; the database stores centimetres.
 
-## 6. API (prototype contract, kept by the core API)
+## 6. API (served by the Go core)
 
 | Method & path | Purpose | Requirement |
 |---------------|---------|-------------|
@@ -126,7 +138,7 @@ Coordinates: floor in the room's plane, x to the right and z towards the viewer;
 
 Example request/response pairs are in [`ux-prototype.md`](ux-prototype.md#api-examples).
 
-The AI service adds `GET /v1/health`, `GET /v1/health/model`, `POST /v1/recommendations` (natural language), `GET /v1/catalog`, `GET /v1/products/{id}` and `POST /v1/layout`. Schemas and examples are in [ai-service.md §8](ai-service.md#8-api-contract). Its rotations follow the MVP planner, where positive turns are clockwise seen from above. `backend/app/layout.py` counts the other way, and `ai/geometry.py` converts between them.
+The AI service adds `GET /v1/health`, `GET /v1/health/model`, `POST /v1/recommendations` (natural language), `GET /v1/catalog`, `GET /v1/products/{id}` and `POST /v1/layout`. Schemas and examples are in [ai-service.md §8](ai-service.md#8-api-contract). Its rotations follow the planner, where positive turns are clockwise seen from above. `/api` counts the other way, and the Go handlers convert.
 
 ## 7. Consistency check (requirements ↔ use cases ↔ components)
 

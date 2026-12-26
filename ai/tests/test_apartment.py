@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from ai import api
-from ai.apartment import reconstruct
-from ai.tests.test_floorplan import WALL, FakeReader, FakeSegmenter, png, synthetic
+from ai.apartment import reconstruct, wall_boxes
+from ai.tests.test_floorplan import WALL, FakeReader, FakeSegmenter, network, png, synthetic
 
 # The image is 1024 x 512, so one model pixel is 2 image px wide and 1 tall. Bedroom: 192 x 284
 # model px = 384 x 284 image px; living: 188 x 284 model px = 376 x 284 image px. At 1 cm per
@@ -142,3 +142,63 @@ def test_large_images_are_reduced_and_reported_in_their_own_pixels():
     # Reported in the 2200 px input's pixels: 1024 / 2200 of a working-size pixel each.
     assert flat.scale.metres_per_pixel == pytest.approx(small.scale.metres_per_pixel * 1024 / 2200, rel=.02)
     assert flat.image["x"] == pytest.approx(small.image["x"] * 2200 / 1024, rel=.02)
+
+
+# The network keeps the proportions, so here one view pixel is one image pixel, 2 cm.
+SQUARE = Image.new("RGB", (512, 512), "white")
+
+
+def test_our_networks_marks_are_the_doors_and_windows():
+    def change(parts, rooms):
+        parts[280:330, 250:254] = 0  # a break without a mark is no door
+    flat = reconstruct(SQUARE, network(change=change))
+    assert flat.scale.source == "learned"
+    assert sorted((o.kind, round(max(o.x1 - o.x0, o.z1 - o.z0), 2)) for o in flat.openings) == [("door", 1.2), ("window", 1.2)]
+    bedroom = next(r for r in flat.rooms if r.name == "Bedroom")
+    assert [d.wall for d in bedroom.doors] == ["right"] and [w.wall for w in bedroom.windows] == ["back"]
+    assert bedroom.width == pytest.approx(3.84, abs=.1) and bedroom.length == pytest.approx(5.68, abs=.1)
+
+
+def test_a_printed_room_keeps_its_size_when_walls_are_drawn_too_thick():
+    # The labels say 3.90 x 5.74 and 3.82 x 5.74 m; the walls leave 6 cm less.
+    lines = [("BEDROOM", 150, 225), ("3900 x 5740", 150, 250), ("LIVING ROOM", 350, 225), ("3820 x 5740", 350, 250)]
+    flat = reconstruct(SQUARE, network(), FakeReader(lines))
+    sizes = {r.name: (r.width, r.length, r.printed) for r in flat.rooms}
+    assert sizes == {"BEDROOM": (3.9, 5.74, True), "LIVING ROOM": (3.82, 5.74, True)}
+    for r in flat.rooms:
+        assert not any(b.x0 < r.x + r.width - .002 and b.x1 > r.x + .002 and b.z0 < r.z + r.length - .002 and b.z1 > r.z + .002
+                       for b in [*flat.walls, *flat.openings])
+
+
+def test_a_partition_is_found_where_it_is_drawn_on_a_wide_plan():
+    # 1024 x 600: the view is padded below, so rows and columns share one step of 2 px.
+    image = Image.new("RGB", (1024, 860), "white")
+    image.paste((110, 110, 110), (216, 216, 219, 784))
+    lines = [("BEDROOM", 330, 480), ("3840 x 5680", 330, 500), ("LIVING ROOM", 700, 480), ("3760 x 5680", 700, 500)]
+    flat = reconstruct(image, network(), FakeReader(lines))
+    bedroom = next(r for r in flat.rooms if r.name == "BEDROOM")
+    assert bedroom.width == pytest.approx(2.8, abs=.1) and bedroom.length == pytest.approx(5.68, abs=.1)
+
+
+def test_a_pillar_does_not_thicken_the_whole_wall():
+    walls = np.zeros((512, 512), bool)
+    walls[100:108, 50:450] = True
+    walls[108:140, 400:450] = True
+    boxes = wall_boxes(walls, 8)
+    covered = np.zeros_like(walls)
+    for b in boxes:
+        covered[b.y0:b.y1, b.x0:b.x1] = True
+    assert (covered & ~walls).sum() == 0 and (walls & ~covered).sum() < 40
+
+
+def test_a_room_that_matches_on_both_sides_outweighs_single_sides():
+    from ai.apartment import vote_scale
+    from ai.dimensions import labels
+    from ai.floorplan import Box
+
+    def room(w, h, fill=1.):
+        return dict(bbox=Box(0, 0, w, h), fill=fill, area=w * h * fill)
+    found = labels([("4.00 x 5.00 m", 0, 0), ("3.00 x 3.50 m", 0, 100), ("3.00 x 2.60 m", 0, 200), ("2.60 x 2.60 m", 0, 300)])
+    rooms = {1: room(400, 500), 2: room(300, 350), 3: room(334, 286, .7), 4: room(290, 200)}
+    mpp, voters = vote_scale({i: [label] for i, label in enumerate(found, start=1)}, rooms, 1, 1)
+    assert mpp == pytest.approx(.01) and voters == 2

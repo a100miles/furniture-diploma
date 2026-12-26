@@ -1,5 +1,5 @@
 // Live frontend/service integration. Skipped unless AULA_LIVE_AI_URL points at a running AI service:
-//   AULA_LIVE_AI_URL=http://127.0.0.1:8001 npx vitest run app/services/ai.live.test.ts
+//   AULA_LIVE_AI_URL=http://127.0.0.1:8080 npx vitest run app/services/ai.live.test.ts
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { invalidIndices } from "../../src/lib/geometry";
 import type { PlacedItem } from "../../src/lib/types";

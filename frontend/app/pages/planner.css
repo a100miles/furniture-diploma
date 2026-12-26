@@ -13,8 +13,8 @@
   display: flex;
   align-items: center;
 }
-.planner-bar { min-height: 68px; padding: 0 var(--inset); gap: 22px; }
-.planner-bar .wordmark { --logo-size: 48px; }
+.planner .navbar { --bar-gap: 5px; }
+.planner-bar { flex: 1; min-width: 0; gap: 14px; }
 .planner h1, .planner h2, .planner h3 { font-weight: 570; letter-spacing: -.032em; }
 .saving { gap: 14px; margin-left: auto; }
 .results-head p, .note { font-size: .8125rem; color: var(--muted); }
@@ -295,8 +295,7 @@
   background: var(--ivory); border: 1px solid var(--line); border-radius: 10px;
 }
 @media (max-width: 980px) {
-  .planner-bar { min-height: 60px; gap: 12px; padding-inline: 14px; }
-  .planner-bar .wordmark { --logo-size: 42px; }
+  .planner-bar { gap: 12px; }
   .desk main { border-radius: 0; }
   .settings section { padding-block: 12px; }
   .field, .opening-head select, .settings select, .opening-actions button { height: 44px; }
@@ -308,7 +307,8 @@
   .discovery p .back { min-height: 26px; }
 }
 @media (max-width: 640px) {
-  .planner-bar { gap: 7px; padding-inline: 10px; }
+  .planner-bar { gap: 7px; }
+  .planner-bar .save-project { width: 38px; min-height: 38px; }
   .planner .saving { gap: 2px; }
   .discovery { padding-top: 6px; }
   .assistant-actions { margin-bottom: 5px; gap: 3px; }
@@ -322,8 +322,6 @@
   .planner dialog:has(.drawer) { border-radius: 20px 20px 0 0; }
 }
 @media (max-height: 510px) and (orientation: landscape) {
-  .planner-bar { min-height: 48px; }
-  .planner-bar .wordmark { --logo-size: 36px; }
   .workspace { min-height: 174px; }
   .discovery { padding: 4px 12px 6px; width: 100%; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .discovery form { flex: 1; min-width: 175px; }

@@ -53,7 +53,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r ai/requirements-dev.txt -r backend/requirements-dev.txt
+      # The AI service is tested against the real Go core.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+      - run: pip install -r ai/requirements-dev.txt
       - run: pytest ai/tests -q
 
   frontend:

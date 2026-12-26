@@ -5,7 +5,7 @@ export type Region = { x: number; y: number; width: number; height: number };
 export type Entrance = { wall: Wall; fraction: number; span: number };
 /** centre and span are fractions of the wall, from its left or back end. */
 export type PlanOpening = { kind: "door" | "window"; wall: Wall; centre: number; span: number };
-export const ROOM_TYPES = ["closet", "bathroom", "living", "bedroom", "hall", "balcony", "room"] as const;
+export const ROOM_TYPES = ["closet", "bathroom", "living", "bedroom", "hall", "balcony", "kitchen", "room"] as const;
 export type RoomType = typeof ROOM_TYPES[number];
 /** A room found in the preview image. CNN results add a type, estimated metres and openings. */
 export type DetectedRoom = Region & {

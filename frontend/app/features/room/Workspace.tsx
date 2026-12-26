@@ -6,6 +6,7 @@ import type { WallMode } from "./camera";
 import type { Editor } from "../../state/useProject";
 import { allItems } from "../../services/projects";
 import { Icon, IconButton } from "../../ui/Icon";
+import { Painting } from "../../ui/Painting";
 import { FloorPlan } from "./FloorPlan";
 import { ATTRIBUTION, LICENSE_URL, genericFor, useGenericModels } from "./generic";
 import { defaultLight, type LightAngles } from "./windowLight";
@@ -159,7 +160,7 @@ export function Workspace({ editor, setup, browse, arranging, expanded, expand }
       <div className="stage">
         <div ref={nav.viewport} className="viewport" data-hand={nav.hand} {...nav.events}
           role="group" aria-label={t("{view} room, {w} by {l} metres", { view, w: room.width, l: room.length }) + ", " + tn(items.length, "{n} piece", "{n} pieces")}>
-          {three ? <Suspense fallback={<p className="loading" role="status">{t("Preparing 3D view…")}</p>}>
+          {three ? <Suspense fallback={<Painting still label={t("Preparing 3D view…")} />}>
             <Scene view={camera} mode={walls} isolate={isolate} labels={labels} frame={frame} pick={nav.pick} editor={editor} models={models.index}
               onFail={models.fail} watercolor={watercolor} angles={angles} />
           </Suspense> : <FloorPlan frame={frame} pick={nav.pick} isolate={isolate} editor={editor} />}

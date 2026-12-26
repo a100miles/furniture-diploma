@@ -1,0 +1,38 @@
+.navbar {
+  --bar: 58px;
+  --bar-gap: 12px;
+  flex: none;
+  padding: var(--bar-gap);
+  position: relative;
+  font-size: .875rem;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+.navbar nav {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.4vw, 22px);
+  min-height: var(--bar);
+  padding: 0 7px 0 12px;
+}
+.navbar nav > a { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 42px; }
+.navbar .studio { --drop: 0 5px 12px -4px #1b405a73; padding: 0 22px; border-radius: 15px; font-weight: 600; color: #fffef9; }
+/* Blue glass: the accent colour, still letting a little of the page through. */
+.navbar .studio .glass-body { background: linear-gradient(178deg, #2f7099e0, #255f83eb 45%, #255f83e0 70%, #4287b0d9); }
+.navbar .studio .glass-body::before { opacity: .16; }
+.navbar .studio:hover .glass-body { background-color: #184e72; }
+@media (prefers-reduced-transparency: reduce) { .navbar .studio .glass-body { background: var(--accent); } }
+.navbar-tools { display: flex; align-items: center; justify-content: flex-end; flex: 1; min-width: 0; }
+.navbar dialog { font-size: .9375rem; letter-spacing: -.016em; text-transform: none; }
+
+@media (max-width: 640px) {
+  .navbar { --bar: 52px; --bar-gap: 8px; font-size: .8125rem; }
+  .navbar nav { padding: 0 5px 0 6px; }
+  .navbar nav > a { height: 38px; }
+  .navbar .studio { padding: 0 16px; }
+}
+@media (max-height: 525px) and (orientation: landscape) {
+  .navbar { --bar: 46px; --bar-gap: 7px; font-size: .8125rem; }
+  .navbar nav > a { height: 34px; }
+  .navbar nav { padding-right: 4px; }
+}

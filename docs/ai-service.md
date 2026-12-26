@@ -13,7 +13,7 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | Multilingual retrieval (E5) | ✅ Implemented, live-tested | `intfloat/multilingual-e5-small`, ONNX Runtime, CPU |
 | Persistent vector index | ✅ Implemented | SQLite, exact cosine search, behind an interface for pgvector |
 | Catalogue grounding and ranking | ✅ Implemented, live-tested | Only indexed products are returned, unchanged |
-| Deterministic fit, budget and layout checks | ✅ Implemented | Reuses `backend/app/geometry.py` and `backend/app/layout.py` |
+| Deterministic fit, budget and layout checks | ✅ Implemented | Go core, `core/internal/arrange` (§7) |
 | Grounded explanations | ✅ Implemented | Qwen selects verified facts. Code writes the text |
 | FastAPI endpoints | ✅ Implemented | Health, model health, recommendations, catalogue, product lookup, layout |
 | Frontend integration | ✅ Implemented | AI panel, real products in 3D, 2D, editor and saves |
@@ -23,14 +23,14 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | Market.kz catalogue | ⛔ Blocked | Adapter ready. No authorized export yet (see §6) |
 | Mebel.kz catalogue | Default store | 4,084 products collected on 23 October 2026 |
 | LifeDeco.kz catalogue | Selectable store | 16 listings with dimensions and prices collected on 22 December 2026 |
-| Placement model | Implemented | Learned on 5,846 pairs from ProcTHOR training houses. See §7. |
+| Placement model | ✅ Implemented | Learned from 24,428 rooms laid out by interior designers. On unseen rooms 81.9% of pieces land where the designer put them, against 48.3% with rules alone (§7) |
 | Renovation estimate | Implemented | Editable Astana finishing rates for a room or the whole flat |
-| ProcTHOR-10K layouts | ✅ Implemented | 10,000 procedurally generated houses: 104 aggregated pair patterns indexed, two spacing statistics used by the solver (§7) |
+| ProcTHOR-10K layouts | ✅ Implemented | 10,000 procedurally generated houses: 104 aggregated pair patterns indexed for retrieval |
 | SIMMC Furniture, SIMMC 2.0 | ✅ Partial | 40 turns each indexed |
 | 3D-FRONT, 3D-FUTURE, InstructScene | ⛔ Not used | Team decision: replaced by ProcTHOR-10K (layouts) and ABO (3D models). Adapters removed (§6) |
 | Generic 3D models in the planner | ✅ Implemented, opt-out | 35 Amazon Berkeley Objects models (CC BY 4.0) for all 10 categories, scaled to catalogue sizes, labelled and credited (§9) |
 | Spatial wishes ("next to the window") | ✅ Implemented | Soft preferences during placement |
-| Floor plan recognition (CNN + OCR) | 🧪 Experimental | DeepFloorplan segments plan images. Printed room sizes read by OCR set the scale, with doorways or room areas as the fallback. Rooms, doors and windows prefill the analyzer for the user to confirm (§9a) |
+| Floor plan recognition (CNN + OCR) | 🧪 Experimental | Our own network finds walls, doors, windows, rooms and the scale. Printed sizes read by OCR refine it. On real test drawings the typical size error without any text is 5%, against 93% before. Rooms, doors and windows prefill the analyzer for the user to confirm (§9a) |
 | LoRA/QLoRA fine-tuning, model evaluation | 📋 Planned | See §11 |
 
 ## 2. Architecture
@@ -39,7 +39,10 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 Browser (React planner)
    │  POST /v1/recommendations {query, room, budget, style, category, existing[]}
    ▼
-ai/api.py ─── FastAPI adapter (later called by the Go core API)
+core/ (Go, :8080) ─── the only public address: layouts, checks, designs, the /api catalogue;
+   │                  forwards requests that need a model
+   ▼
+ai/api.py (:8001) ─── FastAPI adapter, internal
    │
    ▼
 ai/service.py ── orchestration
@@ -47,14 +50,14 @@ ai/service.py ── orchestration
    ├─ ai/lexicon.py    language detection; colour, material, style normalization (EN/RU/KK)
    ├─ ai/index.py      E5 embeddings + persistent vector index (four collections)
    ├─ ai/ranking.py    hard filters, cosine similarity, verified attribute matches
-   └─ ai/geometry.py   placement and validation (reuses backend/app/layout.py and geometry.py)
+   └─ ai/geometry.py   asks the Go core to place and check pieces (/v1/arrangements, /v1/checks)
 
 Offline: ai/ingest.py ← ai/catalog.py (Market.kz / Mebel.kz / LifeDeco.kz snapshots)
                       ← ai/datasets.py (ProcTHOR-10K, SIMMC, SIMMC 2.0)
                       ← ai/knowledge.json (project design guidance)
 ```
 
-Model inference, retrieval, marketplace import, ranking, geometry and the HTTP API live in separate modules. The service keeps the planned split from [architecture.md](architecture.md): a Python AI service behind the Go core API. Until the Go API exists, the planner calls the AI service directly.
+Model inference, retrieval, marketplace import, ranking, geometry and the HTTP API live in separate modules. The service follows the split in [architecture.md](architecture.md): a Python AI service behind the Go core API. The two call each other: the core forwards language and image requests to Python, and Python asks the core to place furniture. Python is only needed for models. Without it, the core still answers layouts, checks, designs and the `/api` catalogue.
 
 ### Request workflow
 
@@ -66,7 +69,7 @@ Model inference, retrieval, marketplace import, ranking, geometry and the HTTP A
 | 4. Check conflicts with planner settings (room size, height, category filter, style) and missing categories. If any, return one clarifying question | Code | `service.clarification` |
 | 5. Retrieve design, spatial and dialogue knowledge, with provenance | Code | `service.retrieve`, `index.search` |
 | 6. Rank catalogue products per requested category after hard filters | Code | `ranking.rank` |
-| 7. Place pieces, as a set when possible, else individually. Verify every placement | Code | `service.bundle`, `geometry.place`, `geometry.verify` |
+| 7. Place pieces, as a set when possible, else individually. Verify every placement | Code | `service.bundle`, `geometry.arrange`, Go `internal/arrange` |
 | 8. Select which verified facts explain each offer, and an optional design tip | Qwen proposes | `service.explain` |
 | 9. Write reasons from fixed templates filled with catalogue values | Code | `service.verbalize` |
 
@@ -146,13 +149,16 @@ No dataset is called integrated unless its records were processed. Counts are re
 | **Market.kz** | The HTTPS certificate failed hostname verification, so authorized public access could not be confirmed. No scraping was attempted | — | ⛔ Blocked. Adapter for a legitimately obtained JSON, JSONL or CSV export is ready and tested. It stays the configured default (`AULA_SOURCE=market_kz`) |
 | **Mebel.kz** | Existing team pipeline (`pipeline/`) | 4,084 products from `pipeline/data/mebel_kz.json` | Default store with the original snapshot |
 | **LifeDeco.kz** | [Store](https://lifedeco.kz/) listings linked in each CSV row | 16 products in `pipeline/data/lifedeco_kz.csv` | Limited sample. Stock is unconfirmed. Seller images are linked where available. |
-| **ProcTHOR-10K** | Apache-2.0 (`allenai/procthor-10k` and `allenai/procthor`). Houses at commit `4391935`, asset sizes from `asset-database.json` at commit `53d5bd4` | All 10,000 houses, 33,590 rooms (14,446 bedrooms, 10,714 living rooms, 6,435 kitchens, 1,995 bathrooms), none rejected | ✅ Implemented. 104 pair patterns, plus spacing statistics (§7). **Procedurally generated** houses, labelled as such |
+| **ProcTHOR-10K** | Apache-2.0 (`allenai/procthor-10k` and `allenai/procthor`). Houses at commit `4391935`, asset sizes from `asset-database.json` at commit `53d5bd4` | All 10,000 houses, 33,590 rooms (14,446 bedrooms, 10,714 living rooms, 6,435 kitchens, 1,995 bathrooms), none rejected | ✅ Implemented. 104 pair patterns. **Procedurally generated** houses, labelled as such |
+| **SpatialLM-Dataset** | CC BY-NC 4.0, Manycore Research. Pinned revision `ab8de098`, archives checked by sha256 ([`ai/fetch_spatiallm.py`](../ai/fetch_spatiallm.py)) | 26,049 furnished rooms for the placement model, 8,936 flats drawn as floor plans | ✅ Placement model and spacings (§7), floor plan training (§9a). Made by professional designers |
+| **ResPlan** | Data CC BY 4.0 by the LICENSE file in its [repository](https://github.com/m-agour/ResPlan). Its Kaggle page names CC BY-NC-SA 4.0 | 15,676 flats drawn as floor plans | ✅ Floor plan training (§9a) |
+| **CubiCasa5K** | CC BY-NC-SA 4.0 | 5,000 real drawings with annotated walls, doors, windows and rooms | ✅ Floor plan training (§9a) |
 | **SIMMC Furniture** (SIMMC 1.0) | `CC-BY-NC-SA-4.0` | 40 turns indexed. The local dev file holds 4,827 usable furniture turns | ✅ Partial. Human-collected (Wizard-of-Oz) dialogues |
 | **SIMMC 2.0** | `CC-BY-NC-SA-4.0` | 40 turns indexed. The local devtest file holds 2,060 usable furniture turns | ✅ Partial. Simulated dialogues paraphrased by humans. Fashion dialogues are skipped |
 | **Amazon Berkeley Objects (ABO)** | CC BY 4.0, attribution "Amazon.com". Listings and 3D model metadata from the public S3 bucket | 35 GLB models (about 93 MB) picked from the 7,953 objects with 3D models | ✅ Generic 3D models in the planner (§9). Not indexed: ABO products are Amazon's, not Kazakhstan listings |
-| **3D-FRONT, 3D-FUTURE, InstructScene** | 3D-FRONT and 3D-FUTURE need an approved application; InstructScene is derived from them | — | ⛔ Not used, by team decision. Replaced by ProcTHOR-10K and ABO. The adapters, fetch script and fixtures were removed; Git history keeps them |
+| **3D-FRONT, 3D-FUTURE, InstructScene** | 3D-FRONT and 3D-FUTURE need an approved application; InstructScene is derived from them | — | ⛔ Not used, by team decision. Replaced by SpatialLM-Dataset, ProcTHOR-10K and ABO. The adapters, fetch script and fixtures were removed; Git history keeps them |
 
-**Licence consequence.** SIMMC and SIMMC 2.0 are non-commercial (CC-BY-NC-SA-4.0). They are suitable for this diploma research. A commercial launch would need to remove them from the index or obtain other permission. ProcTHOR-10K (Apache-2.0) and ABO (CC BY 4.0, with attribution) allow commercial use. The catalogue and project guidance are unaffected.
+**Licence consequence.** SIMMC, SIMMC 2.0, SpatialLM-Dataset and CubiCasa5K are non-commercial. They suit this diploma research. A commercial launch would need other permission, or an index without SIMMC and both trained models (the placement model and the floor plan network) retrained on data that allows it. ResPlan's own licence (CC BY 4.0) would allow it, but its Kaggle page contradicts that, so ask the authors first. ProcTHOR-10K (Apache-2.0) and ABO (CC BY 4.0, with attribution) allow commercial use. The catalogue and project guidance are unaffected.
 
 ### Normalized schemas
 
@@ -168,32 +174,54 @@ The pipeline stores centimetres; the planner and the AI service use metres. [`ai
 
 ## 7. Geometry and layout
 
-All placements use the MVP planner's conventions: metres, floor `[0, width] × [0, length]`, item origin at the floor centre of its footprint, and quarter-turn rotations. At 0° the front faces +z. **Positive turns are clockwise seen from above**, so 90° faces −x, matching `frontend/app/features/room/Scene.tsx` and the floor-plan marker.
+Placement, spacing and validation live in the Go core, in [`core/internal/arrange`](../core/internal/arrange). [`ai/geometry.py`](../ai/geometry.py) is a client: it sends the room and the pieces to `POST /v1/arrangements` and saved positions to `POST /v1/checks`. The AI service therefore needs the Go core running, and there is one implementation of every rule.
 
-`backend/app/layout.py` counts turns the other way (90° faces +x). [`ai/geometry.py`](../ai/geometry.py) converts at that boundary with `solver()`. Footprints are the same for 90° and 270°, so validity never depends on the conversion. Without it, a sofa on a side wall would face the wall.
+All placements use the planner's conventions: metres, floor `[0, width] × [0, length]`, item origin at the floor centre of its footprint, and quarter-turn rotations. At 0° the front faces +z. **Positive turns are clockwise seen from above**, so 90° faces −x, matching `frontend/app/features/room/Scene.tsx` and the floor-plan marker. The solver and the older `/api` contract count turns the other way (90° faces +x). The Go handlers convert with `arrange.Flip`.
 
-**Placement.** The solver adds exact wall centres, corners and alignment points to the prototype wall and grid candidates. It keeps up to five spatially distinct partial arrangements, or two for sets over ten pieces. Each step favours complete placements, then compares design scores. Soft penalties discourage blocking an approach to a door, an open passage or the working side of a desk or wardrobe. A chair can use its desk's working space. Recommendation sets reserve enough budget for later pieces and try alternative products if the preferred set fails.
+**Placement.** For every piece the solver lists legal positions: against each wall, at exact wall centres, corners and alignment points, beside related pieces, and on a grid. It keeps several spatially distinct partial arrangements and extends each of them. Each step favours complete placements, then compares scores. A score has three parts:
 
-**Pair model.** `ai/pair_ranker.py` fits a linear Bradley–Terry model on ProcTHOR training houses. The three relationships cover 4,571 TV stands near sofas, 858 nightstands near beds and 417 chairs near desks. Chairs serve as a proxy for office chairs. The comparison features measure facing direction, lateral and axial offset, and distance. A piece can earn or lose up to 1.5 score points. Hard collision and boundary checks always apply.
+- **Placement model** (weight 1). A small network that ranks positions by where interior designers put the same kind of piece.
+- **Rules** (weight 0.3). Soft penalties for blocking a door approach, an open passage or the working side of a desk or wardrobe, plus the measured spacings below.
+- **Wishes.** Preferences that Qwen read from the request, such as "next to the window".
 
-Run `python -m ai.pair_ranker .aula/procthor` to reproduce `ai/pair_weights.json`. Add `--evaluate` to score saved weights on the validation split. The observed placement won 2,795 of 3,188 comparisons (87.67%, ties split) against rotations and translations of the same pair. This tests the pair model alone. It does not measure floor plan accuracy, whole-room quality or human preferences. The separate spacing table below uses all splits.
+Hard limits always apply, whatever the score. Recommendation sets reserve enough budget for later pieces and try alternative products if the preferred set fails.
 
-**Validation** (`geometry.verify`) checks every new piece independently of the solver: inside the walls, not taller than the room, clear of door swing squares and window clearance strips, and no overlap with placed or other new pieces.
+**Placement model.** [`ai/training/train_layout.py`](../ai/training/train_layout.py) trains a multilayer perceptron on [SpatialLM-Dataset](https://huggingface.co/datasets/manycore-research/SpatialLM-Dataset): rooms laid out by professional interior designers, with walls, doors, windows and furniture boxes in metres. 24,428 rooms were used for training, 976 for choosing settings and 645 for the test. The split follows the dataset, so no test flat was seen in training. Each input describes one position: distances to walls, doors and windows, the facing direction, and where every other kind of furniture stands relative to it. Training is a softmax over all legal positions of one decision, so the network learns to rank them. Half the examples are mirrored. The weights are 168 KB of JSON compiled into the Go binary. Go computes the features for training too (`core/cmd/layoutmodel samples`), so training and serving cannot drift apart.
+
+**Result on the 645 test rooms** (1,543 pieces). One piece is removed from a designer's room and placed again:
+
+| Piece | Decisions | Within 0.5 m, facing the same way: rules only | With the model |
+|-------|-----------|------|------|
+| Nightstand | 502 | 82.1% | **94.2%** |
+| Bed | 375 | 29.9% | **83.7%** |
+| Wardrobe | 208 | 25.5% | **83.7%** |
+| Sofa | 99 | 24.2% | **66.7%** |
+| Coffee table | 92 | 35.9% | **43.5%** |
+| TV stand | 91 | 68.1% | **91.2%** |
+| Armchair | 72 | 20.8% | **45.8%** |
+| Office chair | 37 | 21.6% | **89.2%** |
+| Desk | 34 | 38.2% | **67.6%** |
+| Bookshelf | 33 | 39.4% | **72.7%** |
+| **All** | **1,543** | **48.3%** | **81.9%** |
+
+The median distance to the designer's position fell from 0.35 m to 0.10 m. "Rules only" is the previous solver's scoring. The rule weight was chosen on the validation rooms (0 to 1: 81.5, 81.9, 81.9, **82.5**, 81.8, 80.8%). This measures agreement with designers one piece at a time. It does not measure whole-room quality, and another position can be just as good. Rare pieces (desk, bookshelf, office chair) have few test cases.
+
+**Validation** (`POST /v1/checks`) looks at every new piece independently of the solver: inside the walls, not taller than the room, clear of door swing squares and window clearance strips, and no overlap with placed or other new pieces.
 
 **Windows.** Each window has a `sill` height (default 0). Only pieces **lower than the sill** may stand in the 0.5 m strip in front of it, so a coffee table or low TV stand can go under a window and a bookcase cannot. The planner applies the same rule.
 
-**Spacing from data.** [`ai/layout_stats.py`](../ai/layout_stats.py) measures four spacings on all ProcTHOR-10K rooms, using each object's size from the asset database and its rotation. [`ai/layout_stats.json`](../ai/layout_stats.json) is committed. It holds aggregates only (counts and quartiles) with both commits and the licence. A measure needs at least 30 pairs; otherwise the prototype's hand-set constant stays:
+**Spacing from data.** [`ai/layout_stats.py`](../ai/layout_stats.py) measures four spacings on the designers' training rooms and writes medians, quartiles and counts to [`spacing.json`](../core/internal/arrange/data/spacing.json). No room is stored. A measure needs at least 30 pairs.
 
-| Spacing | Pairs | ProcTHOR median (middle half) | Prototype constant | Used |
-|---------|-------|-------------------------------|--------------------|------|
-| Sofa front to coffee table edge | 7 | 0.59 m (0.55–0.78) | 0.45 m | Constant (too few pairs) |
-| Armchair to coffee table, centres | 23 | 2.35 m (1.61–2.63) | 1.2 m | Constant (too few pairs) |
-| TV stand to sofa, centres | 5,710 | 2.95 m (2.71–3.12) | 2.8 m | **ProcTHOR** |
-| Bed side to nightstand edge, at the bed's head | 443 | 0.18 m (0.09–0.35) | 0.05 m | **ProcTHOR** |
+| Spacing | Pairs | Designers' median | Hand-set before |
+|---------|-------|-------------------|-----------------|
+| Sofa front to coffee table edge | 2,822 | 0.34 m | 0.45 m |
+| Armchair to coffee table, centres | 1,976 | 1.52 m | 1.2 m |
+| TV stand to sofa, centres | 3,227 | 2.75 m | 2.8 m |
+| Bed side to nightstand edge | 19,893 | −0.06 m, used as 0 | 0.05 m |
 
-`geometry.prior` adds back the prototype's term and subtracts the same term with the observed target, at the prototype's own weight. Only the constant changes; walkway, facing and door terms keep their balance. A test checks that equal values reproduce the prototype layout exactly. The solver never targets a negative gap, and overlaps stay invalid. The angle convention is checked on the data: with Unity's sign, 71.6% of TV stands face their nearest sofa; the opposite sign is rejected. Without the statistics file the prototype constants are used.
+The solver never targets a negative gap, and overlaps stay invalid. The angle convention is checked on the data: 93.2% of TV stands face their nearest sofa. ProcTHOR-10K, used before, had only 7 sofa–table pairs and 23 armchairs. It now serves the retrieval index only.
 
-**Relationships** such as "in front of sofa (mebel_kz:296368); distance 3.34 m (ProcTHOR: median 2.95 m, middle half 2.71 to 3.12 m, 5710 pairs)" are computed from coordinates and the statistics file, not generated.
+**Relationships** such as "in front of sofa (mebel_kz:296368); distance 2.81 m (designers' rooms: median 2.75 m, 3227 pairs)" are computed from coordinates and the statistics file, not generated.
 
 **Set versus individual results:**
 
@@ -202,7 +230,7 @@ Run `python -m ai.pair_ranker .aula/procthor` to reproduce `ai/pair_weights.json
 
 ## 8. API contract
 
-Base URL: `http://127.0.0.1:8001` by default. Interactive documentation is served at `/docs`. All bodies are JSON.
+Base URL: `http://127.0.0.1:8080`, the Go core. It answers `POST /v1/layout` itself when the request holds only `pieces` and no `instructions`, and forwards the other routes below to the AI service (`AULA_AI_URL`, `http://127.0.0.1:8001`). If that is not running they give `503` with "The AI service is not running." FastAPI's interactive documentation is at `http://127.0.0.1:8001/docs`. All bodies are JSON.
 
 | Method and path | Purpose |
 |-----------------|---------|
@@ -213,8 +241,11 @@ Base URL: `http://127.0.0.1:8001` by default. Interactive documentation is serve
 | `GET /v1/products/{source}:{external_id}` | Exact product lookup, for example to refresh a saved project |
 | `POST /v1/layout` | Place catalogue products, or pieces given by size and kind, in the current room. Optional `instructions` invoke Qwen for soft preferences |
 | `POST /v1/plan` | Recommend and lay out supplied demo options for a confirmed room, budget and text brief |
-| `POST /v1/floorplan` | Recognise rooms, doors and windows in a plan image with the DeepFloorplan CNN (§9a). No language model involved |
+| `POST /v1/floorplan` | Recognise rooms, doors, windows and the scale of a plan image with our CNN (§9a). No language model involved |
 | `POST /v1/apartment` | Recreate the whole apartment from a plan image: walls, openings and rooms in metres (§9b). No language model involved |
+| `POST /v1/arrangements` | Go core. Place pieces around existing ones, optionally with preferences; returns placements, unplaced pieces and missed wishes |
+| `POST /v1/checks` | Go core. List what is wrong with given placements |
+| `POST /v1/designs` | Go core. Choose products and lay out a whole room within a budget |
 
 ### `POST /v1/recommendations`
 
@@ -278,7 +309,7 @@ An amount in the request caps that purchase. With a 289,000 ₸ sofa already pla
 
 **Errors:** `422` for invalid input, such as a query without letters, room sizes outside 1–50 m, unknown fields or a fractional budget. `503` with a `detail` message when Qwen, the embedder, the index or the configured catalogue is unavailable. `404` for an unknown product.
 
-**Whole rooms.** A request that names one supported room and no pieces ("a cosy living room", "спальня") is not answered with a question. `ai/designer.py` scores the Mebel.kz snapshot against the request and asks the Go designer (`POST /v1/designs` of `core/cmd/server`) to choose and place the pieces. The answer is rebuilt from indexed products and must pass `geometry.verify`, otherwise the next design is tried. Supported rooms are the living room, bedroom and office. Kitchens, children's rooms, studios, category filters and requested positions still get the question, and so does every request while the designer is not running. Requests that name pieces use the Python layout.
+**Whole rooms.** A request that names one supported room and no pieces ("a cosy living room", "спальня") is not answered with a question. `ai/designer.py` scores the Mebel.kz snapshot against the request and asks the Go designer (`POST /v1/designs` of `core/cmd/server`) to choose and place the pieces. The answer is rebuilt from indexed products and must pass the core's checks, otherwise the next design is tried. Supported rooms are the living room, bedroom and office. Kitchens, children's rooms, studios, category filters and requested positions still get the question. Requests that name pieces go through `POST /v1/arrangements`.
 
 ### `POST /v1/layout`
 
@@ -320,49 +351,94 @@ These models show the kind of piece at its real footprint and height, never the 
 
 ## 9a. Floor plan recognition (CNN)
 
-**Model choice.** The team chose DeepFloorplan (Zeng et al., ICCV 2019) through its maintained TensorFlow 2 port [zcemycl/TF2DeepFloorplan](https://github.com/zcemycl/TF2DeepFloorplan) (commit `b5860f2`). It is a VGG16 encoder with two decoders: per-pixel room type (closet, bathroom, living/kitchen/dining, bedroom, hall, balcony) and room boundary (wall, opening, background). The published weights were trained on R3D. CubiCasa5K was the alternative; it separates doors from windows but is CC BY-NC.
+**Model.** aula trains its own network, PlanNet ([`ai/training/net.py`](../ai/training/net.py)): a U-Net with a ResNet-34 encoder and three outputs for a 512 × 512 view of the plan.
 
-**Licence.** The code and weights are GPL-3.0. Neither repository states a licence for R3D. aula does not copy their code: `ai/floorplan.py` has its own pre- and post-processing and only loads the converted weights. Treat the weights as GPL-3.0 when distributing them; they are not in Git.
+- **Boundary:** wall, door, window or background for every pixel.
+- **Rooms:** outside, closet, bathroom, living room, bedroom, hall, balcony, kitchen or other for every pixel.
+- **Scale:** metres per pixel, with its uncertainty.
 
-**Conversion.** TensorFlow is not a service dependency. [`ai/convert_floorplan.py`](../ai/convert_floorplan.py) runs once in a separate Python 3.11 tools environment with TensorFlow 2.15.1 and tf2onnx 1.16.1. It turns the SavedModel (`model.zip`, sha256 `7791f0d4…9590`) into `.aula/dfp/floorplan.onnx` (116 MB, opset 17), which the service runs with ONNX Runtime on CPU. On the sample plan the ONNX and TensorFlow outputs agree on every pixel's class (largest logit difference 3e-5). Inference takes about 2.5–3.5 s per plan on the development laptop's CPU.
+It replaces DeepFloorplan (VGG16, R3D plans), which could not tell doors from windows and knew nothing about size. The service used to guess the scale from an assumed 0.85 m door, and that was the main reason why rooms came out with wrong sizes. DeepFloorplan stays as a fallback: the service uses `.aula/plan/plan_net.onnx` when it exists, otherwise `.aula/dfp/floorplan.onnx`.
 
-**What is learned and what is not.** Only the per-pixel labels come from the CNN. Everything after them is deterministic code:
+**Training data.**
 
-1. **Rooms.** Walls and openings are smoothed. Doorways are then closed: a break between two collinear wall runs, up to 14% of the image wide, crossing the whole thickness of the thinner wall end. Enclosed free regions that the CNN labels as a room type become rooms. A region filling less than 92% of its bounding box uses its largest inner rectangle, because the planner's rooms are rectangles.
-2. **Openings.** The closed doorways are doors. Opening-class pixels are doors when the CNN labels floor on both sides, otherwise windows. The model has one class for doors and windows, so kinds are guesses. Each opening is attached to the room wall it lies on, as a centre and width fraction of that wall. Overlaps are merged, and with a scale, sizes outside the planner's limits are dropped.
-3. **Scale.** A CNN cannot know metres. Three cues are tried in order. The response's `scale.source` names the one used.
-   - **Printed sizes (`printed`).** [RapidOCR](https://github.com/RapidAI/RapidOCR) 1.4.4 (Apache-2.0; PaddleOCR PP-OCRv4 detection and recognition models in ONNX, shipped in the wheel) reads the text, using 4 threads. [`ai/dimensions.py`](../ai/dimensions.py) parses room-size labels: metric with or without units (`2.8 m X 4.4 m`, `3,2 м × 4,5 м`, `3450 x 2800`, `5.23x3.39m`) and imperial (`13'4" x 9'1"`, `9.8 ft x 11.1 ft`). A bare value counts as millimetres from 500, centimetres from 100, and metres only with a decimal point. OCR often drops the point in `4.0 m`, so a two-digit metre value is also tried divided by ten. A label counts only if it lies inside exactly one rectangular recognised room and one orientation agrees with that room's drawn proportions within 1.3×. With three or more labels, any more than 1.25× from the median scale is dropped. Metric labels win over imperial ones. Such rooms take the printed size directly (`printed: true`); the median scale sizes the others. Confidence is "high" with two or more labels.
-   - **Doorways (`doors`).** Otherwise the service takes the median interior doorway as 0.85 m. It cross-checks that against typical room areas (bedroom 12 m², living 18 m², bathroom 4 m²).
-   - **Room areas (`typical`).** If doorways and room areas disagree by more than 1.6×, or no doorway is found, the room-area estimate is used and the reason is given. Doorway and room-area confidence is at most "medium". The planner always shows the basis and asks the user to correct the size with one measured wall.
+| Data | Drawings | What it teaches |
+|------|----------|-----------------|
+| Rendered plans from 20,871 real flats (ResPlan and SpatialLM-Dataset) | 58,382 | Exact labels and exact scale. [`render.py`](../ai/training/render.py) draws each flat in random styles: wall fills, door and window symbols, furniture, names in English or Russian, printed sizes, noise and compression |
+| CubiCasa5K | 4,200 | Real drawings with hand-made labels |
 
-**Timing.** About 4 s per plan once warm on the development laptop's CPU: about 2.5 s for the CNN and 1.5 s for OCR. The first request also loads both models. Running them in parallel saved nothing because they share the CPU.
+ResPlan geometry is normalised, so the listed floor area restores its scale. CubiCasa5K annotations use 1 cm per pixel. A check on 393 plans supports that: the median door of a plan is 63 to 89 cm wide in 90% of them. Training took one hour on the development laptop's RTX 4070 (8 GB).
 
-**API.** `POST /v1/floorplan` takes `{"image": "<base64 or data URL>"}` (PNG, JPEG or WebP, at most 15 MB and 40 megapixels). It returns `model`, `image_width`, `image_height`, `scale` (`metres_per_pixel` or null, `source`, `labels_used`, `doors_used`, `confidence` none/low/medium/high, `basis`) and `rooms`, largest first. Each room gives `type`, a rectangle in image pixels, `rectangular`, `width_m`/`length_m` (null without a scale), `printed` and `openings` (`kind`, `wall`, `centre`, `span`, `guessed`). Invalid images give 422 and a missing CNN gives 503. Without OCR installed, the endpoint still works using doorways and room areas. `/v1/health` reports `floorplan_model`. The image is not stored or logged.
+**Result on test drawings neither model has seen**, through the same production code and without OCR, so only the drawing itself is measured:
+
+| Test drawings | Model | Wall IoU | Door and window IoU | Median size error | Within 10% | Within 25% |
+|---|---|---|---|---|---|---|
+| CubiCasa5K, real (46) | DeepFloorplan | 0.26 | 0.16 | 93% | 5% | 20% |
+| | **PlanNet** | **0.75** | **0.69** | **4.9%** | **76%** | **100%** |
+| Rendered flats (47) | DeepFloorplan | 0.50 | 0.10 | 38% | 12% | 37% |
+| | **PlanNet** | **0.88** | **0.81** | **4.0%** | **89%** | **100%** |
+
+"Size error" is how far every length in the flat is off. DeepFloorplan gave no scale at all for 10 of the 93 drawings, and its size figures leave those out. On all 80 + 80 drawings measured for PlanNet alone, the median error is 3.9% and 3.7%, and 86% are within 10% in both sets. CubiCasa5K drawings are Finnish; no Kazakhstan plans have been measured.
+
+**From labels to rooms.** Everything after the network is deterministic code:
+
+1. **Rooms.** Walls and openings together enclose the rooms. A break in a wall of up to 1 m without a mark is treated as a doorway the network missed. A wider one is an open passage. Areas the network labels as outside are dropped. A region filling less than 92% of its bounding box uses its largest inner rectangle, because the planner's rooms are rectangles.
+2. **Openings.** Doors and windows are taken as marked and cut to the thickness of their wall. With DeepFloorplan they are still guessed from breaks in the walls.
+3. **Scale.** The first of these cues that works is used. `scale.source` in the response names it.
+   - **Printed room sizes (`printed`).** [RapidOCR](https://github.com/RapidAI/RapidOCR) 1.4.4 (Apache-2.0) reads the text, and [`ai/dimensions.py`](../ai/dimensions.py) parses metric and imperial sizes. A size repeated in feet under the metric one is ignored. Rooms with a printed size take it exactly.
+   - **Printed room areas (`printed`),** such as "14,2 м²", as is usual on Kazakh and Russian plans. The areas of several rooms must agree on one scale.
+   - **Dimension lines (`printed`)** in millimetres along the walls. At least three different numbers must agree.
+   - **The printed total floor area (`printed`),** compared with the drawn floor inside the outer walls.
+   - **The network's estimate (`learned`).** Confidence is "medium" when the network itself reports low uncertainty, otherwise "low".
+
+   The network's estimate also guards the printed cues: a reading more than 1.4× away from it is treated as misread. The planner always shows the basis and asks the user to check one wall.
+
+**Timing.** About 3 to 6 s per plan once warm on the development laptop's CPU, including OCR. No GPU is needed.
+
+**Licence.** PlanNet was trained on CubiCasa5K (CC BY-NC-SA 4.0) and SpatialLM-Dataset (CC BY-NC 4.0), so its weights are for non-commercial use only. DeepFloorplan's code and weights are GPL-3.0; aula loads the converted weights and copies none of the code. Neither set of weights is in Git.
+
+**API.** `POST /v1/floorplan` takes `{"image": "<base64 or data URL>"}` (PNG, JPEG or WebP, at most 15 MB and 40 megapixels). It returns `model`, `image_width`, `image_height`, `scale` (`metres_per_pixel` or null, `source`, `labels_used`, `doors_used`, `confidence` none/low/medium/high, `basis`) and `rooms`, largest first. Each room gives `type`, a rectangle in image pixels, `rectangular`, `width_m`/`length_m` (null without a scale), `printed` and `openings` (`kind`, `wall`, `centre`, `span`, `guessed`). Invalid images give 422 and a missing CNN gives 503. Without OCR installed, the endpoint still works with the network's own scale. `/v1/health` reports `floorplan_model`. The image is not stored or logged.
 
 **Planner.** The analyzer first runs the in-browser detector, so it works offline. With `VITE_AI_URL` set, it then sends its downscaled preview (at most 1100 px) to `/v1/floorplan`, and the CNN rooms replace the basic ones when they arrive. Picking a room prefills width, length, the main door and the other detected doors and windows; a checkbox leaves those extras out. Preferences are optional: left empty, the brief follows the room type ("Furnish this bedroom."). `/v1/plan` and Apply work as before, with every check repeated in the browser.
 
-**Checked on the repository's sample plans.** On a UK flat, OCR read three printed sizes, including `40mX44m` restored to 4.0 × 4.4 m. Reception, Bedroom 1 and Kitchen took them exactly. The L-shaped Bedroom 2 is sized by the scale: 2.46 × 3.13 m against 3.0 × 3.4 printed, because only its inner rectangle is used. Without OCR the same plan was about 15% off. On a second plan two labels set the scale, and an unlabelled room came out at 5.22 × 3.41 m against `5.23x3.39m` printed elsewhere on the drawing. A third plan prints no sizes and falls back to doorways. The CNN labelled that reception as a bedroom. On a second plan some rooms merged through wide openings and were not offered. These are spot checks, not an evaluation.
+**Checked on sample plans** that are in no training set. Overall size of the flat, compared with the size that follows from the printed measurements:
 
-**Setup.**
+| Plan | Scale from the text on it | PlanNet without reading text | DeepFloorplan without reading text |
+|---|---|---|---|
+| `flat1` | 8.22 × 7.01 m | 0% off | 1.6× too large |
+| `example5` | 11.19 × 13.65 m | 16% too large | 1.75× too large |
+| `30939153` | 7.97 × 10.11 m | 27% too large | 2.7× too large |
+| `123` (two storeys) | 9.64 × 9.88 m, from the printed floor areas | 12% too large | not measured |
+
+On `30939153` two independent cues agree within 3%: the printed room sizes and the printed total floor area. With text, the rooms take their printed sizes. Without it, a plan can still be a quarter off, so the planner asks for one measured wall. A very small or heavily stylised image can fail: one 419 × 600 px colour-coded drawing gave no walls.
+
+**Reproducing the network.** Copy `plan_net.onnx` from a teammate into `.aula/plan/`, or train it (about 8 GB of downloads, an NVIDIA GPU and roughly two hours):
 
 ```powershell
-uv venv -p 3.11 .aula\dfp\tools
-uv pip install -p .aula\dfp\tools\Scripts\python.exe tensorflow-cpu==2.15.1 tf2onnx==1.16.1 "numpy<2" "onnx<1.17" gdown
-.aula\dfp\tools\Scripts\gdown "https://drive.google.com/uc?id=1tuqUPbiZnuubPFHMQqCo1_kFNKq4hU8i" -O .aula\dfp\weights\model.zip
-Expand-Archive .aula\dfp\weights\model.zip .aula\dfp\weights
-.aula\dfp\tools\Scripts\python.exe ai\convert_floorplan.py   # writes .aula\dfp\floorplan.onnx
+uv venv -p 3.12 .aula\train\.venv
+uv pip install -p .aula\train\.venv\Scripts\python.exe torch torchvision --index-url https://download.pytorch.org/whl/cu126
+uv pip install -p .aula\train\.venv\Scripts\python.exe -r ai\training\requirements.txt
+$py = ".aula\train\.venv\Scripts\python.exe"
+# Put ResPlan.zip and split.json in .aula\resplan and cubicasa5k.zip in .aula\cubicasa (links in ai\training\plans.py and cubicasa.py)
+& $py -m ai.fetch_spatiallm
+& $py -m ai.training.prepare --out .aula/train/plans
+& $py -m ai.training.cubicasa .aula/cubicasa/cubicasa5k.zip --out .aula/train/cubicasa
+& $py -m ai.training.train_plans --minutes 60 --real .aula/train/cubicasa --out .aula/train/plan_net.pt
+& $py -m ai.training.export_plans .aula/train/plan_net.pt .aula/plan/plan_net.onnx
+& $py -m ai.training.compare_plans .aula/train/cubicasa --model .aula/plan/plan_net.onnx   # the table above
 ```
+
+The placement model of §7 is trained with `ai.training.rooms` and `ai.training.train_layout`; the exact commands are at the top of [`train_layout.py`](../ai/training/train_layout.py). The DeepFloorplan fallback is converted with [`ai/convert_floorplan.py`](../ai/convert_floorplan.py).
 
 ## 9b. Whole-apartment reconstruction
 
 The [apartment endpoint](../ai/apartment.py) estimates an axis-aligned flat from the CNN and OCR results. Check the overlay against a measured dimension before relying on it.
 
-1. **Walls.** Wall pixels that are light in the image become openings when most walls are drawn dark: the CNN also paints door thresholds and window glass as wall. The wall mask is split into horizontal and vertical pieces by run length, and each connected piece becomes an axis-aligned box.
+1. **Walls.** The wall mask is split into horizontal and vertical pieces by run length, and each connected piece becomes an axis-aligned box. A piece of uneven depth, such as an outer wall with a pillar, becomes several boxes.
 2. **Inside and outside.** A pixel is inside when walls lie in at least three of the four directions, so a gap in the outer wall (the entrance or a window) does not let the outside leak into the rooms.
-3. **Scale.** Every enclosed area holding exactly one printed size votes metres per pixel for each axis. The value most areas agree on within 6% wins, so a size that covers more than its walls (a bedroom including its wardrobe) cannot skew it. If no such area exists, open-plan areas holding several sizes vote, counting only rooms that still fit inside the area at that scale, and only when two rooms agree. Otherwise doorways and typical room areas are used (§9a).
+3. **Scale.** The cues and their order are those of §9a. For printed room sizes, every enclosed area holding exactly one printed size votes metres per pixel for each axis. The value most areas agree on within 6% wins, and a room that agrees along both its sides counts four times as much as one matching side, so a size that covers more than its walls (a bedroom including its wardrobe) cannot skew it. If no such area exists, open-plan areas holding several sizes vote, counting only rooms that still fit inside the area at that scale, and only when two rooms agree.
 4. **Partitions.** The CNN misses thin partitions such as a wardrobe's sliding doors. They are read from the image at up to 1200 px: a solid line at least 1.2 m long, darker than the floor on both sides, inside the flat away from the outer wall, and ending at walls. Each line is extended through its end caps to the wall behind them. At this resolution a dashed open-plan boundary still breaks into dashes, so it is not taken for a partition. Partitions are added after the scale vote, because a printed size often includes the wardrobe.
-5. **Rooms.** Each printed size becomes a rectangle of exactly that size inside its floor area: it must contain the label, lie at least 94% on floor (75% in open-plan areas), cross no wall, and touch as many walls as possible. Smaller rooms are placed first, which also splits open-plan areas drawn with dashed lines only. A printed size that does not fit is cut down to the largest rectangle the drawn walls leave, noting that the rest is probably a wardrobe or alcove. Unlabelled enclosed areas over 0.6 m become rooms named from text inside them.
-6. **Openings.** A break of 0.5 to 4 m in a wall line is an opening: from the end of a wall piece to the next wall along its line. Inside the flat it is a door, unless wider than 1.6 m, which makes it an open-plan passage. In the outer wall it is a window when longer than 1.2 m or drawn as glass, otherwise a door. The next wall may also be perpendicular, as where a laundry doorway ends at a side wall. Such a gap counts only inside the flat, 0.6–1.6 m wide, and starting at a free wall end. Two parallel walls ending level with each other 0.6–1.6 m apart, such as a cupboard's side walls, also frame a door. A room named as an entrance or hall turns outer-wall windows within 0.8 m of it into doors. Each room lists the doors and windows on its edges, and `open` spans: edge stretches with floor behind them and no wall, opening or outside.
+5. **Rooms.** Each printed size becomes a rectangle of exactly that size inside its floor area. Walls that reach up to 12 cm into it give way, because the printed size is the measured one. Its position follows fixed rules: it must contain the label, lie at least 94% on floor (75% in open-plan areas), cross no wall, and touch as many walls as possible. Smaller rooms are placed first, which also splits open-plan areas drawn with dashed lines only. A printed size that does not fit is cut down to the largest rectangle the drawn walls leave, noting that the rest is probably a wardrobe or alcove. Unlabelled enclosed areas over 0.6 m become rooms named from text inside them.
+6. **Openings.** Doors and windows are those the network marks. The rest of this step applies only to the DeepFloorplan fallback. There, a break of 0.5 to 4 m in a wall line is an opening: from the end of a wall piece to the next wall along its line. Inside the flat it is a door, unless wider than 1.6 m, which makes it an open-plan passage. In the outer wall it is a window when longer than 1.2 m or drawn as glass, otherwise a door. The next wall may also be perpendicular, as where a laundry doorway ends at a side wall. Such a gap counts only inside the flat, 0.6–1.6 m wide, and starting at a free wall end. Two parallel walls ending level with each other 0.6–1.6 m apart, such as a cupboard's side walls, also frame a door. A room named as an entrance or hall turns outer-wall windows within 0.8 m of it into doors. Each room lists the doors and windows on its edges, and `open` spans: edge stretches with floor behind them and no wall, opening or outside.
 
 Small gaps and T junctions are joined along the wall axes while preserving pixels identified as openings. Window glazing is excluded from inferred partitions. Each editable floor rectangle is trimmed against walls, apertures and previously assigned floors. Opening offsets are adjusted with the floor origin. A note flags printed sizes that were reduced.
 
@@ -384,13 +460,13 @@ The response gives `width`, `length` and `height` in metres, `walls` and `openin
 
 Wall areas exclude doors, windows and open edges. Skirting excludes door widths and open edges. Rooms labelled bathroom, toilet, shower or laundry skip laminate and skirting. Quantities are pooled before rounding. The estimate excludes surface preparation, wet-area finishes, skirting material, underlay, delivery, electrical work and plumbing. Furniture uses saved prices and appears separately. Unrecognised rooms and alcoves can reduce the estimate.
 
-**Checked on one sample plan** (`flat1`, imperial sizes, 1800 × 1091 px). The flat is 8.09 × 6.89 m. Living Room (4.6 × 3.51 m), Kitchen (3.0 × 2.26 m) and Bathroom (3.02 × 1.6 m) came out at their printed sizes in the right places. The scale agrees within 1.5% with one measured off the living room's drawn width. The wardrobe partition was read from the image, so the Bedroom is 3.93 × 2.76 m of its printed 4.47 × 2.77 m. The printed Entrance size includes the Laundry and the hall cupboard, so the Entrance is cut down to 1.68 × 2.1 m between them, and the Laundry is a 0.84 × 1.05 m room of its own. All five doors were found (entrance, bathroom, bedroom, laundry, hall cupboard), and so were both windows. This is one plan, not an evaluation.
+**Checked on sample plans.** On `flat1` (1800 × 1091 px) the Living Room (4.6 × 3.51 m), Kitchen (3.0 × 2.26 m) and Bathroom (3.02 × 1.6 m) take their printed sizes. The wardrobe partition is read from the image, so the Bedroom is 3.86 × 2.76 m of its printed 4.47 × 2.77 m. All five doors and both windows are found. The L-shaped entrance hall keeps only its largest rectangle. Three more plans, one with two storeys, were checked by overlaying the result on the drawing.
 
 ## 10. Running locally
 
-Commands run from the repository root unless noted. Python 3.12 and Node.js 20+ are assumed.
+Commands run from the repository root unless noted. Python 3.12, Go 1.24+ and Node.js 20+ are assumed.
 
-Once dependencies and model files are installed, `.venv\Scripts\python.exe -m ai.dev` starts the local llama.cpp model if available, the AI API and Vite. It seeds missing design, Mebel.kz and LifeDeco.kz collections from the repository without replacing existing snapshots. Use `--check` for a read-only dependency and index check. With a separate provider, start that provider first. The following commands also support running each component independently.
+Once dependencies and model files are installed, `.venv\Scripts\python.exe -m ai.dev` builds and starts the Go core, the local llama.cpp model if available, the AI API and Vite. It seeds missing design, Mebel.kz and LifeDeco.kz collections from the repository without replacing existing snapshots. Use `--check` for a read-only dependency and index check. With a separate provider, start that provider first. The following commands also support running each component independently.
 
 ```powershell
 # 1. Python environment (once)
@@ -401,14 +477,17 @@ python -m venv .venv
 curl http://127.0.0.1:8081/v1/models
 .aula\llama\llama-server.exe --host 127.0.0.1 --port 8081 -m .aula\qwen.gguf --alias qwen3-4b-instruct-2507 -ngl 99 -c 8192 -np 1 --no-webui
 
-# 3. AI service (second terminal)
+# 3. Go core (second terminal)
+cd core
+go run ./cmd/server              # http://127.0.0.1:8080
+
+# 4. AI service (third terminal)
 $env:AULA_SOURCE = "mebel_kz"    # optional default store
 .venv\Scripts\python -m uvicorn ai.api:app --host 127.0.0.1 --port 8001
 
-# 4. Planner (third terminal)
+# 5. Planner (fourth terminal)
 cd frontend
 npm ci
-$env:VITE_AI_URL = "http://127.0.0.1:8001"
 npm run dev                      # open http://localhost:5173/planner
 ```
 
@@ -422,7 +501,6 @@ Model and data files are not in Git. The local `.aula/` folder holds `qwen.gguf`
 .venv\Scripts\python -m ai.ingest design ai\knowledge.json
 .venv\Scripts\python -m ai.fetch_procthor --out .aula\procthor
 .venv\Scripts\python -m ai.ingest procthor .aula\procthor --limit 1000
-.venv\Scripts\python -m ai.layout_stats .aula\procthor          # rewrites ai\layout_stats.json
 .venv\Scripts\python -m ai.ingest simmc .aula\simmc.json --limit 40
 .venv\Scripts\python -m ai.ingest simmc2 .aula\simmc2-devtest.json --limit 40
 .venv\Scripts\python -m ai.ingest mebel_kz pipeline\data\mebel_kz.json --limit 10000
@@ -446,8 +524,11 @@ A Market.kz export needs `external_id`, `name`, `category` (one of the 10 catego
 | `AULA_TOP_K` | `3` | Knowledge documents per collection and results per category |
 | `AULA_DATA` | `.aula` | Folder with model files and `aula.sqlite` |
 | `AULA_CORS` | localhost:5173 and :4173 | Comma-separated browser origins |
-| `VITE_AI_URL` | unset | Development uses the local proxy on port 8001. Set `off` for demo mode. Production builds require an explicit service URL for AI features. |
-| `AULA_CORE_URL` | `http://127.0.0.1:8080` | Go room designer (`core/cmd/server`) |
+| `AULA_CORE_ADDR` | `127.0.0.1:8080` | Where the Go core listens |
+| `AULA_AI_URL` | `http://127.0.0.1:8001` | Where the Go core finds the AI service, or `off` |
+| `AULA_SHOP` | `../pipeline/data/mebel_kz.json` | Catalogue behind the `/api` routes, or `demo` |
+| `VITE_AI_URL` | unset | Development uses the local proxy to the Go core on port 8080. Set `off` for demo mode. Production builds require an explicit service URL for AI features. |
+| `AULA_CORE_URL` | `http://127.0.0.1:8080` | Where the AI service finds the Go core |
 | `GEMINI_API_KEY` | unset | Needed only with `AULA_PROVIDER=gemini` |
 
 By default inference runs locally and needs no API key. The service also reads the ignored `.env` in the repository root.
@@ -458,13 +539,14 @@ By default inference runs locally and needs no API key. The service also reads t
 
 | Suite | Command | Needs | Result |
 |-------|---------|-------|--------|
-| AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fake segmenter and OCR, fixture files | 180 passed |
+| AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fake segmenter and OCR, fixture files | 252 passed |
 | AI service, live | `.venv\Scripts\python -m pytest ai\tests -m live` | Qwen server, E5 files, real index with Mebel.kz | 4 passed |
-| Frontend | `cd frontend; npm test` | — | 77 passed (3 live tests skipped) |
-| Frontend ↔ service, live | `cd frontend; $env:AULA_LIVE_AI_URL="http://127.0.0.1:8001"; npx vitest run app/services/ai.live.test.ts` | Running AI service | 3 passed |
+| Go core | `cd core; go vet ./...; go test ./...` | — | 381 passed |
+| Frontend | `cd frontend; npm test` | — | 110 passed (3 live tests skipped) |
+| Frontend ↔ service, live | `cd frontend; $env:AULA_LIVE_AI_URL="http://127.0.0.1:8080"; npx vitest run app/services/ai.live.test.ts` | Running Go core and AI service | 3 passed |
 | Production build | `cd frontend; npm run build` | — | Passes |
 
-The isolated suite covers ingestion and rejection reasons, cm → m conversion, provenance, retrieval filters, Qwen request format and error handling, the digit guard, English, Russian and Kazakh normalization, clarifications, budget caps, unavailable and oversized products, door and window zones, overlap checks, rotation conventions, explanation fallbacks, missing index, model and catalogue, and every endpoint. It also covers the ProcTHOR fetch against a fake server (LFS pointers, blob hashes, keeping valid files, rejecting tampered ones), pair and facing counts on generated houses, the spacing measures and angle check, the statistics loader, the solver prior, the window sill rule, and layout by pieces. The frontend suite covers the ABO model index and fitting, door and window validation, resize refit, wall holes, the window rule, old saves, arrangement (all or nothing) and catalogue browsing. Isolated tests use the prototype constants unless a test passes statistics.
+The isolated suite covers ingestion and rejection reasons, cm → m conversion, provenance, retrieval filters, Qwen request format and error handling, the digit guard, English, Russian and Kazakh normalization, clarifications, budget caps, unavailable and oversized products, door and window zones, overlap checks, rotation conventions, explanation fallbacks, missing index, model and catalogue, and every endpoint. It also covers the ProcTHOR fetch against a fake server (LFS pointers, blob hashes, keeping valid files, rejecting tampered ones), pair and facing counts on generated houses, the spacing measures and angle check, the window sill rule, and layout by pieces. The layout tests build the Go core and talk to it over HTTP, so they need Go. The frontend suite covers the ABO model index and fitting, door and window validation, resize refit, wall holes, the window rule, old saves, arrangement (all or nothing) and catalogue browsing.
 
 The live tests send the English and Russian example requests through the real model, embeddings and catalogue. They check that every returned product equals its indexed record. The frontend live test adds the returned set through the planner's own checks and saves it.
 
@@ -474,9 +556,9 @@ No formal model evaluation was carried out, as agreed for this stage: no nDCG, p
 
 - Store prices are snapshots. Check current price and availability with each seller. Market.kz requires an authorized export.
 - Only 40 turns from each SIMMC set are indexed. Retrieval quality from the dialogue collection is illustrative.
-- ProcTHOR houses are procedurally generated, not designed or measured Kazakhstan apartments. The medians replace hand-set constants; they are not ergonomic standards. Coffee tables and armchairs are too rare in them, so those spacings keep the prototype constants.
+- The placement model learned from one design platform's rooms, mostly bedrooms and living rooms, not from measured Kazakhstan apartments. It copies designers' habits; it knows no ergonomic standard. Coffee tables (44%) and armchairs (46%) agree with designers least.
 - Placement preferences are approximate. The solver enforces bounds, openings and collisions.
-- Floor plan recognition is experimental. The weights were trained on R3D plans, not Kazakhstan floor plans, and were not fine-tuned. Room types can be wrong, rooms joined by wide openings can merge, door and window kinds are guessed, and without printed sizes the scale is an estimate that the user must confirm. OCR reads only room-size labels inside rooms, not dimension chains along walls. The OCR models are tuned for Chinese and English: Cyrillic units are matched through their Latin look-alikes, and Russian or Kazakh room names are not read. Only rectangular rooms are planned.
+- Floor plan recognition is still an estimate. The network learned from rendered flats and Finnish drawings and has not been measured on Kazakhstan plans. Without printed sizes most plans are within 10%, but some are up to 27% off, so measure one wall. Room types are wrong for about a third of the floor area on real drawings; a printed room name replaces the guess. Russian and Kazakh room names are not read, because the OCR models cover Latin text and digits. Only rectangular rooms are planned.
 - The bounded layout search may miss a valid solution. Recommendations try a limited number of substitute products.
 - Spelled-out numbers ("four by five metres") are ignored by the digit guard and planner values are used.
 - Mebel.kz lists no styles and rarely materials, so these preferences are often "not confirmed".
@@ -490,9 +572,9 @@ No formal model evaluation was carried out, as agreed for this stage: no nDCG, p
 
 ## 13. Next steps for the team
 
-1. **Data:** obtain an authorized Market.kz export and import it. Index more SIMMC turns. Measured apartment layouts from Kazakhstan would be a better spacing source than procedural houses.
-2. **Core API (Go):** proxy `/v1/recommendations`, `/v1/catalog` and `/v1/layout`, add authentication, and store projects server-side with listing snapshots. Port `geometry.verify` to the Go layout module, which becomes authoritative.
+1. **Data:** obtain an authorized Market.kz export and import it. Index more SIMMC turns. Measured apartment layouts from Kazakhstan would show whether the placement model fits local flats.
+2. **Core API (Go):** add authentication and store projects in PostgreSQL with listing snapshots; they are in memory now.
 3. **Storage:** move `Index` to PostgreSQL and pgvector (`item_embeddings`) using the same four methods.
-4. **Floor plans:** collect and annotate Kazakhstan plans, then fine-tune the segmenter or train a CubiCasa5K-style model with separate door and window classes. Read dimension chains along walls as another OCR scale cue.
+4. **Floor plans:** collect and annotate Kazakhstan plans, measure the network on them and fine-tune it. Recognise non-rectangular rooms.
 5. **Planner:** a "place set" preview, keeping hand-placed pieces fixed during Arrange, Kazakh interface strings.
 6. **Model work:** build an evaluation set from SIMMC and team-written requests, then compare retrieval and extraction quality. Consider LoRA/QLoRA fine-tuning of the extraction step only after that baseline exists. Keep deterministic validation regardless.

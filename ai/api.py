@@ -1,4 +1,4 @@
-"""FastAPI adapter for the Python AI service, designed to sit behind the planned Go core API.
+"""FastAPI adapter for the Python AI service. Browsers reach it through the Go core (core/internal/api).
 
 Run from the repository root: uvicorn ai.api:app --port 8001
 """
@@ -13,12 +13,12 @@ from pydantic import ValidationError
 
 from .config import Settings
 from .designer import Core
-from .geometry import as_placed, missed_walls, order, solve_set, verify
+from .geometry import arrange
 from .index import E5, Index, Unavailable
-from .preferences import INTERPRET, SELECT, Preferences, Selection, preferred_order
+from .preferences import INTERPRET, SELECT, Preferences, Selection
 from .provider import connect
 from .apartment import reconstruct
-from .floorplan import Reader, Segmenter, analyze, decode
+from .floorplan import Reader, Segmenter, analyze, decode, load_segmenter
 from .schemas import Apartment, FloorPlanAnalysis, FloorPlanRequest, PlanRequest, PlanResponse
 from .schemas import Category, LayoutRequest, LayoutResponse, Product, Request, Response, Store
 from .service import recommend, reference
@@ -37,12 +37,12 @@ def get_index() -> Index:
 
 @lru_cache(maxsize=1)
 def get_segmenter() -> Segmenter:
-    return Segmenter(settings.data / "dfp" / "floorplan.onnx")
+    return load_segmenter(settings.data)
 
 
 @lru_cache(maxsize=1)
 def get_reader() -> Reader | None:
-    """OCR is optional: without it, sizes come from doorways and room areas."""
+    """OCR is optional: without it, sizes are estimated from the drawing."""
     try:
         return Reader()
     except Unavailable:
@@ -81,7 +81,7 @@ def health(provider=Depends(get_provider), designer=Depends(get_designer)):
     available = provider.available()
     return dict(service="ok", model=settings.model, provider=settings.provider, model_available=available,
                 source=settings.source, counts=counts, index_error=error,
-                floorplan_model=(settings.data / "dfp" / "floorplan.onnx").exists(),
+                floorplan_model=any((settings.data / p).exists() for p in ("plan/plan_net.onnx", "dfp/floorplan.onnx")),
                 designer_available=designer.available(),
                 ready=available and bool(counts.get(settings.source)))
 
@@ -167,10 +167,10 @@ def layout(body: LayoutRequest, index: Index = Depends(get_index), provider=Depe
 @app.post("/v1/floorplan", response_model=FloorPlanAnalysis)
 def floorplan(body: FloorPlanRequest, segmenter: Segmenter = Depends(get_segmenter),
               reader: Reader | None = Depends(get_reader)):
-    """Recognise rooms, doors and windows in a plan image with the DeepFloorplan CNN.
+    """Recognise rooms, doors and windows in a plan image with a CNN.
 
-    Sizes come from printed room sizes (OCR) when found, else doorways or room areas, and must be
-    confirmed by the user. The image is not stored.
+    Sizes come from what is printed on the plan (OCR), else from the network's own estimate, and
+    must be confirmed by the user. The image is not stored.
     """
     try:
         image = decode(body.image)
@@ -184,7 +184,7 @@ def apartment(body: FloorPlanRequest, segmenter: Segmenter = Depends(get_segment
               reader: Reader | None = Depends(get_reader)):
     """Rebuild a whole flat from a plan image: walls, doors, windows and named rooms in metres.
 
-    The scale comes from printed room sizes when they match the walls. The image is not stored.
+    The scale comes from printed sizes when they match the walls. The image is not stored.
     """
     try:
         image = decode(body.image)
@@ -218,16 +218,9 @@ def solve(room, existing, products, index: Index, preferences: Preferences, resp
     query = " ".join(p.category.replace("_", " ") for p in products) or "room layout"
     examples = [doc for doc, _ in index.search(query, "spatial", settings.top_k)] if products else []
     response.references = [reference(doc, snippet=True) for doc in examples]
-    ordered = sorted(products, key=lambda p: (order(p.category), -p.width * p.depth))
-    placed = []
-    for item, spot in solve_set(room, existing, list(preferred_order(ordered, preferences)), examples, preferences):
-        if spot:
-            response.placements.append(spot)
-            placed.append(as_placed(item, spot))
-        else:
-            response.unplaced.append(item.id)
-    if placed and not verify(room, existing, placed).ok:
-        raise Unavailable("Layout failed its final validation. Nothing was placed.")
-    response.warnings.extend(missed_walls(room, placed, preferences))
-    response.status = "empty" if not placed else "partial" if response.unplaced else "validated_set"
+    layout = arrange(room, existing, products, examples, preferences)
+    response.placements = [layout.spots[key].pop(0) for key in layout.order]
+    response.unplaced += layout.unplaced
+    response.warnings += layout.missed
+    response.status = "empty" if not layout.order else "partial" if response.unplaced else "validated_set"
     return response

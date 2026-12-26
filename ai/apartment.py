@@ -1,14 +1,14 @@
 """Whole-apartment reconstruction from a floor plan image: walls, openings and rooms in metres.
 
-The DeepFloorplan CNN (ai/floorplan.py) labels walls and openings; OCR reads printed room sizes and
+The CNN (ai/floorplan.py) labels walls and openings; OCR reads printed room sizes and
 names. Everything else is deterministic:
 
 1. Walls: wall pixels are split into horizontal and vertical pieces by their run lengths, and
    each connected piece becomes an axis-aligned box.
 2. Scale: every enclosed area holding exactly one printed size votes metres per pixel for each of
    its axes. The value most votes agree with (within 6%) wins, so a label that covers more than
-   its enclosed area (a bedroom including its wardrobe) cannot skew it. Without votes, doorway
-   widths and typical room areas from ai/floorplan.py are used.
+   its enclosed area (a bedroom including its wardrobe) cannot skew it. Without votes, printed
+   areas and dimension lines are used, then the network's own estimate (ai/floorplan.py).
 3. Partitions the CNN misses (a wardrobe's sliding doors) are read from the image as solid thin
    lines from wall to wall, after the scale, since a printed size often includes the wardrobe.
 4. Rooms: each printed size becomes a rectangle of exactly that size inside its floor area,
@@ -16,7 +16,8 @@ names. Everything else is deterministic:
    also splits open-plan areas, where only dashed lines separate the rooms. A size that does not
    fit is cut down to what the drawn walls leave. Unlabelled enclosed areas use their largest
    inner rectangle.
-5. Openings: breaks of 0.5 m to 4 m in a wall line, up to the next collinear piece, or inside
+5. Openings: our network marks doors and windows, and they are used as marked. DeepFloorplan does
+   not tell them apart, so there they are breaks of 0.5 m to 4 m in a wall line, up to the next collinear piece, or inside
    the flat up to a perpendicular wall or between two level wall ends. Inside they are doors
    (wider breaks are open-plan passages). In the outer wall they are windows when longer than
    1.2 m or drawn as glass, otherwise doors; a room named as an entrance or hall turns nearby
@@ -25,13 +26,14 @@ names. Everything else is deterministic:
 Coordinates: metres from the top-left corner of the walls' bounding box, x to the right and
 z down the image, which matches the planner (back wall at z = 0).
 """
+import math
 import re
 
 import numpy as np
 
 from . import dimensions
-from .floorplan import (OPENING, ROOM_TYPES, SIZE, WALL, Box, bridge, estimate_scale, largest_rectangle, prepare,
-                        runs, wall_thickness)
+from .floorplan import (OPENING, ROOM_TYPES, SIZE, WALL, Box, Reading, drawn_scale, enclose, estimate_scale,
+                        largest_rectangle, marked, model_openings, plausible, prepare, printed_scale, runs, sides, storeys, wall_thickness, whole_floor)
 from .index import Unavailable
 from .schemas import Apartment, ApartmentOpening, ApartmentRoom, PlanScale, RoomSpan, Rect
 
@@ -39,6 +41,7 @@ AXIS_AGREEMENT = 1.06
 ENTRANCE = re.compile(r"entr|hall|lobby|foyer|corridor|прихож|холл|коридор|дәліз", re.IGNORECASE)
 NOT_A_NAME = re.compile(r"\d|sq|m²|кв", re.IGNORECASE)
 DOOR, WINDOW = (.6, 1.6), (.4, 4.)
+DOORWAY = .4, 2.6  # what the network may mark as one door
 
 
 def refine(boundary: np.ndarray, pixels: np.ndarray) -> np.ndarray:
@@ -81,12 +84,36 @@ def wall_boxes(walls: np.ndarray, thickness: int) -> list[Box]:
 
     across, down = run_lengths(walls), run_lengths(walls.T).T
     boxes = []
-    for part in (walls & (across >= down), walls & (across < down)):
+    for horizontal, part in ((True, walls & (across >= down)), (False, walls & (across < down))):
         labels, _ = ndimage.label(part)
-        for ys, xs in filter(None, ndimage.find_objects(labels)):
-            if (xs.stop - xs.start) * (ys.stop - ys.start) >= max(4, thickness * thickness // 2):
-                boxes.append(Box(xs.start, ys.start, xs.stop, ys.stop))
+        for index, region in enumerate(ndimage.find_objects(labels), start=1):
+            mask = labels[region] == index
+            y, x = region[0].start, region[1].start
+            for b in [Box(0, 0, mask.shape[1], mask.shape[0])] if mask.mean() >= .85 else slabs(mask, horizontal, thickness):
+                if (b.x1 - b.x0) * (b.y1 - b.y0) >= max(4, thickness * thickness // 2):
+                    boxes.append(Box(b.x0 + x, b.y0 + y, b.x1 + x, b.y1 + y))
     return boxes
+
+
+def slabs(mask: np.ndarray, horizontal: bool, thickness: int) -> list[Box]:
+    """A wall piece of uneven depth, such as an outer wall with a pillar, as boxes of even depth.
+    One box around it all would cover the floor beside the pillar."""
+    grid, tolerance = (mask if horizontal else mask.T), max(3, thickness // 2)
+    done, growing = [], []
+    for line in range(len(grid) + 1):
+        found = list(zip(*runs(grid[line]))) if line < len(grid) else []
+        still = []
+        for a, b in found:
+            for g in growing:
+                if abs(g[0] - a) <= tolerance and abs(g[1] - b) <= tolerance:
+                    growing.remove(g)
+                    still.append((min(g[0], a), max(g[1], b), g[2]))
+                    break
+            else:
+                still.append((a, b, line))
+        done += [(int(a), int(b), first, line) for a, b, first in growing if line - first >= 2]
+        growing = still
+    return [Box(a, first, b, last) if horizontal else Box(first, a, last, b) for a, b, first, last in done]
 
 
 def name_for(label: dimensions.Label, lines) -> str | None:
@@ -117,14 +144,16 @@ def area_at(labels: np.ndarray, x: float, y: float, sx: float, sy: float, valid:
     return hits[0] if len(hits) == 1 else None
 
 
-def vote_scale(labels_by_area: dict[int, list], rooms: dict[int, dict], sx: float, sy: float):
+def vote_scale(labels_by_area: dict[int, list], rooms: dict[int, dict], sx: float, sy: float, guess: float | None = None):
     """Metres per image pixel agreed by most axis votes.
 
     Areas holding exactly one printed size vote first: the size spans the area. Only if they agree
     on nothing, open-plan areas with several sizes vote too: rooms sharing an undrawn boundary still
-    span the area in one direction, so two of their labels agree on that axis."""
+    span the area in one direction, so two of their labels agree on that axis.
+
+    guess is the network's own estimate: votes far from it come from misread numbers."""
     for single in (True, False):
-        votes = []
+        votes = []  # metres per pixel, voter, its room, and which reading and direction it assumes
         for index, found in labels_by_area.items():
             if (len(found) == 1) != single or index not in rooms:
                 continue
@@ -133,23 +162,28 @@ def vote_scale(labels_by_area: dict[int, list], rooms: dict[int, dict], sx: floa
             for n, label in enumerate(found):
                 voter = index if single else (index, n)
                 for a, b in label.readings:
-                    for w, h in ((a, b), (b, a)):
-                        votes.append((w / w_px, voter, (w_px, h_px, label.readings)))
-                        votes.append((h / h_px, voter, (w_px, h_px, label.readings)))
+                    for w, h in dict.fromkeys(((a, b), (b, a))):
+                        votes.append((w / w_px, voter, (w_px, h_px, label.readings), (w, h)))
+                        votes.append((h / h_px, voter, (w_px, h_px, label.readings), (w, h)))
+        votes = [v for v in votes if plausible(v[0], guess)]
         best = []
-        for value, _, _ in votes:
+        for value, *_ in votes:
             if not single and not covers(value, labels_by_area, rooms, sx, sy):
                 continue
             # In an open-plan area a room must also fit inside it at this scale.
-            agree = [(v, i) for v, i, room in votes if max(v, value) / min(v, value) <= AXIS_AGREEMENT
+            agree = [(v, i, way) for v, i, room, way in votes if max(v, value) / min(v, value) <= AXIS_AGREEMENT
                      and (single or fits(value, *room))]
-            # Count each voter once, and prefer support from more voters.
-            support = (len({i for _, i in agree}), len(agree))
+            # Count each voter once, and prefer support from more voters. A room that agrees along
+            # both its sides is far stronger evidence than one side that happens to match, but an
+            # L-shaped room's printed size need not span its bounding box.
+            ways = [(i, way) for _, i, way in agree]
+            whole = {i for i, way in ways if ways.count((i, way)) >= 2 and rooms[i]["fill"] >= .9} if single else set()
+            support = (len(whole) + .25 * len({i for i, _ in ways} - whole) if single else len({i for i, _ in ways}), len(agree))
             if not best or support > best[0]:
-                best = [support, agree]
+                best = [support, [a for a in agree if a[1] in whole] or agree]
         # One area must agree on both axes; open-plan labels must come from two different rooms.
         if best and best[0][1] >= 2 and (single or best[0][0] >= 2):
-            return float(np.median([v for v, _ in best[1]])), best[0][0]
+            return float(np.median([v for v, *_ in best[1]])), len({i for _, i, _ in best[1]})
     return None, 0
 
 
@@ -254,6 +288,24 @@ def join_walls(walls, boundary, thickness):
     return closed & ((boundary != OPENING) | walls)
 
 
+TRIM = .12    # metres a wall may give way so that a printed room keeps its size
+THINNEST = .04
+
+
+def make_room(plan: Apartment) -> None:
+    """Move wall faces that reach a little into a room of printed size. The network draws walls a
+    pixel or two too thick, and the printed size is the measured one."""
+    for r in (r for r in plan.rooms if r.printed):
+        x0, z0, x1, z1 = r.x, r.z, r.x + r.width, r.z + r.length
+        for b in [*plan.walls, *plan.openings]:
+            if b.x1 <= x0 or b.z1 <= z0 or b.x0 >= x1 or b.z0 >= z1:
+                continue
+            depth, side, face, thick = min((b.x1 - x0, "x1", x0, b.x1 - b.x0), (x1 - b.x0, "x0", x1, b.x1 - b.x0),
+                                           (b.z1 - z0, "z1", z0, b.z1 - b.z0), (z1 - b.z0, "z0", z1, b.z1 - b.z0))
+            if depth <= TRIM and thick - depth >= THINNEST:
+                setattr(b, side, round(face, 3))
+
+
 def fit_floors(plan: Apartment) -> None:
     """Remove overlap left by CNN edge tolerance, OCR rounding and open-plan fits.
 
@@ -261,6 +313,7 @@ def fit_floors(plan: Apartment) -> None:
     millimetres so shared edges agree exactly. Spans are relative to the new
     origin. The drawing and printed measurements can disagree.
     """
+    make_room(plan)
     occupied = [*plan.walls, *plan.openings]
     safe = []
     for r in plan.rooms:
@@ -299,44 +352,52 @@ def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartmen
     from scipy import ndimage
 
     width_px, height_px = image.size
-    sx, sy = width_px / SIZE, height_px / SIZE
-    pixels = prepare(image)
-    room_map, boundary = segmenter(pixels)
-    boundary = refine(boundary, pixels)
+    pixels, sx, sy = prepare(image, getattr(segmenter, "padded", False))
+    reading = Reading(*segmenter(pixels))
+    room_map, boundary = reading.rooms, reading.boundary
+    learned_openings = reading.doors is not None
+    if not learned_openings:
+        boundary = refine(boundary, pixels)
     walls = ndimage.binary_closing(ndimage.binary_opening(boundary == WALL, np.ones((2, 2))), np.ones((3, 3)))
     if walls.sum() < SIZE:
         return Apartment(model=segmenter.name, scale=PlanScale(doors_used=0, confidence="none",
                          basis="No walls were recognised."), warnings=["No walls were recognised in this image."])
     thickness = wall_thickness(walls)
     walls = join_walls(walls, boundary, thickness)
-    barrier = ndimage.binary_closing(ndimage.binary_opening(boundary > 0, np.ones((2, 2))), np.ones((5, 5)))
-    closed, doorways = bridge(barrier | walls, thickness)
+    closed, doorways = enclose(reading, np.where(walls, WALL, boundary), thickness)
     # Inside the flat: walls in at least three of the four directions. A gap in the outer wall
     # (a window or the entrance) opens one direction only, so the rooms behind it stay inside.
-    inside = enclosed_by(walls)
+    # A model that tells doors from windows marks them reliably, so they enclose rooms as well.
+    inside = enclosed_by(walls | (boundary == OPENING) if learned_openings else walls)
     outside = ~inside
-    areas, enclosed = floor_areas(closed, inside, room_map)
+    areas, enclosed = floor_areas(closed, inside, room_map, learned_openings)
+    marks = model_openings(reading, walls, thickness) if learned_openings else []
+    for gap in marks:
+        walls[gap.y0:gap.y1, gap.x0:gap.x1] = False
 
     lines, notes = [], []
     if reader:
         try:
             lines = reader(image)
         except Unavailable as exc:
-            notes.append(f"{exc} Sizes come from doorways and room areas.")
+            notes.append(f"{exc} Sizes are estimated from the drawing.")
     printed = dimensions.labels(lines)
     by_area = assign(printed, areas, enclosed, sx, sy)
 
-    mpp, voters = vote_scale(by_area, enclosed, sx, sy)
+    learned = drawn_scale(reading, sx)
+    mpp, voters = vote_scale(by_area, enclosed, sx, sy, learned and learned.metres_per_pixel)
     if mpp:
         scale = PlanScale(metres_per_pixel=mpp, source="printed", labels_used=voters, doors_used=0,
                           confidence="high" if voters >= 2 else "medium",
                           basis=f"Scale based on printed sizes in {voters} enclosed room{'s' if voters != 1 else ''}.")
     else:
-        from .floorplan import sides, windows as opening_parts
-        gaps = doorways + opening_parts(boundary)
-        for gap in gaps:
-            gap.interior = sides(gap, room_map, thickness + 6)
-        scale = estimate_scale(gaps, [a for a in enclosed.values() if a["fill"] >= .92], sx, sy)
+        scale = printed_scale(lines, [whole_floor(areas == index, boundary) for index in enclosed], wall_boxes(walls, thickness), sx, sy,
+                              learned and learned.metres_per_pixel, storeys(closed, thickness)) or learned
+        if not scale:
+            gaps = doorways + marked(boundary)
+            for gap in gaps:
+                gap.interior = sides(gap, room_map, thickness + 6)
+            scale = estimate_scale(gaps, [a for a in enclosed.values() if a["fill"] >= .92], sx, sy)
         mpp = scale.metres_per_pixel
     result = Apartment(model=segmenter.name, scale=scale, height=height, warnings=notes)
     if not mpp:
@@ -360,14 +421,14 @@ def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartmen
     pieces = np.zeros_like(walls)
     for b in boxes:
         pieces[b.y0:b.y1, b.x0:b.x1] = True
-    thin = partitions(image, walls, outside, mpp, pieces)
+    thin = partitions(image, walls, outside, mpp, pieces, (sx, sy))
     if thin:
         walls = walls.copy()
         for b in thin:
             walls[b.y0:b.y1, b.x0:b.x1] = True
             closed[b.y0:b.y1, b.x0:b.x1] = True
         boxes += thin
-        areas, enclosed = floor_areas(closed, inside, room_map)
+        areas, enclosed = floor_areas(closed, inside, room_map, learned_openings)
         by_area = assign(printed, areas, enclosed, sx, sy)
     result.walls = [metres(b) for b in boxes]
 
@@ -397,7 +458,7 @@ def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartmen
                 for w_m, h_m in ((a, b), (b, a)):
                     for shape in ((1, 0), (0, 1), (1, 1)):
                         # The first fit going down is the largest of this shape.
-                        for f in np.arange(.98, .59, -.02):
+                        for f in np.arange(.98, .39, -.02):
                             fw, fh = (f if shape[0] else 1), (f if shape[1] else 1)
                             found = place(region, closed | taken, round(w_m * fw / mx), round(h_m * fh / my),
                                           point, .94, tables)
@@ -445,15 +506,21 @@ def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartmen
         if min(w_m, h_m) < .6:
             continue
         names = names_inside(region, lines, sx, sy)
-        room = ApartmentRoom(id="", name=names[0] if names else area["kind"].title(),
+        kind = area["kind"]
+        if kind in ("bedroom", "living", "kitchen") and min(w_m, h_m) < 1.6:
+            kind = "hall" if max(w_m, h_m) > 2 * min(w_m, h_m) else "closet"  # too narrow to live in
+        room = ApartmentRoom(id="", name=names[0] if names else kind.title(),
                              x=round((box.x0 - origin_x) * mx, 3), z=round((box.y0 - origin_y) * my, 3),
                              width=round(w_m, 2), length=round(h_m, 2), printed=False)
         placed.append((box, room))
 
-    # Openings: breaks in a wall line.
+    # Openings: as marked, or else breaks in a wall line.
     glass = boundary == OPENING
     openings = []
-    for box, horizontal, corner in line_gaps(boxes, walls, mx, my):
+    for gap in marks:
+        if DOORWAY[0] <= gap.span * (mx if gap.horizontal else my) <= WINDOW[1]:
+            openings.append((Box(gap.x0, gap.y0, gap.x1, gap.y1), gap.horizontal, "door" if gap.door else "window"))
+    for box, horizontal, corner in [] if learned_openings else line_gaps(boxes, walls, mx, my):
         pad = thickness + 4
         exterior = outside[max(0, box.y0 - pad):box.y1 + pad, max(0, box.x0 - pad):box.x1 + pad].any()
         length = (box.x1 - box.x0) * mx if horizontal else (box.y1 - box.y0) * my
@@ -466,7 +533,7 @@ def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartmen
         kind = "window" if exterior and (length >= 1.2 or drawn) else "door"
         openings.append((box, horizontal, kind))
     for box, room in placed:
-        if ENTRANCE.search(room.name):
+        if ENTRANCE.search(room.name) and not learned_openings:
             for k, (o, horizontal, kind) in enumerate(openings):
                 # Within 0.8 m: the room may be cut down to less than its floor by a cupboard.
                 dx = max(0, o.x0 - box.x1, box.x0 - o.x1) * mx
@@ -494,6 +561,8 @@ def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartmen
             span_m = (b - a) * (mx if wall in ("back", "front") else my)
             centre_m = (a + b) / 2 * (mx if wall in ("back", "front") else my)
             low, high = DOOR if kind == "door" else WINDOW
+            if learned_openings and high < span_m <= DOORWAY[1]:
+                span_m = high  # double doors: the planner's widest door, at the same centre
             if low <= span_m <= high:
                 (room.doors if kind == "door" else room.windows).append(
                     RoomSpan(wall=wall, offset=round(centre_m, 3), width=round(span_m, 3)))
@@ -505,9 +574,9 @@ def _reconstruct(image, segmenter, reader=None, height: float = 2.7) -> Apartmen
     if not result.rooms:
         result.warnings.append("No rooms were found. Draw the room in the analyzer instead.")
     if scale.source == "printed":
-        result.warnings.append("The scale was read from printed room sizes. Check one wall with a tape measure.")
+        result.warnings.append("The scale was read from sizes printed on the plan. Check one wall with a tape measure.")
     else:
-        result.warnings.append("No printed room sizes matched the walls, so the scale is estimated. Check one wall.")
+        result.warnings.append("No printed sizes matched the walls, so the scale is estimated. Check one wall.")
     result.warnings.append("Doors and windows are guessed from the drawing. Check each room before furnishing.")
     return result
 
@@ -599,7 +668,7 @@ def line_gaps(boxes: list[Box], walls: np.ndarray, mx: float, my: float):
     return list(found.values())
 
 
-def floor_areas(closed: np.ndarray, inside: np.ndarray, room_map: np.ndarray):
+def floor_areas(closed: np.ndarray, inside: np.ndarray, room_map: np.ndarray, strict: bool = False):
     """Enclosed floor areas with their bounding box, fill and majority CNN room type."""
     from scipy import ndimage
 
@@ -613,6 +682,8 @@ def floor_areas(closed: np.ndarray, inside: np.ndarray, room_map: np.ndarray):
             continue
         ys, xs = region
         kinds = np.bincount(room_map[region][mask], minlength=9)
+        if strict and kinds[0] > mask.sum() * .5:
+            continue  # our network says this is outside the flat
         kind = ROOM_TYPES.get(int(kinds[1:].argmax()) + 1, "room") if kinds[1:].any() else "room"
         enclosed[index] = dict(index=index, bbox=Box(xs.start, ys.start, xs.stop, ys.stop),
                                fill=mask.sum() / mask.size, area=int(mask.sum()), kind=kind)
@@ -643,13 +714,15 @@ def reach(solid: np.ndarray, start: int, step: int, limit: int = 16):
     return None
 
 
-def partitions(image, walls: np.ndarray, outside: np.ndarray, mpp: float, pieces: np.ndarray | None = None) -> list[Box]:
+def partitions(image, walls: np.ndarray, outside: np.ndarray, mpp: float, pieces: np.ndarray | None = None,
+               step: tuple[float, float] | None = None) -> list[Box]:
     """Thin solid lines from wall to wall, at least 1.2 m long, read from the image.
 
     Done at up to 1200 px, where a dashed open-plan boundary still breaks into dashes while a
     partition stays one line. A line must be darker than the floor on both sides, inside the
     flat away from the outer wall (window glazing is drawn like this), and end at walls: at wall
-    pieces when given, so a line runs through a small end cap to the wall behind it."""
+    pieces when given, so a line runs through a small end cap to the wall behind it. step is how many
+    image pixels one model pixel covers along x and y; a padded view does not span the image."""
     from scipy import ndimage
 
     pieces = walls if pieces is None else pieces
@@ -659,8 +732,9 @@ def partitions(image, walls: np.ndarray, outside: np.ndarray, mpp: float, pieces
         small = small.resize((round(image.width * scale), round(image.height * scale)))
     gray = np.asarray(small, np.float32) / 255
     h, w = gray.shape
-    rows = np.minimum((np.arange(h) * SIZE / h).astype(int), SIZE - 1)
-    cols = np.minimum((np.arange(w) * SIZE / w).astype(int), SIZE - 1)
+    cx, cy = (1 / (s * scale) for s in step or (image.width / SIZE, image.height / SIZE))  # model pixels per pixel here
+    rows = np.minimum((np.arange(h) * cy).astype(int), SIZE - 1)
+    cols = np.minimum((np.arange(w) * cx).astype(int), SIZE - 1)
     wall = walls[rows][:, cols]
     away = ndimage.binary_dilation(outside, iterations=4)[rows][:, cols]
     length = PARTITION_MIN / (mpp / scale)
@@ -684,8 +758,8 @@ def partitions(image, walls: np.ndarray, outside: np.ndarray, mpp: float, pieces
             if not vertical:
                 (y0, y1), (x0, x1) = (x0, x1), (y0, y1)
             # Model-grid box, at least two cells thick, and both ends at a wall.
-            mx0, mx1 = int(x0 * SIZE / w), max(int(x0 * SIZE / w) + 2, -(-x1 * SIZE // w))
-            my0, my1 = int(y0 * SIZE / h), max(int(y0 * SIZE / h) + 2, -(-y1 * SIZE // h))
+            mx0, mx1 = int(x0 * cx), max(int(x0 * cx) + 2, math.ceil(x1 * cx))
+            my0, my1 = int(y0 * cy), max(int(y0 * cy) + 2, math.ceil(y1 * cy))
             # Extend each end to the wall it meets: lines often stop at a drawn end cap.
             if vertical:
                 top = reach(pieces[:, mx0:mx1].any(1), my0, -1)

@@ -8,7 +8,7 @@ import { validFlat, type Flat } from "./apartment";
 import { serviceRoom, WALLS } from "./openings";
 import type { Project } from "./projects";
 
-/** Vite proxies the local Python service in development. Static deployments opt in explicitly. */
+/** Vite proxies the Go core in development. Static deployments opt in explicitly. */
 const configured = import.meta.env.VITE_AI_URL?.replace(/\/$/, "");
 export const aiUrl: string | undefined = configured === "off" ? undefined
   : configured || (import.meta.env.DEV && !import.meta.env.TEST ? "/aula-api" : undefined);
@@ -208,7 +208,7 @@ export interface Recognition {
   model: string;
   rooms: DetectedRoom[];
   /** How the scale was found, and how far to trust it. Sizes are always confirmed by the user. */
-  scale: { metresPerPixel: number | null; source: "printed" | "doors" | "typical" | "none";
+  scale: { metresPerPixel: number | null; source: "printed" | "learned" | "doors" | "typical" | "none";
     confidence: "none" | "low" | "medium" | "high"; basis: string };
   warnings: string[];
 }

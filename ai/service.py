@@ -4,7 +4,7 @@
 2. Planner settings and explicit request values are checked; conflicts ask a question.
 3. Design, spatial and dialogue knowledge is retrieved (RAG context, with provenance).
 4. Each need is ranked over the real indexed catalogue after hard filters.
-5. Pieces are placed and verified by rectangle geometry, as a set or individually.
+5. The Go core places and verifies the pieces, as a set or individually.
 6. Qwen selects which verified facts explain each offer; code writes the text.
 """
 import math
@@ -12,10 +12,10 @@ import re
 
 from .config import Settings
 from .designer import STORE, Designer, as_said, furnish, purpose
-from .geometry import anchor, as_placed, existing_problems, order, place, solve_set, verify
+from .geometry import arrange, as_placed, order, place, problems
 from .index import Index, Unavailable
 from .lexicon import RUSSIAN
-from .preferences import INTERPRET, Preferences, preferred_order
+from .preferences import INTERPRET, Preferences
 from .provider import EXPLAIN, Explanation, Provider, extract
 from .ranking import GROUPS, Candidate, rank
 from .schemas import Document, Intent, Reference, Request, Response, Result
@@ -147,7 +147,6 @@ def bundle(request: Request, pieces, knowledge, remaining: int, preferences=None
     """Try alternate arrangements before substituting less relevant products."""
     if any(not options for _, options in pieces):
         return []
-    anchors = [anchor(i) for i in request.existing]
     cheapest = [min(c.product.price_kzt for c in options) for _, options in pieces]
     reserve = sum(cheapest)
     available = remaining
@@ -159,17 +158,10 @@ def bundle(request: Request, pieces, knowledge, remaining: int, preferences=None
             return []
         preferred.append((need, candidate))
         available -= candidate.product.price_kzt
-    prefs = preferences or Preferences(wishes=[], open_center=False)
-    products = list(preferred_order([c.product for _, c in preferred], prefs))
-    arranged = solve_set(request.room, request.existing, products, knowledge, prefs)
-    if all(spot for _, spot in arranged):
-        checked = [as_placed(product, spot) for product, spot in arranged]
-        if verify(request.room, request.existing, checked).ok:
-            # Preserve request order and distinct spots for repeated products.
-            spots = {}
-            for product, spot in reversed(arranged):
-                spots.setdefault(product.id, []).append(spot)
-            return [(need, c, spots[c.product.id].pop()) for need, c in preferred]
+    layout = arrange(request.room, request.existing, [c.product for _, c in preferred], knowledge, preferences)
+    if not layout.unplaced:
+        # Preserve request order and distinct spots for repeated products.
+        return [(need, c, layout.spots[c.product.id].pop(0)) for need, c in preferred]
 
     # A smaller alternative can still fit when the preferred set does not.
     reserve = sum(cheapest)
@@ -179,21 +171,18 @@ def bundle(request: Request, pieces, knowledge, remaining: int, preferences=None
         for candidate in options[:TRIES]:
             if candidate.product.price_kzt + reserve > remaining:
                 continue
-            spot = place(request.room, candidate.product, anchors, knowledge, preferences=preferences)
+            spot = place(request.room, candidate.product, request.existing + new, knowledge, preferences)
             if spot:
-                item = as_placed(candidate.product, spot)
                 selected.append((need, candidate, spot))
-                new.append(item)
-                anchors.append(anchor(item))
+                new.append(as_placed(candidate.product, spot))
                 remaining -= candidate.product.price_kzt
                 break
         else:
             return []
-    return selected if verify(request.room, request.existing, new).ok else []
+    return selected
 
 
 def individually(request: Request, ranked, knowledge, k: int, response: Response, preferences=None):
-    anchors = [anchor(i) for i in request.existing]
     selected, seen = [], set()
     for need, options in ranked:
         if need.category in seen:
@@ -201,8 +190,8 @@ def individually(request: Request, ranked, knowledge, k: int, response: Response
         seen.add(need.category)
         added = 0
         for candidate in options[:TRIES]:
-            spot = place(request.room, candidate.product, anchors, knowledge, preferences=preferences)
-            if spot and verify(request.room, request.existing, [as_placed(candidate.product, spot)]).ok:
+            spot = place(request.room, candidate.product, request.existing, knowledge, preferences)
+            if spot:
                 selected.append((need, candidate, spot))
                 added += 1
             if added >= k or len(selected) >= LIMIT:
@@ -316,7 +305,7 @@ def recommend(request: Request, index: Index, provider: Provider, cfg: Settings,
         return response
     if response.question:
         return response
-    if existing_problems(request.room, request.existing):
+    if problems(request.room, [], request.existing):
         response.warnings.append("Some pieces in the room overlap or block an opening. "
                                  "Suggestions avoid them, but fix the room before buying.")
     preferences = None

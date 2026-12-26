@@ -1,4 +1,13 @@
-/* Google Sans, bundled so it works offline; Inter covers any glyph it lacks. */
+/* Poppins for the interface and Instrument Serif for the main headline, bundled so they work offline.
+   Neither has Cyrillic: Google Sans and Cormorant Garamond draw Russian and Kazakh. */
+@import "@fontsource/poppins/400.css";
+@import "@fontsource/poppins/500.css";
+@import "@fontsource/poppins/600.css";
+@import "@fontsource/poppins/700.css";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource/cormorant-garamond/400.css";
+@import "@fontsource/cormorant-garamond/400-italic.css";
 @import "@fontsource-variable/google-sans";
 @import "@fontsource-variable/inter";
 
@@ -18,7 +27,8 @@
   --panel: #fcfdfd;
   --glass: rgb(255 255 255 / .82);
   --shadow: 0 3px 14px #214c6610, 0 1px 3px #214c660b;
-  --sans: "Google Sans Variable", "Google Sans", "Inter Variable", sans-serif;
+  --sans: "Poppins", "Google Sans Variable", "Inter Variable", sans-serif;
+  --serif: "Instrument Serif", "Cormorant Garamond", Georgia, serif;
   font: 400 100%/1.5 var(--sans);
   letter-spacing: -.016em;
   background: var(--paper);
@@ -76,8 +86,6 @@ a:not(.primary) > .ink-icon { display: inline-block; vertical-align: -.1em; }
 .primary:not([data-danger=true]):not(:disabled):hover { background-color: #184e72; }
 .primary:not([data-danger=true]):not(:disabled):active { background-color: #113b59; }
 .icon-button { width: 38px; height: 38px; flex: none; }
-.icon-button:enabled:hover { background: var(--wash); color: var(--accent); }
-.loading { display: grid; min-height: 45vh; place-items: center; color: var(--text); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

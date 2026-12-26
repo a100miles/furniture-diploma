@@ -118,7 +118,6 @@
 .stage { flex: 1; min-height: 0; position: relative; }
 .viewport { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .viewport:active, .viewport[data-hand=true] .footprint { cursor: grabbing; }
-.viewport .loading { min-height: 100%; }
 .feedback {
   position: absolute;
   top: 6px;

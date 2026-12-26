@@ -1,14 +1,15 @@
-"""Spacing statistics measured on ProcTHOR-10K houses (procedurally generated).
+"""Spacing statistics measured in furnished rooms, for the Go solver's rules.
 
-    python -m ai.layout_stats .aula/procthor --out ai/layout_stats.json
+    python -m ai.layout_stats .aula/train/rooms/train.jsonl   # designers' rooms, ai/training/rooms.py
+    python -m ai.layout_stats .aula/procthor --out other.json # procedurally generated houses
 
 Each measure is a scalar that does not depend on rotation conventions, for
 example the gap between the front of a sofa and the near edge of its coffee
 table. Only pairs within the plausible range in BOUNDS are kept, so a mislabeled
 object cannot shift a median. The committed JSON holds aggregates only (counts,
-quartiles); it carries the dataset's provenance and licence. ai/geometry.py
-uses the medians in place of the prototype solver's constants. They never
-decide validity.
+quartiles) with the dataset's provenance and licence. core/internal/arrange
+aims for the medians when at least 30 pairs were measured. They never decide
+validity.
 """
 import argparse
 import json
@@ -19,18 +20,18 @@ from pathlib import Path
 import numpy as np
 
 from .datasets import procthor_rooms
+from .fetch_spatiallm import REPO, REVISION
 
 # measure -> (description, lowest, highest plausible value in metres). Gaps may be
 # slightly negative: bounding boxes include headboards and armrests wider than the
-# frame, so touching pieces can overlap a little. load() clamps the solver target
-# at 0, and overlaps stay invalid in ai/geometry.py.
+# frame, so touching pieces can overlap a little. The solver aims for 0 then.
 BOUNDS = {
     "coffee_table_gap": ("front of a sofa to the near edge of the coffee table in front of it", -0.3, 1.2),
     "armchair_table_distance": ("armchair centre to the nearest coffee table centre", 0.4, 3.0),
     "tv_sofa_distance": ("tv stand centre to the nearest sofa centre", 1.0, 6.0),
     "nightstand_bed_gap": ("side of a bed to the near edge of a nightstand beside its head half", -0.3, 0.6),
 }
-PATH = Path(__file__).with_name("layout_stats.json")
+PATH = Path(__file__).parents[1] / "core/internal/arrange/data/spacing.json"
 
 
 def front(angle: float, sign: int = 1) -> tuple[float, float]:
@@ -107,16 +108,34 @@ def summarize(values: list[float], low: float, high: float) -> dict:
     return dict(n=int(len(kept)), measured=len(values), p25=p25, median=median, p75=p75)
 
 
-def build(root: Path) -> dict:
-    rooms, counts, skipped = [], {}, 0
+def procthor(root: Path) -> tuple[list, dict, dict]:
+    rooms, counts = [], {}
     for row in procthor_rooms(root):
-        if row["kind"] == "rejected":
-            skipped += 1
-            continue
-        rooms.append(row["objects"])
-        counts[row["room_type"]] = counts.get(row["room_type"], 0) + 1
+        if row["kind"] != "rejected":
+            rooms.append(row["objects"])
+            counts[row["room_type"]] = counts.get(row["room_type"], 0) + 1
+    source = json.loads((root / "SOURCE.json").read_text(encoding="utf8")) if (root / "SOURCE.json").exists() else {}
+    return rooms, counts, dict(source="ProcTHOR-10K", dataset=source.get("houses"), revision=source.get("houses_commit"),
+                               license="Apache-2.0. Aggregates only.")
+
+
+def designed(path: Path) -> tuple[list, dict, dict]:
+    """Rooms of ai/training/rooms.py, already in the solver's frame."""
+    rooms, counts = [], {}
+    with path.open(encoding="utf8") as lines:
+        for line in lines:
+            row = json.loads(line)
+            rooms.append([dict(kind=p["category"], position=[p["x"], 0, p["z"]], angle_rad=math.radians(p["rotation"]),
+                               half=[p["width"] / 2, p["height"] / 2, p["depth"] / 2]) for p in row["pieces"]])
+            counts[row["kind"]] = counts.get(row["kind"], 0) + 1
+    return rooms, counts, dict(source="designers' rooms", dataset="https://huggingface.co/datasets/" + REPO, revision=REVISION,
+                               split=path.stem, license="CC BY-NC 4.0. Aggregates only.")
+
+
+def build(path: Path) -> dict:
+    rooms, counts, provenance = designed(path) if path.suffix == ".jsonl" else procthor(path)
     if not rooms:
-        raise SystemExit(f"No rooms under {root}. Run python -m ai.fetch_procthor first.")
+        raise SystemExit(f"No rooms in {path}.")
     # Use the angle sign under which sofas and TV stands face each other; record the evidence.
     shares = {sign: facing_share(rooms, sign) for sign in (1, -1)}
     sign = max(shares, key=shares.get)
@@ -124,36 +143,20 @@ def build(root: Path) -> dict:
     for objects in rooms:
         for key, found in measure(objects, sign).items():
             values[key] += found
-    source = json.loads((root / "SOURCE.json").read_text(encoding="utf8")) if (root / "SOURCE.json").exists() else {}
     return dict(
-        source="ProcTHOR-10K (procedurally generated houses)",
-        dataset=source.get("houses"), revision=source.get("houses_commit"), assets=source.get("assets"),
-        license="Apache-2.0. Aggregates only.",
-        generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        rooms=counts, skipped=skipped, angle_sign=sign, sofa_tv_facing_share=round(shares[sign], 3),
+        **provenance, generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        rooms=dict(sorted(counts.items(), key=lambda kv: -kv[1])), angle_sign=sign,
+        sofa_tv_facing_share=round(shares[sign], 3),
         measures={k: dict(description=d, bounds=[lo, hi], **summarize(values[k], lo, hi))
                   for k, (d, lo, hi) in BOUNDS.items()})
 
 
-def load(path: Path = PATH) -> dict:
-    """Measures with enough samples to use, or {} when the file is missing or malformed."""
-    try:
-        data = json.loads(path.read_text(encoding="utf8"))
-        out = {}
-        for key, m in data["measures"].items():
-            if key in BOUNDS and m.get("n", 0) >= 30 and BOUNDS[key][1] <= m["median"] <= BOUNDS[key][2]:
-                out[key] = dict(m, target=max(0.0, m["median"]))
-        return out
-    except (OSError, ValueError, KeyError, TypeError):
-        return {}
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("root", type=Path)
+    parser.add_argument("rooms", type=Path, help="rooms .jsonl or a ProcTHOR folder")
     parser.add_argument("--out", type=Path, default=PATH)
     args = parser.parse_args()
-    report = build(args.root)
+    report = build(args.rooms)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
     print(json.dumps(report, indent=2))
 

@@ -9,7 +9,7 @@ from typing import Protocol
 import httpx
 from pydantic import ValidationError
 
-from .geometry import as_placed, verify
+from .geometry import as_placed, problems
 from .index import Index, Unavailable
 from .lexicon import find
 from .ranking import Candidate, rank
@@ -53,7 +53,7 @@ class Core:
 
     def available(self) -> bool:
         try:
-            return httpx.get(self.url + "/v1/health", timeout=2, trust_env=False).is_success
+            return httpx.get(self.url + "/healthz", timeout=2, trust_env=False).is_success
         except httpx.HTTPError:
             return False
 
@@ -63,7 +63,7 @@ class Core:
             response.raise_for_status()
             return response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            raise Unavailable("The room designer is not running. Start core/cmd/server.") from exc
+            raise Unavailable("The room designer is not running. Start the Go core in core/cmd/server.") from exc
 
 
 def words(request: Request) -> str:
@@ -158,4 +158,4 @@ def accept(request: Request, candidates: dict[str, Candidate], design: dict, rem
     except (KeyError, TypeError, ValidationError):
         return []
     affordable = sum(c.product.price_kzt for _, c, _ in rows) <= remaining
-    return rows if affordable and verify(request.room, request.existing, placed).ok else []
+    return rows if affordable and not problems(request.room, request.existing, placed) else []

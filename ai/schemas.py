@@ -3,7 +3,6 @@ from typing import Literal, Annotated
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from backend.app.models import Door
 
 Category = Literal["sofa","armchair","coffee_table","desk","bookshelf","bed","tv_stand","wardrobe","office_chair","nightstand"]
 Store = Literal["market_kz","mebel_kz","lifedeco_kz"]
@@ -66,8 +65,11 @@ class Product(Size):
         return self
 
 
-class Opening(Door):
-    model_config = ConfigDict(extra="forbid",allow_inf_nan=False)
+class Opening(Schema):
+    """A door: its centre from the left or back end of a wall, and its width."""
+    wall: Literal["back","front","left","right"]
+    offset: float = Field(ge=0)
+    width: float = Field(default=.9,gt=.4,le=2)
 
 
 class Window(Opening):
@@ -196,17 +198,6 @@ class Piece(Size):
     category: Category
 
 
-class Arranged(Piece):
-    """A piece with the position the layout gave it. Internal: never part of a response."""
-    x: float
-    z: float
-    rotation: Rotation
-
-    @property
-    def item_id(self) -> str:
-        return self.id
-
-
 class LayoutRequest(Schema):
     room: Room
     instructions: str | None = Field(default=None, min_length=1, max_length=1000)
@@ -258,8 +249,9 @@ class FloorPlanRequest(Schema):
 
 class PlanScale(Schema):
     metres_per_pixel: float | None = Field(default=None, gt=0)
-    # printed: room sizes read from the plan by OCR; doors: interior doorway widths; typical: room areas.
-    source: Literal["printed", "doors", "typical", "none"] = "none"
+    # printed: sizes, areas or dimension lines read from the plan by OCR; learned: the network's estimate.
+    # Without our network: doors, from interior doorway widths; typical, from usual room areas.
+    source: Literal["printed", "learned", "doors", "typical", "none"] = "none"
     labels_used: int = Field(default=0, ge=0)
     doors_used: int = Field(ge=0)
     confidence: Literal["none", "low", "medium", "high"]
@@ -278,7 +270,7 @@ class PlanOpening(Schema):
 class PlanRoom(Schema):
     """Largest rectangle of free floor inside one recognised room, in image pixels."""
     id: str
-    type: Literal["closet", "bathroom", "living", "bedroom", "hall", "balcony", "room"]
+    type: Literal["closet", "bathroom", "living", "bedroom", "hall", "balcony", "kitchen", "room"]
     x: float
     y: float
     width: float = Field(gt=0)
