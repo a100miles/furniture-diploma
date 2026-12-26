@@ -5,7 +5,7 @@ import { focusable } from "../services/apartment";
 import { categories, type Category } from "../services/catalog";
 import { validBudget, validDimension } from "../services/projects";
 import type { Editor } from "../state/useProject";
-import { Icon } from "../ui/Icon";
+import { Icon, IconButton } from "../ui/Icon";
 import { useI18n } from "../i18n";
 import { Openings } from "./Openings";
 
@@ -49,14 +49,15 @@ function NumberField({ name, value, onCommit, money = false, disabled = false }:
   );
 }
 
-export function Settings({ editor, category, filter, analyze }: {
-  editor: Editor; category: Category | ""; filter: (category: Category | "") => void; analyze: () => void;
+export function Settings({ editor, category, filter, analyze, close }: {
+  editor: Editor; category: Category | ""; filter: (category: Category | "") => void; analyze: () => void; close?: () => void;
 }) {
   const { t, tn } = useI18n();
   const { room, style, budget, apartment } = editor.project;
   const left = budget - editor.total;
   return (
     <div className="settings">
+      {close && <IconButton className="settings-close" icon="panel" label={t("Hide room settings")} onClick={close} />}
       {apartment && <section className="apartment-rooms">
         <h2>{t("Apartment")}</h2>
         <p>{t("{w} × {l} m", { w: apartment.plan.width, l: apartment.plan.length })} · {tn(apartment.plan.rooms.length, "{n} room", "{n} rooms")}</p>
@@ -80,17 +81,6 @@ export function Settings({ editor, category, filter, analyze }: {
         {editor.resizeError && <p className="dimension-error" role="alert">{t(editor.resizeError)}</p>}
         <button className="analyze-plan" onClick={analyze}><Icon name="plan" size={18} />{t("Floor plan analyzer")}</button>
       </section>
-      <Openings editor={editor} />
-      <section>
-        <h2>{t("Furniture")}</h2>
-        <div className="categories" role="group" aria-label={t("Furniture categories")}>
-          {(["", ...categories] as const).map(c =>
-            <button key={c} aria-pressed={category === c} onClick={() => filter(c)}>
-              {c ? t(label(c)) : t("All furniture")}
-              {category === c && <Icon name="check" size={17} />}
-            </button>)}
-        </div>
-      </section>
       <section className="preferences">
         <h2>{t("Preferences")}</h2>
         <label>{t("Style")}
@@ -103,6 +93,17 @@ export function Settings({ editor, category, filter, analyze }: {
         <div className="budget" data-over={left < 0}>
           <progress value={Math.min(editor.total, budget)} max={budget} aria-label={t("Budget spent")} />
           <p>{t("{sum} spent", { sum: kzt(editor.total) })}</p><p>{left < 0 ? t("{sum} over", { sum: kzt(-left) }) : t("{sum} left", { sum: kzt(left) })}</p>
+        </div>
+      </section>
+      <Openings editor={editor} />
+      <section>
+        <h2>{t("Furniture")}</h2>
+        <div className="categories" role="group" aria-label={t("Furniture categories")}>
+          {(["", ...categories] as const).map(c =>
+            <button key={c} aria-pressed={category === c} onClick={() => filter(c)}>
+              {c ? t(label(c)) : t("All furniture")}
+              {category === c && <Icon name="check" size={17} />}
+            </button>)}
         </div>
       </section>
     </div>

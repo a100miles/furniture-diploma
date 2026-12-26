@@ -21,7 +21,6 @@
 .planner dialog.analyzer:has(.plan-start) { width: min(465px, 94vw); }
 .analyzer-title {
   padding: 12px 18px 12px 24px;
-  border-bottom: 1px solid var(--line);
   justify-content: space-between;
   background: var(--panel);
   position: sticky;
@@ -34,8 +33,8 @@
 .plan-review .plan-source { background: var(--ivory); position: sticky; top: 64px; align-self: start; }
 .plan-source svg { width: 100%; height: min(48dvh, 480px); cursor: crosshair; touch-action: none; }
 .plan-source svg rect, .plan-source svg line { vector-effect: non-scaling-stroke; stroke-width: 1.5; }
-.plan-source .found { fill: #a0784f2e; stroke: #a0784f; }
-.plan-source .chosen { fill: #c9a88855; stroke: #5a3a22; stroke-width: 3; }
+.plan-source .found { fill: #4886ad2e; stroke: #4886ad; }
+.plan-source .chosen { fill: #86bfdf66; stroke: var(--accent); stroke-width: 3; }
 .plan-source svg line { stroke-width: 6; }
 .plan-file {
   position: relative;
@@ -46,7 +45,7 @@
   min-height: 42px;
   border-radius: 6px;
 }
-.plan-file:hover { background: #e9dac6; }
+.plan-file:hover { background: var(--sky); }
 .plan-file:focus-within { outline: 2px solid var(--accent); }
 .plan-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .analyzer p { font-size: .84375rem; color: var(--muted); }
@@ -60,7 +59,7 @@
   height: 38px;
   min-width: 0;
   width: 100%;
-  border: 1px solid #cbbfb0;
+  border: 1px solid var(--line);
   border-radius: 5px;
   background: var(--panel);
   padding-inline: 8px;

@@ -12,16 +12,6 @@ export const LANGS: { id: Lang; label: string; name: string }[] = [
 ];
 const dictionaries: Record<Lang, Record<string, string>> = { en: {}, ru };
 type Vars = Record<string, string | number>;
-const storageKey = "aula.lang";
-
-function initialLang(): Lang {
-  try {
-    const stored = localStorage.getItem(storageKey);
-    if (stored === "en" || stored === "ru") return stored;
-  } catch { /* storage blocked: fall through */ }
-  return typeof navigator !== "undefined" && /^(ru|kk)\b/i.test(navigator.language) ? "ru" : "en";
-}
-
 function fill(text: string, vars?: Vars) {
   return vars ? text.replace(/\{(\w+)\}/g, (match, name) => name in vars ? String(vars[name]) : match) : text;
 }
@@ -49,7 +39,8 @@ export function translatePlural(lang: Lang, n: number, one: string, other: strin
 }
 
 /** The language in use, for code outside React that builds messages. */
-let active: Lang = initialLang();
+// Keep previous language preferences intact while the switch is hidden.
+let active: Lang = "en";
 export const currentLang = () => active;
 
 const Context = createContext<{ lang: Lang; setLang: (lang: Lang) => void }>({ lang: active, setLang: () => {} });
@@ -59,7 +50,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   active = lang;
   useEffect(() => {
     document.documentElement.lang = lang;
-    try { localStorage.setItem(storageKey, lang); } catch { /* not saved: still applies now */ }
   }, [lang]);
   const value = useMemo(() => ({ lang, setLang }), [lang]);
   return <Context.Provider value={value}>{children}</Context.Provider>;

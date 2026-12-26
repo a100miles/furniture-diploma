@@ -1,4 +1,6 @@
-import { useMemo, useRef } from "react";
+import type { PlacedItem } from "../../../src/lib/types";
+import type { Frame } from "./navigation";
+import { useMemo } from "react";
 import { footprintSize } from "../../../src/lib/geometry";
 import { structure } from "../../services/structure";
 import { focusable, type ApartmentState } from "../../services/apartment";
@@ -57,10 +59,11 @@ function Flat({ apartment, editor }: { apartment: ApartmentState; editor: Editor
   </svg>;
 }
 
-export function FloorPlan({ editor, zoom }: { editor: Editor; zoom: number }) {
+export function FloorPlan({ editor, frame, pick, isolate }: { editor: Editor; frame: Frame; pick: (item: PlacedItem) => void; isolate: boolean }) {
   const { t } = useI18n();
-  const { room, items, apartment } = editor.project;
-  const offset = useRef<{ x: number; y: number } | null>(null);
+  const { room, items } = editor.project;
+  const apartment = isolate ? undefined : editor.project.apartment;
+  const transform = `translate(${frame.x}px, ${frame.y}px) scale(${frame.zoom})`;
   const plan = apartment?.plan;
   const at = plan?.rooms.find(r => r.id === apartment!.focus);
   const floor = (
@@ -68,7 +71,7 @@ export function FloorPlan({ editor, zoom }: { editor: Editor; zoom: number }) {
         position: "absolute", left: `${at.x / plan.width * 100}%`, top: `${at.z / plan.length * 100}%`,
         width: `${room.width / plan.width * 100}%`, height: `${room.length / plan.length * 100}%`,
       } : { aspectRatio: room.width / room.length,
-        width: `min(84cqw, ${80 * room.width / room.length}cqh)`, transform: `scale(${zoom})` }}
+        width: `min(84cqw, ${80 * room.width / room.length}cqh)`, transform }}
         onClick={event => { if (event.currentTarget === event.target) editor.select(null); }}>
         {!plan && <>
           <span className="width-label">{room.width} {t("m")}</span>
@@ -87,19 +90,7 @@ export function FloorPlan({ editor, zoom }: { editor: Editor; zoom: number }) {
               backgroundColor: product.color,
             }}
             onClick={() => editor.select(item.uid)}
-            onPointerDown={event => {
-              editor.select(item.uid);
-              event.currentTarget.setPointerCapture(event.pointerId);
-              const r = event.currentTarget.getBoundingClientRect();
-              offset.current = { x: event.clientX - r.left - r.width / 2, y: event.clientY - r.top - r.height / 2 };
-            }}
-            onPointerMove={event => {
-              if (!offset.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
-              const r = event.currentTarget.parentElement!.getBoundingClientRect();
-              editor.move(item, room.width * (event.clientX - r.left - offset.current.x) / r.width,
-                room.length * (event.clientY - r.top - offset.current.y) / r.height);
-            }}
-            onLostPointerCapture={() => { offset.current = null; }}>
+            onPointerDown={() => pick(item)}>
             <span>{i + 1}</span>
             <i data-angle={item.rotation} />
           </button>;
@@ -110,7 +101,7 @@ export function FloorPlan({ editor, zoom }: { editor: Editor; zoom: number }) {
       if (event.currentTarget === event.target) editor.select(null);
     }}>
       {plan ? <div className="flat" style={{ aspectRatio: plan.width / plan.length,
-        width: `min(84cqw, ${80 * plan.width / plan.length}cqh)`, transform: `scale(${zoom})` }}
+        width: `min(84cqw, ${80 * plan.width / plan.length}cqh)`, transform }}
         onClick={event => { if (event.currentTarget === event.target) editor.select(null); }}>
         <Flat apartment={apartment} editor={editor} />
         {floor}

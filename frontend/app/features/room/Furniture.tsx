@@ -1,5 +1,5 @@
 import { useLoader } from "@react-three/fiber";
-import { Component, Suspense, useEffect, useMemo, type ReactNode } from "react";
+import { Component, memo, Suspense, useEffect, useMemo, type ReactNode } from "react";
 import { Mesh } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Style } from "../../../src/lib/types";
@@ -38,7 +38,7 @@ function Simple({ product }: { product: Product }) {
 }
 
 /** The product's generic model where one matches, otherwise its parametric shape. */
-export function Furniture({ product, models, style, onFail }: {
+export const Furniture = memo(function Furniture({ product, models, style, onFail }: {
   product: Product; models: GenericIndex; style: Style | ""; onFail: (asset: string) => void;
 }) {
   const simple = <Simple product={product} />;
@@ -48,4 +48,4 @@ export function Furniture({ product, models, style, onFail }: {
       <Generic model={generic} product={product} />
     </Suspense>
   </Fallback> : simple;
-}
+});

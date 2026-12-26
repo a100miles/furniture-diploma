@@ -101,7 +101,7 @@ export function Openings({ editor }: { editor: Editor }) {
         <button onClick={() => add("door")} disabled={doorsFull}><Icon name="plus" size={17} /> {t("Door")}</button>
         <button onClick={() => add("window")} disabled={windowsFull}><Icon name="plus" size={17} /> {t("Window")}</button>
       </div>
-      <p className="hint">{t("Centre is the distance from the left wall, or from the back wall for side walls. Door swings stay clear, and only pieces lower than the sill can stand in front of a window.")}</p>
+      <details className="hint"><summary>{t("How to measure")}</summary><p>{t("Centre is the distance from the left wall, or from the back wall for side walls. Door swings stay clear, and only pieces lower than the sill can stand in front of a window.")}</p></details>
     </section>
   );
 }

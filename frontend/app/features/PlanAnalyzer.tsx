@@ -428,7 +428,7 @@ export function PlanAnalyzer({ editor, close, source, indexed }: {
           <ol>{proposal.plan.items.map(i => {
             const item = proposal.products[i.item_id];
             return <li key={i.uid}>{item.listing
-              ? <a href={item.listing.url} target="_blank" rel="noreferrer">{item.name} ↗</a> : item.name} · {kzt(item.price)}</li>;
+              ? <a href={item.listing.url} target="_blank" rel="noreferrer">{item.name}&nbsp;<Icon name="external" size={13} /></a> : item.name} · {kzt(item.price)}</li>;
           })}</ol>
           <strong>{t("Total {sum}", { sum: kzt(proposal.total) })}</strong>
           {proposal.warnings.map((message, i) => <p key={i}>{t(message)}</p>)}

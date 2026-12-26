@@ -1,5 +1,4 @@
 import { STYLES, type PlacedItem, type Style } from "../../src/lib/types";
-import { tr } from "../i18n";
 import { validRates, type Rates } from "./estimate";
 import { focusable, validFlat, type ApartmentState } from "./apartment";
 import { products, type Product } from "./catalog";
@@ -8,7 +7,21 @@ import { LIMITS, WALLS, defaultWindow, openingProblem, wallLength, type PlannerR
 
 const has = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key);
 
+export interface Design {
+  watercolor: boolean;
+  detailed: boolean;
+  light: { direction: number; elevation: number };
+}
+
+function validDesign(design: Design) {
+  const { direction, elevation } = design?.light ?? {};
+  return typeof design?.watercolor === "boolean" && typeof design.detailed === "boolean" &&
+    Number.isFinite(direction) && direction >= -55 && direction <= 55 &&
+    Number.isFinite(elevation) && elevation >= 15 && elevation <= 80;
+}
+
 export interface Project {
+  design?: Design;
   /** Saves made before windows could be edited have no `windows`; they get the window they always showed. */
   room: PlannerRoom;
   budget: number;
@@ -62,7 +75,8 @@ export function readProject(json: string): Project {
     throw new Error("Invalid project");
   }
   const known = catalogFor({ listings });
-  if ((data.rates !== undefined && !validRates(data.rates)) || !validRoom(room) || !validBudget(budget) || (style !== "" && !STYLES.includes(style)) ||
+  if ((data.design !== undefined && !validDesign(data.design)) ||
+      (data.rates !== undefined && !validRates(data.rates)) || !validRoom(room) || !validBudget(budget) || (style !== "" && !STYLES.includes(style)) ||
       !validItems(items, known) || (data.apartment !== undefined && !validApartment(data.apartment, known))) {
     throw new Error("Invalid project");
   }
@@ -116,20 +130,3 @@ export function compact(project: Project): Project {
   const listings = Object.fromEntries(Object.entries(project.listings ?? {}).filter(([id]) => used.has(id)));
   return { ...project, listings };
 }
-
-// Retain the original storage key so rooms saved before the rename still load.
-const key = "arca.sample-project.v1";
-
-export const localProjects = {
-  load() {
-    try {
-      const stored = localStorage.getItem(key);
-      return { project: stored ? readProject(stored) : emptyProject, saved: !!stored, error: "" };
-    } catch {
-      return { project: emptyProject, saved: false, error: tr("Couldn’t open the local save. Starting with an empty room.") };
-    }
-  },
-  save(project: Project) {
-    localStorage.setItem(key, JSON.stringify(compact(project)));
-  },
-};

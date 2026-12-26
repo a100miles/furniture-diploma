@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { label } from "../../src/lib/format";
 import { STYLES } from "../../src/lib/types";
 import { categories, products } from "../services/catalog";
@@ -30,6 +30,18 @@ const dynamic = [
   "Paint walls", "Paint ceilings", "Lay laminate", "Fit skirting", "Белоснежка · 15 kg",
   "Floorpan Indigo LM-024 · {n} packs", "m²", "m", "tins", ...WALLS,
 ];
+
+it("opens in English even with a Russian browser and a previous Russian preference", async () => {
+  vi.stubGlobal("navigator", { language: "ru-RU" });
+  vi.stubGlobal("localStorage", { getItem: () => "ru" });
+  try {
+    vi.resetModules();
+    const { currentLang } = await import(".");
+    expect(currentLang()).toBe("en");
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 describe("Russian dictionary", () => {
   it("translates every string the interface shows", () => {

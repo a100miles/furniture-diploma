@@ -1,64 +1,39 @@
-/* Google Sans, with Cyrillic for the Russian interface and latin-ext for the ₸ sign. */
-@font-face {
-  font-family: "Google Sans";
-  font-weight: 400 500;
-  font-style: normal;
-  font-display: swap;
-  src: url("@fontsource-variable/google-sans/files/google-sans-latin-wght-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-@font-face {
-  font-family: "Google Sans";
-  font-weight: 400 500;
-  font-style: normal;
-  font-display: swap;
-  src: url("@fontsource-variable/google-sans/files/google-sans-latin-ext-wght-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF;
-}
-@font-face {
-  font-family: "Google Sans";
-  font-weight: 400 500;
-  font-style: normal;
-  font-display: swap;
-  src: url("@fontsource-variable/google-sans/files/google-sans-cyrillic-wght-normal.woff2") format("woff2");
-  unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
-}
-@font-face {
-  font-family: "Google Sans";
-  font-weight: 400 500;
-  font-style: normal;
-  font-display: swap;
-  src: url("@fontsource-variable/google-sans/files/google-sans-cyrillic-ext-wght-normal.woff2") format("woff2");
-  unicode-range: U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F;
-}
+/* Google Sans, bundled so it works offline; Inter covers any glyph it lacks. */
+@import "@fontsource-variable/google-sans";
+@import "@fontsource-variable/inter";
+
 :root {
   --paper: #f6f3e8;
-  --ivory: #f5f3eb;
-  --ink: #111111;
-  --text: #1c1a17;
-  --muted: #66605a;
-  --accent: #5a3a22;
-  --accent-soft: #c9a888;
-  --wash: #f1e6d8;
-  --sky: #d6e2e8;
+  --ivory: #f1f6f9;
+  --ink: #142b3b;
+  --text: #233e50;
+  --muted: #506779;
+  --accent: #255f83;
+  --accent-soft: #93bcd4;
+  --wash: #daedf8;
+  --sky: #bddff2;
   --wood: #c9b39a;
-  --line: #e4ddd2;
-  --warning: #b3261e;
-  --panel: #fffef9;
+  --line: #d3e1e9;
+  --warning: #a52c27;
+  --panel: #fcfdfd;
+  --glass: rgb(255 255 255 / .82);
+  --shadow: 0 3px 14px #214c6610, 0 1px 3px #214c660b;
+  --sans: "Google Sans Variable", "Google Sans", "Inter Variable", sans-serif;
+  font: 400 100%/1.5 var(--sans);
+  letter-spacing: -.016em;
   background: var(--paper);
   color: var(--ink);
-  font: 400 100%/1.5 "Google Sans", sans-serif;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   accent-color: var(--accent);
   caret-color: var(--accent);
-  scrollbar-color: #c9bfb2 transparent;
+  scrollbar-color: #b7cbd7 transparent;
   scrollbar-width: thin;
 }
 
 * { box-sizing: border-box; }
 body, h1, h2, h3, p { margin: 0; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; letter-spacing: inherit; font-feature-settings: inherit; color: inherit; }
 button, a, select { touch-action: manipulation; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button, select { cursor: pointer; }
@@ -66,8 +41,10 @@ button { padding: 0; background: transparent; border: 0; }
 button:disabled { cursor: default; opacity: .5; }
 a { color: inherit; text-decoration: none; }
 svg { flex: none; display: block; }
+a:not(.primary) > .ink-icon { display: inline-block; vertical-align: -.1em; }
+.ink-icon { pointer-events: none; overflow: visible; }
 ::selection { background: var(--sky); color: var(--ink); }
-:focus-visible { outline: 3px solid #8a5a34; outline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 .wordmark {
   display: block;
@@ -85,19 +62,19 @@ svg { flex: none; display: block; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: 10px;
   transition: background-color 180ms, color 180ms;
 }
 .primary {
-  background: var(--accent);
+  background-color: var(--accent);
   color: #fffef9;
   font-weight: 500;
   min-height: 42px;
   padding: 0 20px;
   gap: 10px;
 }
-.primary:not(:disabled):hover { background: #744d2f; }
-.primary:not(:disabled):active { background: #3f2817; }
+.primary:not([data-danger=true]):not(:disabled):hover { background-color: #184e72; }
+.primary:not([data-danger=true]):not(:disabled):active { background-color: #113b59; }
 .icon-button { width: 38px; height: 38px; flex: none; }
 .icon-button:enabled:hover { background: var(--wash); color: var(--accent); }
 .loading { display: grid; min-height: 45vh; place-items: center; color: var(--text); }
@@ -105,25 +82,3 @@ svg { flex: none; display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
-
-/* EN / RU: a small pill pair, the active language filled in the accent. */
-.language-switch {
-  display: inline-flex;
-  padding: 3px;
-  gap: 2px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: rgb(255 254 249 / .7);
-}
-.language-switch button {
-  min-width: 38px;
-  height: 30px;
-  padding-inline: 10px;
-  border-radius: 999px;
-  font-size: .8125rem;
-  font-weight: 500;
-  letter-spacing: .04em;
-  color: var(--muted);
-}
-.language-switch button:hover { color: var(--ink); background: var(--wash); }
-.language-switch button[aria-pressed=true] { background: var(--accent); color: var(--panel); }

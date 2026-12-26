@@ -10,12 +10,16 @@ import { DoorModel } from "./Door";
 import { FloorMark, WindowModel } from "./Shell";
 import { wallHeight, type WallMode } from "./camera";
 import type { GenericIndex } from "./generic";
-import { tr } from "../../i18n";
+import { useI18n } from "../../i18n";
+
+type ApartmentEditor = Pick<Editor, "products" | "focusRoom"> & {
+  project: Pick<Editor["project"], "apartment" | "room" | "style">;
+};
 
 /** Keep all architecture in apartment coordinates. Changing rooms only moves
  * the editing origin, never cuts a hole in the surrounding walls. */
 export function Apartment({ editor, models, onFail, angle, mode, labels }: {
-  editor: Editor; models: GenericIndex; onFail: (asset: string) => void;
+  editor: ApartmentEditor; models: GenericIndex; onFail: (asset: string) => void;
   angle: number; mode: WallMode; labels: boolean;
 }) {
   const { apartment, room } = editor.project;
@@ -79,8 +83,9 @@ export function Apartment({ editor, models, onFail, angle, mode, labels }: {
 }
 
 function OtherRoom({ room, editor, models, onFail, labels }: {
-  labels: boolean; room: FlatRoom; editor: Editor; models: GenericIndex; onFail: (asset: string) => void;
+  labels: boolean; room: FlatRoom; editor: ApartmentEditor; models: GenericIndex; onFail: (asset: string) => void;
 }) {
+  const { t: tr } = useI18n();
   const items = editor.project.apartment!.visited[room.id]?.items ?? [];
   return <group>
     {items.map(item => <group key={item.uid} position={[room.x + item.x, 0, room.z + item.z]}

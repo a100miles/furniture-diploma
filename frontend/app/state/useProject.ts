@@ -1,19 +1,31 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tr, trn } from "../i18n";
 import type { Door, PlacedItem, Placement, Room, Style } from "../../src/lib/types";
 import type { Product } from "../services/catalog";
 import { conflicts as findConflicts, openingProblem, refit, type Window } from "../services/openings";
 import { plannerRoom, type Flat } from "../services/apartment";
-import { allItems, catalogFor, localProjects, type Project } from "../services/projects";
+import { allItems, catalogFor, emptyProject, type Design, type Project } from "../services/projects";
+import { defaultLight } from "../features/room/windowLight";
+import { localProjects, SaveError, StaleProject, type SavedProject } from "../services/projectStore";
 import { arranged, blocksDoor, fitsAt, newItem, position } from "./edit";
 
 const newUid = () => crypto.getRandomValues(new Uint32Array(2)).join("-");
 
-export function useProject() {
-  const [initial] = useState(localProjects.load);
-  const [project, setProject] = useState(initial.project);
-  const [saved, setSaved] = useState<Project | null>(initial.saved ? initial.project : null);
-  const [message, setMessage] = useState(initial.error);
+export function useProject(initial: SavedProject | null, error: string) {
+  const [project, setProject] = useState<Project>(() => {
+    const source = initial?.project ?? emptyProject;
+    if (source.design) return source;
+    const design = { watercolor: false, detailed: true, light: defaultLight };
+    try {
+      design.watercolor = localStorage.getItem("aula.watercolor") === "on";
+      design.detailed = localStorage.getItem("aula.model-detail") !== "simple";
+    } catch { /* Browser storage is optional. */ }
+    return { ...source, design };
+  });
+  const [entry, setEntry] = useState(initial);
+  const last = useRef({ entry: initial, project });
+  const [message, setMessage] = useState(error);
+  const [storageError, setStorageError] = useState("");
   const [resizeError, setResizeError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // A whole-room snapshot also allows undoing a floor plan import.
@@ -23,8 +35,8 @@ export function useProject() {
   const products = useMemo(() => catalogFor({ listings }), [listings]);
   const selected = items.find(i => i.uid === selectedId);
   // In an apartment the budget covers every room.
-  const total = allItems(project).reduce((sum, i) => sum + products[i.item_id].price, 0);
-  const conflicts = findConflicts(room, items, products);
+  const total = useMemo(() => allItems(project).reduce((sum, i) => sum + products[i.item_id].price, 0), [items, project.apartment, products]);
+  const conflicts = useMemo(() => findConflicts(room, items, products), [room, items, products]);
 
   function update(changes: Partial<Project>) {
     setProject(prev => ({ ...prev, ...changes }));
@@ -167,7 +179,7 @@ export function useProject() {
     const catalog = catalogFor(plan);
     if (findConflicts(plan.room, plan.items, catalog).size ||
         plan.items.some(i => catalog[i.item_id].height > plan.room.height)) return false;
-    update({ ...plan, apartment: plan.apartment });
+    update({ ...plan, design: plan.design ?? project.design, apartment: plan.apartment });
     setSelectedId(null);
     setBeforeArrange(project);
     setMessage(tr("Applied the new floor plan."));
@@ -203,7 +215,7 @@ export function useProject() {
 
   function undoArrangement() {
     if (!beforeArrange) return;
-    update(beforeArrange);
+    update({ ...beforeArrange, apartment: beforeArrange.apartment, design: project.design });
     setSelectedId(null);
     setMessage(tr("Arrangement undone."));
   }
@@ -218,7 +230,8 @@ export function useProject() {
       setMessage(tr("Keep the door swing clear."));
       return;
     }
-    if (item.x === next.x && item.z === next.z && item.rotation === rotation) return;
+    const current = items.find(entry => entry.uid === item.uid);
+    if (!current || (current.x === next.x && current.z === next.z && current.rotation === rotation)) return;
     update({ items: items.map(entry => entry.uid === item.uid ? next : entry) });
   }
 
@@ -227,24 +240,61 @@ export function useProject() {
     select(null);
   }
 
-  function save() {
+  const persist = useCallback((name?: string) => {
+    const previous = last.current;
+    if (name === undefined && project === previous.project) return previous.entry;
     try {
-      localProjects.save(project);
-      setSaved(project);
-      setMessage(tr("Project saved in this browser."));
-    } catch {
-      setMessage(tr("Couldn’t save. Allow browser storage and try again."));
+      const next = localProjects().save(project, name ?? previous.entry?.name ?? "", previous.entry);
+      last.current = { entry: next, project };
+      setEntry(next);
+      setStorageError("");
+      return next;
+    } catch (e) {
+      const problem = e instanceof StaleProject
+        ? tr("This project changed in another tab. Save a copy to keep these edits.")
+        : tr("Couldn’t save. Allow browser storage and try again.");
+      setStorageError(problem);
+      throw new SaveError(problem);
     }
+  }, [project]);
+
+  // Coalesce continuous dragging. Flush before leaving the page, including mobile suspension.
+  useEffect(() => {
+    if (last.current.project === project) return;
+    function flush() {
+      try { persist(); } catch { /* storageError stays visible until a successful save */ }
+    }
+    function hidden() { if (document.hidden) flush(); }
+    function leaving(event: BeforeUnloadEvent) {
+      flush();
+      if (last.current.project !== project) event.preventDefault();
+    }
+    const timer = window.setTimeout(flush, 500);
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("beforeunload", leaving);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", flush);
+      window.removeEventListener("beforeunload", leaving);
+    };
+  }, [project, persist]);
+
+  function renamed(next: SavedProject) {
+    last.current.entry = next;
+    setEntry(next);
   }
 
-  return { project, products, selected, select, total, conflicts, message, resizeError, resize, add, addSet,
-    move, remove, save, setOpenings, importPlan, importApartment, focusRoom, applyArrangement, undoArrangement, canUndoArrangement: Boolean(beforeArrange),
+  return { project, entry, persist, renamed, storageError, products, selected, select, total, conflicts, message, resizeError, resize, add, addSet,
+    move, remove, setOpenings, importPlan, importApartment, focusRoom, applyArrangement, undoArrangement, canUndoArrangement: Boolean(beforeArrange),
     say: setMessage,
-    isSaved: saved === project,
+    isSaved: Boolean(entry && last.current.project === project),
+    setDesign: (change: Partial<Design>) => setProject(prev => ({ ...prev, design: { ...prev.design!, ...change } })),
     setRates: (rates: Project["rates"]) => update({ rates }),
     setBudget: (budget: number) => update({ budget }),
     setStyle: (style: Style | "") => update({ style }),
-    rotate: () => selected && move(selected, selected.x, selected.z, (selected.rotation + 90) % 360),
+    rotate: (direction = 1) => selected && move(selected, selected.x, selected.z, (selected.rotation + 360 + 90 * direction) % 360),
   };
 }
 

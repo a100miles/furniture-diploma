@@ -1,9 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { Estimate } from "../features/Estimate";
 import { Wordmark } from "../ui/Wordmark";
-import { LanguageSwitch } from "../ui/LanguageSwitch";
 import { useI18n } from "../i18n";
-import { Icon, IconButton } from "../ui/Icon";
 import { Drawer } from "../ui/Drawer";
 import { Settings } from "../features/Settings";
 import { PlanAnalyzer } from "../features/PlanAnalyzer";
@@ -16,6 +14,8 @@ import { useCatalog } from "../state/useCatalog";
 import { useDiscovery } from "../state/useDiscovery";
 import { useArrange } from "../state/useArrange";
 import { useProject } from "../state/useProject";
+import { ProjectControls } from "../features/Projects";
+import { loadCurrent, type SavedProject } from "../services/projectStore";
 import "./planner.css";
 
 const compact = matchMedia("(max-width: 980px)");
@@ -25,9 +25,20 @@ function watchSize(notify: () => void) {
 }
 
 export default function Planner() {
+  const [session, setSession] = useState(() => ({ ...loadCurrent(), version: 0, projects: location.hash === "#projects" }));
+  return <PlannerSession key={session.version} initial={session.entry} error={session.error} projects={session.projects}
+    switchTo={entry => setSession({ entry, version: session.version + 1, error: "", projects: false })} />;
+}
+
+function PlannerSession({ initial, error, projects, switchTo }: {
+  initial: SavedProject | null; error: string; projects: boolean; switchTo: (entry: SavedProject | null) => void;
+}) {
   const { t } = useI18n();
-  const mobile = useSyncExternalStore(watchSize, () => compact.matches);
-  const editor = useProject();
+  const [expanded, setExpanded] = useState(false);
+  const compactScreen = useSyncExternalStore(watchSize, () => compact.matches);
+  const mobile = expanded || compactScreen;
+  const editor = useProject(initial, error);
+  const [settings, setSettings] = useState(true);
   const [category, setCategory] = useState<Category | "">("");
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState(false);
@@ -45,7 +56,7 @@ export default function Planner() {
   }
 
   const setup = <Settings editor={editor} category={category} analyze={() => { closeDrawer(); setAnalyzing(true); }}
-    filter={c => { setCategory(c); browse(); }} />;
+    close={mobile ? undefined : () => setSettings(false)} filter={c => { setCategory(c); browse(); }} />;
   const close = mobile ? undefined : () => setCollapsed(true);
   // The demo catalogue stays available and is labelled as such. AI results are never mixed in.
   const discovery = ai.mode === "ai"
@@ -61,44 +72,36 @@ export default function Planner() {
       key={JSON.stringify([category, query, style, budget, room])}
       close={close}
       clear={() => setQuery("")}
-      add={item => { editor.add(item); closeDrawer(); }} />;
+      add={item => { if (editor.add(item)) closeDrawer(); }} />;
   const activeQuery = ai.mode === "ai" ? ai.query : ai.mode === "catalog" ? catalog.query : query;
 
   return (
     <div className="planner">
       <header className="planner-bar">
         <Wordmark />
-        <h1>{t("Room Planner")}</h1>
+        <ProjectControls editor={editor} switchTo={switchTo} initiallyOpen={projects} />
         <div className="saving">
-          <span>{editor.isSaved ? t("Saved in this browser") : t("Saves in this browser")}</span>
-          <LanguageSwitch />
           <Estimate editor={editor} />
-          <button className="primary" onClick={editor.save}>
-            {editor.isSaved ? <><Icon name="check" size={17} /> {t("Saved")}</> : t("Save project")}
-          </button>
         </div>
       </header>
       {analyzing && <PlanAnalyzer editor={editor} source={ai.source} indexed={ai.indexed} close={() => setAnalyzing(false)} />}
       <div className="desk">
-        {!mobile && <aside aria-label={t("Room settings")}>{setup}</aside>}
+        {!mobile && settings && <aside aria-label={t("Room settings")}>{setup}</aside>}
         <main>
-          {mobile && <div className="mobile-actions">
-            <button onClick={() => setDrawer("setup")}><Icon name="filters" size={18} /> {t("Room settings")}</button>
-            <button onClick={browse}><Icon name="sofa" size={19} /> {t("Furniture")}</button>
-          </div>}
-          <Workspace editor={editor} arranging={arranging} showPanel={!mobile && collapsed ?
-            <IconButton icon="panel" label={t("Open recommendations")} onClick={browse} /> : null} />
-          <Search ai={ai} count={editor.project.items.length} arranging={arranging} query={activeQuery} compact={mobile}
+          <Workspace editor={editor} arranging={arranging} expanded={expanded} expand={() => setExpanded(!expanded)}
+            setup={mobile || !settings ? () => mobile ? setDrawer("setup") : setSettings(true) : undefined}
+            browse={mobile || collapsed ? browse : undefined} />
+          <div hidden={expanded}><Search ai={ai} count={editor.project.items.length} arranging={arranging} query={activeQuery} compact={mobile}
             request={(text, refine) => {
               if (ai.mode === "ai") (refine ? ai.refine : ai.search)(text);
               else if (ai.mode === "catalog") catalog.search(text);
               else setQuery(text);
               browse();
-            }} />
+            }} /></div>
         </main>
         {!mobile && !collapsed && <aside aria-label={t("Furniture recommendations")}>{discovery}</aside>}
         {mobile && drawer && <Drawer key={drawer} title={drawer === "setup" ? t("Room settings") : t("Recommendations")}
-          close={closeDrawer}>{drawer === "setup" ? setup : discovery}</Drawer>}
+          close={closeDrawer}>{drawer === "setup" ? setup : discovery}{editor.message && <p className="drawer-message" role="status">{t(editor.message)}</p>}</Drawer>}
       </div>
     </div>
   );

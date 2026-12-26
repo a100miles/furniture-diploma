@@ -3,7 +3,7 @@
   align-items: center;
   gap: 8px;
 }
-.estimate-open { border-radius: 999px; border: 1px solid #cbbfb0; padding: 9px 18px; color: var(--accent); font-weight: 500; }
+.estimate-open { border-radius: 999px; border: 0; padding: 9px; justify-content: center; color: var(--accent); font-weight: 500; }
 .estimate-open:hover { background: var(--wash); }
 .planner dialog.estimate {
   margin: auto;
@@ -13,6 +13,7 @@
   padding: 18px 24px 22px;
   box-shadow: 0 12px 45px #36372c26;
 }
+.estimate { font-variant-numeric: tabular-nums; }
 .estimate .panel-title { margin-bottom: 12px; }
 .estimate .estimate-scope { padding: 0; gap: 6px; margin-bottom: 12px; }
 .estimate-summary { background: var(--wash); padding: 13px 16px; border-radius: 7px; color: var(--accent); font-size: .875rem; }
@@ -20,7 +21,7 @@
 .estimate .note { margin-top: 11px; }
 .estimate h3, .estimate-footer, .estimate-items > div { justify-content: space-between; }
 .estimate h3, .estimate-items summary { font-size: 1rem; font-weight: 500; }
-.estimate section { padding: 15px 0 10px; border-bottom: 1px solid var(--line); }
+.estimate section { padding: 15px 0 10px;  }
 .estimate-line {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 114px 110px;
@@ -49,20 +50,19 @@
 .estimate-items summary span { float: right; }
 .estimate-items > div { margin-top: 10px; font-size: .875rem; }
 .estimate-items > div > span:last-child { white-space: nowrap; }
-.estimate-total { padding-top: 12px; border-top: 1px solid var(--accent); color: var(--accent); }
+.estimate-total { padding-top: 12px;  color: var(--accent); }
 .estimate .assumptions { margin-block: 12px; color: var(--text); font-size: .84375rem; }
 .estimate .assumptions p { margin-top: 8px; }
 .estimate-footer { margin-top: 18px; }
 @media (max-width: 670px) {
-  .estimate-open { padding: 9px; }
-  .estimate-open span, .saving > span { display: none; }
+
+  .saving > span { display: none; }
   .planner .saving { gap: 8px; }
   .planner dialog.estimate { padding: 14px; }
   .estimate-line { grid-template-columns: minmax(0, 1fr) 85px 87px; font-size: .8125rem; gap: 6px; }
 }
-@media (max-width: 375px) {
-  .planner-bar h1 { display: none; }
-  .estimate-line { grid-template-columns: minmax(0, 1fr) 80px; }
+@media (max-width: 410px) {
+  .estimate-line { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
   .estimate-line > div { grid-column: 1/-1; }
   .estimate-line label { max-width: 120px; }
 }

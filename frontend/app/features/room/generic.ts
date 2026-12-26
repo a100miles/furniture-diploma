@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { STYLES, type Style } from "../../../src/lib/types";
 import type { Product } from "../../services/catalog";
 import { serviceCategory, type ListingCategory } from "../../services/listing";
@@ -94,33 +94,29 @@ export function loadIndex(): Promise<GenericIndex> {
   return request;
 }
 
-const KEY = "aula.model-detail";
-
-/** Detailed generic models where installed, or the simple parametric shapes; remembered per browser. */
-export function useGenericModels() {
+/** Share the installed model index across projects, using each project’s detail preference. */
+export function useGenericModels(detailed: boolean) {
   const [index, setIndex] = useState<GenericIndex>({});
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
-  const [detailed, setDetailed] = useState(() => {
-    try { return localStorage.getItem(KEY) !== "simple"; } catch { return true; }
-  });
   useEffect(() => {
     let live = true;
     loadIndex().then(found => { if (live) setIndex(found); });
     return () => { live = false; };
   }, []);
-  function choose(next: boolean) {
-    setDetailed(next);
-    try { localStorage.setItem(KEY, next ? "detailed" : "simple"); } catch { /* private mode */ }
-  }
   /** A model that failed to load is drawn (and labelled) as the parametric shape from then on. */
-  function fail(id: string) {
+  const fail = useCallback((id: string) => {
     setFailed(old => old.has(id) ? old : new Set([...old, id]));
-  }
-  const usable: GenericIndex = {};
-  for (const [category, list] of Object.entries(index)) {
-    const kept = (list ?? []).filter(m => !failed.has(m.id));
-    if (kept.length) usable[category as ListingCategory] = kept;
-  }
+  }, []);
+  const usable = useMemo(() => {
+    const result: GenericIndex = {};
+    for (const [category, list] of Object.entries(index)) {
+      const kept = (list ?? []).filter(m => !failed.has(m.id));
+      if (kept.length) result[category as ListingCategory] = kept;
+    }
+    return result;
+  }, [index, failed]);
   const available = Object.keys(usable).length > 0;
-  return { index: available && detailed ? usable : {}, available, detailed, choose, fail };
+  return { index: detailed ? usable : simpleModels, available, fail };
 }
+
+const simpleModels: GenericIndex = {};

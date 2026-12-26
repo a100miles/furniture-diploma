@@ -93,7 +93,7 @@ function Details({ offer, back, add, close, left }: {
           <dd>{offer.placement.relationships.join("; ")}</dd></>}
       </dl>
       <button className="primary" onClick={add}><Icon name="plus" size={18} /> {t("Add to room")}</button>
-      <a className="store-link" href={listing.url} target="_blank" rel="noopener noreferrer">{t("View on {store}", { store })} ↗</a>
+      <a className="store-link" href={listing.url} target="_blank" rel="noopener noreferrer">{t("View on {store}", { store })}&nbsp;<Icon name="external" size={13} /></a>
       <p className="note">{t("Real listing from the {store} snapshot. Confirm price and availability with the seller. The generic 3D model uses the listed dimensions.", { store })}</p>
     </div>
   );

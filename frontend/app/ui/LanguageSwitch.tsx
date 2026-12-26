@@ -1,12 +1,13 @@
-import { LANGS, useI18n } from "../i18n";
+import { useI18n } from "../i18n";
 
-/** EN / RU switch. Each button names its language in that language for screen readers. */
+/** Plain EN / RU text button: one click switches to the other language. */
 export function LanguageSwitch() {
   const { lang, setLang, t } = useI18n();
+  const next = lang === "ru" ? "en" : "ru";
   return (
-    <div className="language-switch" role="group" aria-label={t("Language")}>
-      {LANGS.map(l => <button key={l.id} lang={l.id} aria-label={l.name} aria-pressed={lang === l.id}
-        onClick={() => setLang(l.id)}>{l.label}</button>)}
-    </div>
+    <button type="button" className="language-switch" onClick={() => setLang(next)}
+      aria-label={`${t("Language")}: ${lang === "ru" ? "Русский" : "English"}`}>
+      {lang.toUpperCase()}
+    </button>
   );
 }

@@ -1,19 +1,9 @@
-import { lazy, StrictMode, Suspense } from "react";
+import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { Landing } from "./pages/Landing";
-import { I18nProvider, translate, currentLang } from "./i18n";
+import { I18nProvider } from "./i18n";
+import { Application } from "./Application";
 import "./base.css";
 
-const Planner = lazy(() => import("./pages/Planner"));
-const isPlanner = /^\/planner\/?$/.test(location.pathname);
-if (isPlanner) document.title = translate(currentLang(), "Room Planner");
-
 createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <I18nProvider>
-      <Suspense fallback={<p className="loading" role="status">{translate(currentLang(), "Opening room…")}</p>}>
-        {isPlanner ? <Planner /> : <Landing />}
-      </Suspense>
-    </I18nProvider>
-  </StrictMode>,
+  <StrictMode><I18nProvider><Application /></I18nProvider></StrictMode>,
 );

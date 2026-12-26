@@ -24,7 +24,7 @@ The MVP frontend is independent of the prototype server. It should distinguish s
 
 ## Brand Commitments
 
-aula is the product name. Use the supplied Aula logo at `frontend/public/aula.svg` in the header and as the favicon. Use the supplied architectural watercolor unchanged, natural paper tones, and regular and medium Google Sans. The landing page has a header and one invitation to begin.
+aula is the product name. Use the supplied Aula logo at `frontend/public/aula.svg` in the header and as the favicon. Use the supplied architectural watercolor unchanged, natural paper tones, and Noto Serif Display for the hero headline with Google Sans for the interface. Use monochrome outline icons and solid blue controls. The landing page has a header and one invitation to begin.
 
 ## Product Principles
 

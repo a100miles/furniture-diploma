@@ -40,7 +40,7 @@ function Details({ item, back, add, close, left }: {
         <dt>{t("Listing")}</dt><dd>{store} · {listing.external_id} · {t("price collected {date}", { date: listing.collected_at.slice(0, 10) })}</dd>
       </dl>
       <button className="primary" onClick={add}><Icon name="plus" size={18} /> {t("Add to room")}</button>
-      <a className="store-link" href={listing.url} target="_blank" rel="noopener noreferrer">{t("View on {store}", { store })} ↗</a>
+      <a className="store-link" href={listing.url} target="_blank" rel="noopener noreferrer">{t("View on {store}", { store })}&nbsp;<Icon name="external" size={13} /></a>
       <p className="note">{t("Real listing from the {store} snapshot. Confirm price and availability with the seller. Add it to the first free spot, then drag it or choose Arrange.", { store })}</p>
     </div>
   );

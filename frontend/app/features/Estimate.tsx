@@ -22,8 +22,8 @@ export function Estimate({ editor }: { editor: Editor }) {
   useEffect(() => {
     if (open) dialog.current?.showModal();
   }, [open]);
-  const button = <button className="estimate-open" onClick={show} aria-label={t("Renovation estimate")}>
-    <Icon name="quote" size={19} /><span>{t("Estimate")}</span>
+  const button = <button className="estimate-open" onClick={show} title={t("Renovation estimate")} aria-label={t("Renovation estimate")}>
+    <Icon name="quote" size={22} />
   </button>;
   if (!open) return <>{button}</>;
   const valid = validRates(draft);
@@ -35,7 +35,7 @@ export function Estimate({ editor }: { editor: Editor }) {
       <h3>{name}<span>{money(total)}</span></h3>
       {rows.map(row => <div className="estimate-line" key={row.key}>
         <div>{t(row.title, row.vars)}<small>{row.qty.toLocaleString(locale)} {t(row.unit)} ·{" "}
-          <a href={sources[row.source].url} target="_blank" rel="noreferrer">{sources[row.source].name} ↗</a>
+          <a href={sources[row.source].url} target="_blank" rel="noreferrer">{sources[row.source].name}&nbsp;<Icon name="external" size={13} /></a>
           {draft[row.key] !== defaultRates[row.key] && " · " + t("edited")}</small></div>
         <label><input aria-label={t("{line}: rate in tenge", { line: t(row.title, row.vars) })} value={Number.isNaN(draft[row.key]) ? "" : draft[row.key]}
           type="number" step="1" min="0" max="10000000" inputMode="numeric"
@@ -69,7 +69,7 @@ export function Estimate({ editor }: { editor: Editor }) {
         {amount.furniture.map(({ product, quantity, cost }) => <div key={product.id}>
           <span>{quantity} × {product.name}<small>{product.listing
             ? <a href={product.listing.url} target="_blank" rel="noreferrer">
-              {stores[product.listing.source]} · {product.listing.collected_at.slice(0, 10)} ↗</a>
+              {stores[product.listing.source]} · {product.listing.collected_at.slice(0, 10)}&nbsp;<Icon name="external" size={13} /></a>
             : t("Demo price")}</small></span>
           <span>{kzt(cost)}</span>
         </div>)}
