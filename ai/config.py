@@ -28,7 +28,7 @@ class Settings(BaseModel):
     base_url: str = "http://127.0.0.1:8081"
     model: str = "qwen3-4b-instruct-2507"
     timeout: float = Field(default=60, gt=0, le=300)
-    core_url: str = "http://127.0.0.1:8080"  # the Go room designer, core/cmd/server
+    core_url: str = "http://127.0.0.1:8080"  # the Go core, core/cmd/server: furniture placement and room design
     top_k: int = Field(default=3, ge=1, le=10)
     # Comma-separated browser origins allowed to call the service directly.
     cors: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"

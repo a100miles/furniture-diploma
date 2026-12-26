@@ -59,9 +59,9 @@ Details: [proposal](docs/proposal.md) · [evaluation plan](docs/evaluation-plan.
 | Verification and evaluation plan | ✅ [docs/evaluation-plan.md](docs/evaluation-plan.md) |
 | Project management, risks, backlog | ✅ [docs/project-management.md](docs/project-management.md) |
 | Supervisor feedback | Template ready — [docs/supervisor-feedback.md](docs/supervisor-feedback.md) |
-| AI recommendations (DIP-29, MVP branch) | Qwen3-4B and E5 search Mebel.kz and LifeDeco.kz snapshots. A ProcTHOR pair model and geometry checks guide placement. Market.kz requires a supplied export. See [the service guide](docs/ai-service.md). |
+| AI recommendations (DIP-29) | Qwen3-4B and E5 search Mebel.kz and LifeDeco.kz snapshots. The Go core places the furniture with a model learned from interior designers' rooms. Market.kz requires a supplied export. See [the service guide](docs/ai-service.md). |
 
-**Prototype works today** (single Python service; the Go core API and Python ML service replace it, see [architecture](docs/architecture.md#prototype-vs-target-architecture)): room setup, 3D view, drag/rotate/remove, explained recommendations (4,084 mebel.kz items), auto-layout, live validation, cost summary, save/load (in memory). **Known limitations:** prices are a dated snapshot and styles are guessed from product names; boxes instead of 3D models; 90° rotations only; projects lost on backend restart; walkway clearance is a soft rule.
+**Works today** (Go core API with a Python service for the AI models, see [architecture](docs/architecture.md#what-runs-today)): room setup, 3D view, drag/rotate/remove, explained recommendations (4,084 mebel.kz items), auto-layout, live validation, cost summary, save/load (in memory). **Known limitations:** prices are a dated snapshot and styles are guessed from product names; boxes instead of 3D models; 90° rotations only; projects saved through `/api` are lost on restart; walkway clearance is a soft rule.
 
 ## Technologies
 
@@ -88,12 +88,16 @@ Justification: [docs/technology-comparison.md](docs/technology-comparison.md).
 ## Repository structure
 
 ```
-backend/            prototype FastAPI service (to be split into Go core API + Python ML service)
-  app/              API, recommender, layout solver, geometry, catalog
-  data/             demo furniture catalog (JSON)
-  tests/            pytest tests
-ai/                 Python AI service: Qwen intent extraction, RAG retrieval, ranking, placement (FastAPI)
+core/               Go core API: the one address the web client talks to
+  cmd/server/       starts the API
+  internal/api/     HTTP handlers, forwarding to the AI service
+  internal/arrange/ layout solver, placement model, validation
+  internal/shop/    catalogue and rule-based recommendations
+  internal/designer/ whole-room designs
+ai/                 Python AI service: Qwen intent extraction, RAG retrieval, ranking, floor plan recognition
+  training/         datasets and training of the placement model and the floor plan CNN
   tests/            isolated tests (mock provider, hashing encoder) and opt-in live tests
+backend/            first prototype (FastAPI), kept to reproduce the figures in docs; not needed to run aula
 pipeline/           catalogue parsers for Kazakhstan stores (Python)
   catalog_pipeline/ fetcher (robots.txt, rate limit), normalisation, store parsers
   data/             parsed catalogue (JSON) + import report
@@ -116,16 +120,14 @@ The [MVP frontend](frontend/README.md) uses a local catalogue service in develop
 
 Use **Find furniture** to browse a store or ask Qwen for a set. Use **Arrange room** to describe the layout. Drag the empty 3D view to turn or tilt it. **Estimate** calculates finishing costs in tenge for one room or the apartment. To use only the sample catalogue, run `npm run dev` in `frontend/` with `VITE_AI_URL=off`.
 
-The original proof of concept remains available at `/prototype.html` on the Vite development server. Use the steps below to run it with FastAPI.
+The original proof of concept remains available at `/prototype.html` on the Vite development server. It needs only the Go core.
 
-Requirements for the prototype: Python 3.11+, Node.js 20+.
+Requirements: Go 1.24+, Node.js 20+.
 
 ```bash
-# 1. Backend  (http://localhost:8000, API docs at /docs)
-cd backend
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements-dev.txt
-uvicorn app.main:app --reload
+# 1. Go core  (http://127.0.0.1:8080)
+cd core
+go run ./cmd/server              # add -shop demo for the 25-item catalogue
 
 # 2. Frontend (http://localhost:5173), in a second terminal
 cd frontend
@@ -133,15 +135,16 @@ npm install
 npm run dev
 ```
 
-The frontend dev server proxies `/api` to the backend. Configuration options are listed in [.env.example](.env.example).
+The frontend dev server proxies `/api` and `/aula-api` to the Go core. Configuration options are listed in [.env.example](.env.example).
 
 ## Testing
 
 ```bash
-cd backend && pytest          # 36 tests: geometry, recommender, layout, API
+cd core && go test ./...      # API, layout solver, placement model, catalogue, designer
+cd backend && pytest          # the first prototype
 cd pipeline && pytest         # catalogue parser and robots.txt tests
 cd frontend && npm test       # client geometry, persistence, doors and windows, arrangement and AI client tests
-.venv/Scripts/python -m pytest ai/tests -q        # AI service, from the repository root (no model needed)
+.venv/Scripts/python -m pytest ai/tests -q        # AI service, from the repository root (needs Go, no model)
 .venv/Scripts/python -m pytest ai/tests -m live   # AI service with the local Qwen server and index
 cd frontend && npm run build  # type check + production build
 ```

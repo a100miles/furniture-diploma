@@ -5,7 +5,7 @@ import pytest
 
 from ai import dev
 from ai.designer import Core, purpose, scale, tastes
-from ai.geometry import verify
+from ai.geometry import problems
 from ai.index import Index, Unavailable
 from ai.ingest import prepare
 from ai.schemas import Intent
@@ -67,7 +67,7 @@ def test_a_named_room_is_furnished_as_a_checked_set(store, settings):
     res = run(store, settings, designer, "a cosy living room, 800 000 tenge", budget=1_000_000)
     assert res.status == "validated_set" and res.question is None
     assert [r.product.id for r in res.results] == ["mebel_kz:S1", "mebel_kz:T1"]
-    assert verify(request().room, [], placed(res.results)).ok
+    assert not problems(request().room, [], placed(res.results))
     assert res.results[0].placement.relationships == ["sofa stands against back wall."]
     body = designer.bodies[0]
     assert body["purpose"] == "living_room" and body["budget_kzt"] == 800000
@@ -143,10 +143,10 @@ def test_written_pieces_and_positions_are_kept(store, settings, query, intent):
     assert res.intent.spatial == intent["spatial"]
 
 
-def test_a_failed_go_build_does_not_stop_the_launcher(monkeypatch, settings, capsys):
+def test_a_failed_go_build_is_reported(monkeypatch, settings, capsys):
     monkeypatch.setattr(dev.shutil, "which", lambda name: name)
     monkeypatch.setattr(dev.subprocess, "run", lambda *a, **k: dev.subprocess.CompletedProcess(a, 1))
-    assert dev.build_designer(settings) is None
+    assert dev.build_core(settings) is None
     assert "did not compile" in capsys.readouterr().out
 
 

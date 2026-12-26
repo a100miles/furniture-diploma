@@ -170,3 +170,86 @@ def test_endpoint_rejects_bad_images_and_reports_a_missing_model(client):
 def test_segmenter_without_a_model_file_is_unavailable(tmp_path):
     with pytest.raises(Unavailable):
         floorplan.Segmenter(tmp_path / "missing.onnx")
+
+
+class Session:
+    """Stands in for our exported network: the synthetic plan with its doorway marked, 2 cm per view pixel."""
+    def __init__(self, scale=.02, spread=.04, change=lambda parts, rooms: None):
+        self.scale, self.spread, self.change = scale, spread, change
+
+    def run(self, names, feed):
+        assert names == ["boundary", "rooms", "scale"] and feed["image"].shape == (1, 3, 512, 512)
+        rooms, old = synthetic()
+        parts = np.where(old == WALL, 3, np.where(old == OPENING, 2, 0))
+        parts[180:240, 250:254] = 1
+        self.change(parts, rooms)
+        one_hot = lambda a, n: (np.arange(n)[:, None, None] == a)[None].astype(np.float32)  # noqa: E731
+        return one_hot(parts, 4), one_hot(rooms, 9), np.log([[self.scale, self.spread]]).astype(np.float32)
+
+
+def network(**options):
+    net = floorplan.PlanNet.__new__(floorplan.PlanNet)
+    net.session = Session(**options)
+    return net
+
+
+def test_our_network_sees_the_plan_in_its_own_proportions():
+    image = Image.new("RGB", (1024, 600), (250, 240, 230))
+    image.paste((0, 0, 0), (100, 100, 200, 200))
+    view, sx, sy = floorplan.prepare(image, padded=True)
+    assert sx == sy == 2 and view.shape == (512, 512, 3)
+    assert view[75, 75].max() == 0 and view[500, 10] == pytest.approx(np.array([250, 240, 230]) / 255)
+
+
+def test_our_network_gives_scale_doors_and_windows():
+    result = floorplan.analyze(Image.new("RGB", (1024, 1024), "white"), network())
+    assert result.scale.source == "learned" and result.scale.confidence == "medium"
+    assert result.scale.metres_per_pixel == pytest.approx(.01)  # two image pixels per view pixel
+    bedroom, living = result.rooms
+    assert bedroom.width_m == pytest.approx(192 * .02, abs=.1) and bedroom.length_m == pytest.approx(284 * .02, abs=.1)
+    assert {(o.kind, o.wall) for o in bedroom.openings} == {("door", "right"), ("window", "back")}
+    assert floorplan.analyze(Image.new("RGB", (512, 512), "white"), network(spread=.3)).scale.confidence == "low"
+
+
+def test_printed_areas_beat_the_networks_scale():
+    # 192 x 284 and 188 x 284 view pixels at 2.2 cm.
+    lines = [("26,4 м²", 150, 250), ("25,8 м²", 340, 250)]
+    result = floorplan.analyze(Image.new("RGB", (512, 512), "white"), network(), FakeReader(lines))
+    assert result.scale.source == "printed" and result.scale.labels_used == 2
+    assert result.scale.metres_per_pixel == pytest.approx(.022, rel=.02)
+
+
+def test_a_misread_size_does_not_beat_the_network():
+    lines = [("13.8 m x 20.4 m", 150, 250)]
+    result = floorplan.analyze(Image.new("RGB", (512, 512), "white"), network(), FakeReader(lines))
+    assert result.scale.source == "learned" and not any(r.printed for r in result.rooms)
+
+
+def seen(change=lambda parts, rooms: None):
+    return network(change=change)(np.zeros((512, 512, 3), np.float32))
+
+
+def test_only_narrow_breaks_separate_rooms_when_doors_are_marked():
+    def broken(width):
+        def change(parts, rooms):
+            parts[180:240, 250:254] = 3
+            parts[180:180 + width, 250:254] = 0
+        reading = seen(change)
+        return len(floorplan.segment_rooms(reading, 6)[0])
+    assert broken(40) == 2  # .8 m without a mark: a doorway the model missed
+    assert broken(65) == 1  # 1.3 m: an open passage
+
+
+def test_marked_openings_take_the_walls_thickness():
+    def change(parts, rooms):
+        parts[180:240, 247:258] = 1  # a door drawn wider than its 4 px wall
+    reading = seen(change)
+    openings = floorplan.model_openings(reading, reading.boundary == WALL, 6)
+    assert [(o.door, o.x0, o.y0, o.x1, o.y1) for o in openings] == [(True, 250, 180, 254, 240), (False, 120, 100, 180, 108)]
+
+
+def test_the_total_floor_area_sets_the_scale_when_rooms_have_no_sizes():
+    # Inside the outer walls: 384 x 284 view pixels, at 2.2 cm 52.8 m².
+    lines = [("Total area 52,8 м²", 250, 450)]
+    result = floorplan.analyze(Image.new("RGB", (512, 512), "white"), network(), FakeReader(lines))
+    assert result.scale.source == "printed" and result.scale.metres_per_pixel == pytest.approx(.022, rel=.02)

@@ -1,0 +1,10 @@
+# Training only, Python 3.12. Install PyTorch with CUDA first:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+numpy
+scipy
+shapely
+opencv-python-headless
+pillow
+onnx
+onnxruntime
+onnxscript

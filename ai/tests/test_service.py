@@ -1,7 +1,7 @@
 import pytest
 
 from ai.config import Settings
-from ai.geometry import verify
+from ai.geometry import problems
 from ai.index import Unavailable
 from ai.schemas import Placed
 from ai.service import recommend, safe_advice
@@ -30,7 +30,7 @@ def test_english_set_is_grounded_validated_and_within_budget(index, settings):
     assert res.budget_kzt == 300000 and sum(r.product.price_kzt for r in res.results) <= 300000
     assert {r.product.id for r in res.results} <= FIXTURE_IDS
     assert [r.product.category for r in res.results] == ["sofa", "coffee_table"]
-    assert verify(request().room, [], placed(res.results)).ok
+    assert not problems(request().room, [], placed(res.results))
     sofa, table = res.results
     assert "Color · Бежевый" in sofa.reasons
     assert table.placement.relationships[0].startswith("in front of sofa")
@@ -79,7 +79,7 @@ def test_existing_furniture_spend_and_space_are_respected(index, settings):
     res = run(index, settings, provider, "coffee table", existing=[sample.model_dump()])
     assert res.remaining_kzt == 600000 - 289000 and res.status == "individual"
     # Individual results are alternatives: each one is checked alone against the room.
-    assert all(verify(request().room, [sample], [p]).ok for p in placed(res.results))
+    assert not any(problems(request().room, [sample], [p]) for p in placed(res.results))
     assert res.results[0].placement.relationships[0].startswith("in front of sofa (oslo)")
 
 
@@ -103,7 +103,7 @@ def test_quantities_are_placed_without_overlap(index, settings):
     provider = MockProvider(extracted(needs=[need("armchair", quantity=2)]))
     res = run(index, settings, provider, "two armchairs")
     assert res.status == "validated_set" and len(res.results) == 2
-    assert verify(request().room, [], placed(res.results)).ok
+    assert not problems(request().room, [], placed(res.results))
 
 
 @pytest.mark.parametrize("query,intent,changes,text", [

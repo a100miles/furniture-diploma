@@ -1,13 +1,19 @@
 """Isolated fixtures: a hashing encoder, a scripted provider and a synthetic test catalogue.
 
-Nothing here downloads data, loads E5 or calls Qwen. Products in fixtures/ are
+Nothing here downloads data, loads E5 or calls Qwen. Placement runs in the real Go core. Products in fixtures/ are
 test records with test URLs, used only to exercise the code paths.
 """
 import hashlib
 import json
+import os
 import re
+import shutil
+import socket
+import subprocess
+import time
 from pathlib import Path
 
+import httpx
 import numpy as np
 import pytest
 
@@ -17,6 +23,7 @@ from ai.ingest import prepare
 from ai.provider import Explanation
 from ai.schemas import Extracted, Request
 
+ROOT = Path(__file__).parents[2]
 FIXTURES = Path(__file__).parent / "fixtures"
 KNOWLEDGE = Path(__file__).parents[1] / "knowledge.json"
 
@@ -34,10 +41,38 @@ class HashEncoder:
         return out / np.linalg.norm(out, axis=1, keepdims=True)
 
 
+@pytest.fixture(scope="session")
+def core(tmp_path_factory):
+    """The real Go core on a free port: placement is tested as it runs, not against a copy of its rules."""
+    go = shutil.which("go")
+    assert go, "Install Go: the AI service asks the Go core to place furniture."
+    folder = tmp_path_factory.mktemp("core")
+    binary = folder / ("server.exe" if os.name == "nt" else "server")
+    subprocess.run([go, "build", "-o", str(binary), "./cmd/server"], cwd=ROOT / "core", check=True)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        address = f"127.0.0.1:{s.getsockname()[1]}"
+    with (folder / "log.txt").open("w") as log:
+        server = subprocess.Popen([binary, "-addr", address, "-shop", "demo", "-ai", "off"], cwd=ROOT / "core",
+                                  stdout=log, stderr=log)
+        try:
+            with httpx.Client(base_url=f"http://{address}", timeout=30, trust_env=False) as client:
+                for _ in range(100):
+                    assert server.poll() is None, (folder / "log.txt").read_text()
+                    try:
+                        client.get("/healthz")
+                        break
+                    except httpx.ConnectError:
+                        time.sleep(.1)
+                yield client
+        finally:
+            server.terminate()
+            server.wait(timeout=10)
+
+
 @pytest.fixture(autouse=True)
-def prototype_spacing(monkeypatch):
-    """Tests use the prototype score unless they pass spacing statistics explicitly."""
-    monkeypatch.setattr("ai.geometry.spacing", lambda: {})
+def layout(core, monkeypatch):
+    monkeypatch.setattr("ai.geometry.connection", lambda: core)
 
 
 def need(category, colors=(), materials=(), style=None, quantity=1):

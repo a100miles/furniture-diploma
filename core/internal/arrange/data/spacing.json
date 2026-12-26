@@ -1,0 +1,110 @@
+{
+  "source": "designers' rooms",
+  "dataset": "https://huggingface.co/datasets/manycore-research/SpatialLM-Dataset",
+  "revision": "ab8de0983f48490a0a8850baa32308982d6fbacc",
+  "split": "train",
+  "license": "CC BY-NC 4.0. Aggregates only.",
+  "generated_at": "2026-12-26T16:02:06+00:00",
+  "rooms": {
+    "bedroom": 7737,
+    "master bedroom": 6779,
+    "living room": 3217,
+    "children's bedroom": 2059,
+    "living room with dining area": 1214,
+    "home office": 1171,
+    "bedroom with home office": 454,
+    "primary bedroom": 343,
+    "secondary bedroom": 312,
+    "living and dining room": 294,
+    "study room": 257,
+    "guest room": 91,
+    "child room": 90,
+    "media room": 88,
+    "dining room": 61,
+    "office": 56,
+    "bathroom": 40,
+    "kitchen": 34,
+    "foyer": 24,
+    "game room": 20,
+    "laundry room": 15,
+    "family room": 11,
+    "hallway": 8,
+    "bedroom with study room": 7,
+    "closet": 6,
+    "dining room with living room": 5,
+    "master bedroom with home office": 4,
+    "home office with bedroom": 3,
+    "music room": 3,
+    "balcony": 3,
+    "living room with media room": 2,
+    "living room with home office": 2,
+    "tatami room": 2,
+    "wardrobe": 2,
+    "spa": 1,
+    "meditation room": 1,
+    "library": 1,
+    "clothing store": 1,
+    "entertainment room": 1,
+    "living room with kitchen": 1,
+    "dining room with living area": 1,
+    "bedroom with media room": 1,
+    "meeting room": 1,
+    "pantry": 1,
+    "bedroom with living room": 1,
+    "bedroom with sitting area": 1,
+    "dining room with kitchen": 1,
+    "bedroom with dining area": 1
+  },
+  "angle_sign": 1,
+  "sofa_tv_facing_share": 0.932,
+  "measures": {
+    "coffee_table_gap": {
+      "description": "front of a sofa to the near edge of the coffee table in front of it",
+      "bounds": [
+        -0.3,
+        1.2
+      ],
+      "n": 2822,
+      "measured": 3470,
+      "p25": 0.186,
+      "median": 0.336,
+      "p75": 0.456
+    },
+    "armchair_table_distance": {
+      "description": "armchair centre to the nearest coffee table centre",
+      "bounds": [
+        0.4,
+        3.0
+      ],
+      "n": 1976,
+      "measured": 1976,
+      "p25": 1.367,
+      "median": 1.519,
+      "p75": 1.695
+    },
+    "tv_sofa_distance": {
+      "description": "tv stand centre to the nearest sofa centre",
+      "bounds": [
+        1.0,
+        6.0
+      ],
+      "n": 3227,
+      "measured": 3235,
+      "p25": 2.395,
+      "median": 2.748,
+      "p75": 3.084
+    },
+    "nightstand_bed_gap": {
+      "description": "side of a bed to the near edge of a nightstand beside its head half",
+      "bounds": [
+        -0.3,
+        0.6
+      ],
+      "n": 19893,
+      "measured": 20270,
+      "p25": -0.123,
+      "median": -0.064,
+      "p75": -0.0
+    }
+  }
+}

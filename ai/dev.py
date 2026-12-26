@@ -41,15 +41,15 @@ def check_catalogues(cfg: Settings, check_only: bool):
         raise Unavailable(f"Missing {cfg.source}. Import a snapshot or set AULA_SOURCE to an indexed store.")
 
 
-def build_designer(cfg: Settings) -> Path | None:
-    """Compile the Go designer. Without it, whole-room requests ask for the pieces instead."""
+def build_core(cfg: Settings) -> Path | None:
+    """Compile the Go core: the address the planner talks to, and the part that places furniture."""
     go = shutil.which("go")
     if not go:
-        print("Install Go to furnish whole rooms.")
+        print("Install Go 1.24 or later: the planner runs on the Go core.")
         return None
-    target = (cfg.data / ("designer.exe" if os.name == "nt" else "designer")).resolve()
+    target = (cfg.data / ("core.exe" if os.name == "nt" else "core")).resolve()
     if subprocess.run([go, "build", "-o", str(target), "./cmd/server"], cwd=ROOT / "core").returncode:
-        print("The Go designer did not compile, so whole rooms are off. Check the messages above.", flush=True)
+        print("The Go core did not compile. Check the messages above.", flush=True)
         return None
     return target
 
@@ -103,15 +103,17 @@ def main():
         print(f"Hosted model · {cfg.model}" if connect(cfg).available() else "Add GEMINI_API_KEY to .env for AI search.")
     else:
         print(f"Start {cfg.model} separately at {cfg.base_url} for AI search and placement instructions.")
-    if not (cfg.data / "dfp/floorplan.onnx").is_file():
-        print("Install DeepFloorplan to enable apartment recognition.")
+    if not any((cfg.data / p).is_file() for p in ("plan/plan_net.onnx", "dfp/floorplan.onnx")):
+        print("Install a floor plan model to enable apartment recognition. See docs/ai-service.md.")
     if args.check:
         print("Local file check complete. No servers started.")
         return
     if cfg.core_url.rstrip("/") == Settings().core_url and not Core(cfg.core_url).available():
-        designer = build_designer(cfg)
-        if designer:
-            commands.append(("Room designer", [designer], ROOT / "core"))
+        core = build_core(cfg)
+        if not core:
+            raise SystemExit(1)
+        commands.append(("Core", [core], ROOT / "core"))
+    os.environ.setdefault("VITE_API_PROXY", cfg.core_url)
     commands.extend([
         ("AI service", [sys.executable, "-m", "uvicorn", "ai.api:app", "--host", "127.0.0.1", "--port", "8001"], ROOT),
         ("Planner", [node, vite, "--host", "127.0.0.1", "--port", "5173", "--strictPort"], FRONTEND),
