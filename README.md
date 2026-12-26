@@ -54,14 +54,14 @@ Details: [proposal](docs/proposal.md) · [evaluation plan](docs/evaluation-plan.
 | Evidence of relevance | Five interviews transcribed and analysed; findings are preliminary, with participant profile, interview date, and consent-record gaps documented — [docs/relevance-evidence.md](docs/relevance-evidence.md) |
 | Architecture and diagrams (context, use case, component) | ✅ [docs/architecture.md](docs/architecture.md), sources in [docs/diagrams/src](docs/diagrams/src) |
 | Database schema | ✅ draft — [docs/database-schema.md](docs/database-schema.md) |
-| First catalogue data (parsers) | ✅ mebel.kz parser: 4,084 items in 10 categories — [pipeline/](pipeline); second store and 5,000-item target remain for the MVP checkpoint; prototype still uses a 25-item demo catalogue |
+| First catalogue data (parsers) | ✅ mebel.kz parser: 4,084 items in 10 categories — [pipeline/](pipeline); second store and 5,000-item target remain for the MVP checkpoint; the prototype reads this data by default, or a 25-item demo catalogue with `CATALOG=demo` |
 | UX / prototype | ✅ runnable prototype — [docs/ux-prototype.md](docs/ux-prototype.md) |
 | Verification and evaluation plan | ✅ [docs/evaluation-plan.md](docs/evaluation-plan.md) |
 | Project management, risks, backlog | ✅ [docs/project-management.md](docs/project-management.md) |
 | Supervisor feedback | Template ready — [docs/supervisor-feedback.md](docs/supervisor-feedback.md) |
 | AI recommendations (DIP-29, MVP branch) | Qwen3-4B and E5 search Mebel.kz and LifeDeco.kz snapshots. A ProcTHOR pair model and geometry checks guide placement. Market.kz requires a supplied export. See [the service guide](docs/ai-service.md). |
 
-**Prototype works today** (single Python service; the Go core API and Python ML service replace it, see [architecture](docs/architecture.md#prototype-vs-target-architecture)): room setup, 3D view, drag/rotate/remove, explained recommendations (25-item demo catalog), auto-layout, live validation, cost summary, save/load (in memory). **Known limitations:** demo catalog with illustrative prices; boxes instead of 3D models; 90° rotations only; projects lost on backend restart; walkway clearance is a soft rule.
+**Prototype works today** (single Python service; the Go core API and Python ML service replace it, see [architecture](docs/architecture.md#prototype-vs-target-architecture)): room setup, 3D view, drag/rotate/remove, explained recommendations (4,084 mebel.kz items), auto-layout, live validation, cost summary, save/load (in memory). **Known limitations:** prices are a dated snapshot and styles are guessed from product names; boxes instead of 3D models; 90° rotations only; projects lost on backend restart; walkway clearance is a soft rule.
 
 ## Technologies
 
