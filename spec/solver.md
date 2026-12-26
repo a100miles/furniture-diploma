@@ -72,6 +72,8 @@ Input: normalized room, brief, slots, the envelopes of each slot, the knowledge 
 
 **Determinism.** No wall-clock input. Same input and options give the same output, including order. All tie-breaks are canonical; maps are never iterated for output order.
 
+**Callers.** The engine searches with at most 5 envelopes per slot and, only while no structure ends up with products, again with 15 and then 60: coarse envelopes can miss a small room that a real product fits. A structure whose attachments no longer resolve with the real product sizes is refused like one that breaks a rule.
+
 Default options: `beam 48`, `niche_cap 6`, `lns_top 6`, `lns_iters 60`, `seed 1`.
 
 ## 6. Score

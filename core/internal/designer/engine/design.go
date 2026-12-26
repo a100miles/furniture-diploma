@@ -22,12 +22,17 @@ import (
 
 // Tunables of the pipeline.
 const (
-	defaultK      = 3  // proposals when Request.K is not set
-	maxAssigned   = 24 // structures that get products, best first
-	stepKZT       = 1000
-	lambda        = 0.3 // weight of coherence against unary quality in the assignment
-	envelopeCount = 5   // size classes per slot, as in cmd/inspect
+	defaultK    = 3  // proposals when Request.K is not set
+	maxAssigned = 24 // structures that get products, best first
+	stepKZT     = 1000
+	lambda      = 0.3 // weight of coherence against unary quality in the assignment
 )
+
+// envelopeCounts are the size classes per slot, tried in this order until a
+// design exists. An envelope is as large as its largest member, so a few
+// coarse classes can miss a small room that a real product fits; the finer
+// ones cost more time and run only when the coarse ones find nothing.
+var envelopeCounts = [...]int{5, 15, 60}
 
 // Request is a room, a brief and the knobs of one design run.
 type Request struct {
@@ -136,21 +141,30 @@ func Design(req Request, k *kb.KB, src catalog.Source) (Response, error) {
 	if req.Seed != 0 {
 		opts.Seed = req.Seed
 	}
-	res, err := solve.Search(solve.Input{
-		Room: d.room, Brief: d.brief, Slots: d.slots, Envelopes: d.envelopes(),
-		KB: k, Fixed: req.Fixed, Score: d.scorer.Fast,
-	}, opts)
-	if err != nil {
-		return Response{}, fmt.Errorf("design: %w", err)
+	var (
+		res     solve.Result
+		designs []design
+		fails   failures
+	)
+	for _, count := range envelopeCounts {
+		res, err = solve.Search(solve.Input{
+			Room: d.room, Brief: d.brief, Slots: d.slots, Envelopes: d.envelopes(count),
+			KB: k, Fixed: req.Fixed, Score: d.scorer.Fast,
+		}, opts)
+		if err != nil {
+			return Response{}, fmt.Errorf("design: %w", err)
+		}
+		if designs, fails, err = d.assignAll(res.Structures); err != nil {
+			return Response{}, err
+		}
+		if len(designs) > 0 {
+			break
+		}
 	}
-
-	resp := Response{Proposals: []Proposal{}, Stats: Stats{Search: res.Stats, Structures: len(res.Structures)}}
-	designs, fails, err := d.assignAll(res.Structures)
-	if err != nil {
-		return Response{}, err
-	}
-	resp.Stats.Assigned = len(designs)
-	resp.Stats.RejectedAfterAssignment = fails.rejected
+	resp := Response{Proposals: []Proposal{}, Stats: Stats{
+		Search: res.Stats, Structures: len(res.Structures),
+		Assigned: len(designs), RejectedAfterAssignment: fails.rejected,
+	}}
 
 	chosen := selectDesigns(designs, d.k())
 	taken := map[string]bool{}
@@ -219,11 +233,11 @@ func (d *designer) k() int {
 	return defaultK
 }
 
-// envelopes builds the size classes of every slot.
-func (d *designer) envelopes() map[string][]model.Envelope {
+// envelopes builds at most count size classes of every slot.
+func (d *designer) envelopes(count int) map[string][]model.Envelope {
 	out := make(map[string][]model.Envelope, len(d.slots))
 	for _, s := range d.slots {
-		out[s.ID] = catalog.BuildEnvelopes(s, d.lists[s.ID], envelopeCount)
+		out[s.ID] = catalog.BuildEnvelopes(s, d.lists[s.ID], count)
 	}
 	return out
 }

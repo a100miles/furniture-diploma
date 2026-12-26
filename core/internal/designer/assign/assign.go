@@ -11,6 +11,7 @@ const (
 	defaultStepKZT  = 1000
 	defaultRounds   = 3
 	maxFrontierSize = 50
+	fineStepKZT     = 10 // step of SolveTight when the coarse one does not fit
 )
 
 // Option is one product that may fill an item.
@@ -94,6 +95,36 @@ func Solve(p Problem) Result {
 	}
 	res.Frontier = in.frontier(t)
 	return res
+}
+
+// SolveTight is Solve for budgets that may only just cover the items. Solve
+// rounds every cost up to the step, so it calls such a budget too small; when
+// the cheapest options do fit it at their exact prices, SolveTight solves the
+// problem again with a step of 10 KZT, which is slower.
+func SolveTight(p Problem) Result {
+	res := Solve(p)
+	if res.Feasible || p.StepKZT == fineStepKZT || !p.affordable() {
+		return res
+	}
+	p.StepKZT = fineStepKZT
+	return Solve(p)
+}
+
+// affordable reports whether the cheapest options fit the budget at their
+// exact prices.
+func (p Problem) affordable() bool {
+	total := 0
+	for _, it := range p.Items {
+		if len(it.Options) == 0 {
+			return false
+		}
+		lowest := it.Options[0].PriceKZT
+		for _, o := range it.Options {
+			lowest = min(lowest, o.PriceKZT)
+		}
+		total += lowest * max(len(it.NodeIDs), 1)
+	}
+	return total <= p.BudgetKZT
 }
 
 // newInstance reduces the problem; it reports false when it is infeasible

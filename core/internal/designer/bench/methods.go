@@ -178,7 +178,7 @@ func dropLowest(es []entry) ([]entry, string, bool) {
 func qualityBundle(es []entry, budget int) Bundle {
 	var dropped []string
 	for {
-		res := assign.Solve(assign.Problem{
+		res := assign.SolveTight(assign.Problem{
 			Items: knapsackItems(es), BudgetKZT: budget, StepKZT: bundleStepKZT, Lambda: bundleLambda,
 		})
 		if res.Feasible {

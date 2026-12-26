@@ -105,27 +105,32 @@ func pickStructures(all []solve.Structure) []solve.Structure {
 func (d *designer) assignStructure(st solve.Structure, fails *failures) (design, bool, error) {
 	g := st.Graph
 	g.Nodes = slices.Clone(st.Graph.Nodes)
-	items := d.slotItems(g.Nodes)
-	res := assign.Solve(assign.Problem{
-		Items: assignItems(g.Nodes, items), BudgetKZT: d.brief.BudgetKZT, StepKZT: stepKZT, Lambda: lambda,
-	})
+	items := d.slotItems(g.Nodes, minWidthShare)
+	res := d.assignProducts(g.Nodes, items)
+	if !res.Feasible {
+		// The search priced every envelope at its cheapest member, which may
+		// be a narrow one. Affordable furniture beats exact proportions.
+		items = d.slotItems(g.Nodes, 0)
+		res = d.assignProducts(g.Nodes, items)
+	}
 	if !res.Feasible {
 		fails.noteInfeasible(items)
 		return design{}, false, nil
 	}
 	prices := d.apply(&g, items, res.Choice)
 	if err := attach.Derive(&g); err != nil {
-		return design{}, false, fmt.Errorf("design: %w", err)
+		// A product smaller than its envelope moves the centre of its node, so
+		// a node placed opposite it can slide past the end of its wall. That
+		// rules out this structure, not the request.
+		fails.reject(err.Error())
+		return design{}, false, nil
 	}
 	vs, err := d.validate(&g, prices)
 	if err != nil {
 		return design{}, false, err
 	}
 	if len(vs) > 0 {
-		fails.rejected++
-		if fails.violation == "" {
-			fails.violation = fmt.Sprintf("%s on %v", vs[0].Rule, vs[0].Nodes)
-		}
+		fails.reject(fmt.Sprintf("%s on %v", vs[0].Rule, vs[0].Nodes))
 		return design{}, false, nil
 	}
 	b := d.scorer.Full(&g, d.style(items, res))
@@ -133,6 +138,22 @@ func (d *designer) assignStructure(st solve.Structure, fails *failures) (design,
 		graph: g, score: b, totalKZT: res.TotalKZT, items: d.shoppingList(g.Nodes, prices),
 		signature: st.Signature, key: canonicalKey(g.Nodes), print: fingerprintOf(g, d.familyOf),
 	}, true, nil
+}
+
+// assignProducts chooses one product per decision within the budget.
+func (d *designer) assignProducts(nodes []model.Node, items []slotItem) assign.Result {
+	return assign.SolveTight(assign.Problem{
+		Items: assignItems(nodes, items), BudgetKZT: d.brief.BudgetKZT, StepKZT: stepKZT, Lambda: lambda,
+	})
+}
+
+// reject counts a structure that is not valid with its products and keeps the
+// first reason.
+func (f *failures) reject(reason string) {
+	f.rejected++
+	if f.violation == "" {
+		f.violation = reason
+	}
 }
 
 // noteInfeasible remembers why a structure has no affordable product set.
@@ -160,8 +181,9 @@ func (f *failures) noteInfeasible(items []slotItem) {
 // slotItems groups the nodes of the structure into decisions, in program
 // order. Nodes of one slot share a product; a locked node with a product is
 // a decision of its own with that product as the only option; a locked node
-// without a product is already owned and takes no part.
-func (d *designer) slotItems(nodes []model.Node) []slotItem {
+// without a product is already owned and takes no part. widthShare is the
+// share of the envelope width a product should keep (see options).
+func (d *designer) slotItems(nodes []model.Node, widthShare float64) []slotItem {
 	var items []slotItem
 	for _, s := range d.slots {
 		var free []int
@@ -176,7 +198,7 @@ func (d *designer) slotItems(nodes []model.Node) []slotItem {
 		}
 		if len(free) > 0 {
 			items = append(items, slotItem{
-				slot: s.ID, nodes: free, cands: d.options(s, nodes, free),
+				slot: s.ID, nodes: free, cands: d.options(s, nodes, free, widthShare),
 				weight: max(s.Utility, minItemWeight),
 			})
 		}
@@ -199,10 +221,10 @@ func (d *designer) lockedItem(s model.Slot, index int, n model.Node) slotItem {
 
 // options returns the shortlisted products of the slot that the nodes accept:
 // they fit inside the envelope in all three dimensions, belong to one of its
-// types, keep at least minWidthShare of its width (so the layout keeps its
+// types, keep at least widthShare of its width (so the layout keeps its
 // proportions; dropped when nothing else is left), and, when they ship
 // assembled, pass through a door of the room.
-func (d *designer) options(s model.Slot, nodes []model.Node, free []int) []model.Candidate {
+func (d *designer) options(s model.Slot, nodes []model.Node, free []int, widthShare float64) []model.Candidate {
 	env := nodes[free[0]].DimsMM
 	for _, i := range free {
 		for a := range env {
@@ -220,7 +242,7 @@ func (d *designer) options(s model.Slot, nodes []model.Node, free []int) []model
 			continue
 		}
 		fits = append(fits, c)
-		if float64(p.DimsMM[0]) >= minWidthShare*float64(env[0]) {
+		if float64(p.DimsMM[0]) >= widthShare*float64(env[0]) {
 			wide = append(wide, c)
 		}
 	}

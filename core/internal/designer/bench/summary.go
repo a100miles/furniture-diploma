@@ -49,7 +49,7 @@ var threats = []string{
 	"Rooms are synthetic.",
 	"The sequential baselines share our search and scorer; they isolate the effect of deciding the products first, not the effect of a weaker placer.",
 	"The delivery rule H8 is a conservative screen that removes many sofas for a 900 mm door. It applies to every method, but a bundle that is fixed before the geometry cannot choose around it.",
-	"C_min is computed from the shortlist, and the assignment rounds every price up to 1 000 KZT, so at level 1.0 a case can be infeasible for every method although the real prices sum to the budget.",
+	"C_min is computed from the shortlist, and the assignment rounds every price up to 1 000 KZT, and repeats with a step of 10 KZT only when the coarse one does not fit.",
 	"The 42 rooms are one draw of one generator. The sign test treats the cases of one room at different budgets as independent pairs, which they are not; the p-values are indicative.",
 	"Random is the most favourable reading of baseline B2: it takes the products of the best joint proposal, so budget and delivery cannot fail, and it is reported by its best layout in table 1.",
 }
@@ -286,7 +286,7 @@ func timingObservations(timing []Timing) []string {
 
 // roundingObservations counts, per level, the rooms whose budget is below
 // C_min with every price rounded up to 1 000 KZT, as the assignment sees it.
-// No method can complete them.
+// The assignment needs its fine step for them.
 func roundingObservations(rows []Row) []string {
 	var out []string
 	for _, l := range Levels {
@@ -298,7 +298,7 @@ func roundingObservations(rows []Row) []string {
 			}
 		}
 		if below > 0 {
-			out = append(out, fmt.Sprintf("At budget level %s, %d of %d rooms have a budget below C_min with every price rounded up to 1 000 KZT (column cmin_rounded_kzt of results.csv), so no method can complete them.",
+			out = append(out, fmt.Sprintf("At budget level %s, %d of %d rooms have a budget below C_min with every price rounded up to 1 000 KZT (column cmin_rounded_kzt of results.csv); the assignment solves these with its 10 KZT step.",
 				l.Name, below, total))
 		}
 	}

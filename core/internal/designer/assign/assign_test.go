@@ -362,3 +362,25 @@ func BenchmarkSolveCoherence12x60x5000(b *testing.B) {
 		Solve(p)
 	}
 }
+
+func TestSolveTightAcceptsAnExactBudget(t *testing.T) {
+	item := func(prices ...int) Item {
+		var it Item
+		for _, p := range prices {
+			it.Options = append(it.Options, Option{PriceKZT: p, Unary: 0.5})
+		}
+		return it
+	}
+	p := Problem{Items: []Item{item(9000, 1490), item(1490)}, BudgetKZT: 2980}
+	if Solve(p).Feasible {
+		t.Fatal("the coarse step must not fit, or the test shows nothing")
+	}
+	res := SolveTight(p)
+	if !res.Feasible || res.TotalKZT != 2980 || res.Choice[0] != 1 {
+		t.Fatalf("got %+v, want the cheapest set at exactly the budget", res)
+	}
+	p.BudgetKZT = 2970
+	if res := SolveTight(p); res.Feasible {
+		t.Fatalf("got %+v, want infeasible below the cheapest set", res)
+	}
+}
