@@ -9,6 +9,17 @@ import { Painting, preparePainting } from "./ui/Painting";
 const Planner = lazy(() => import("./pages/Planner"));
 const here = () => /^\/planner\/?$/.test(location.pathname) ? "studio" : /^\/about\/?$/.test(location.pathname) ? "about" : "home";
 
+/** Most visits never see it: the painting only starts if the planner takes a moment to arrive. */
+function Opening() {
+  const { t } = useI18n();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 400);
+    return () => clearTimeout(timer);
+  }, []);
+  return <div className="opening">{slow && <Painting label={t("Opening room…")} />}</div>;
+}
+
 export function Application() {
   const { t } = useI18n();
   const [page, setPage] = useState(here);
@@ -16,7 +27,7 @@ export function Application() {
   useEffect(() => {
     document.title = page === "home" ? "aula" : (page === "studio" ? t("Room Planner") : t("About us")) + " · aula";
   }, [page, t]);
-  useEffect(() => { void preparePainting().catch(() => {}); }, []);
+  useEffect(() => { if (page !== "studio") void preparePainting().catch(() => {}); }, [page]);
   useEffect(() => {
     // Use a real navigation on history traversal so the editor can flush pending changes.
     const restore = () => location.reload();
@@ -42,7 +53,7 @@ export function Application() {
   if (page === "about") return <About open={open} />;
 
   return <>
-    <Suspense fallback={drawing ? null : <div className="opening"><Painting label={t("Opening room…")} /></div>}>
+    <Suspense fallback={drawing ? null : <Opening />}>
       <Planner />
     </Suspense>
     {drawing && <Sketch done={() => setDrawing(false)} />}
