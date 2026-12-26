@@ -1,0 +1,595 @@
+{
+  "about": "Generic Amazon Berkeley Objects (ABO) furniture. Style tags are planner suggestions. Model choice uses style and proportions. Catalogue sizes determine placement. +Y up, +Z front, base Y=0. MD5 and GLB bounds verified by fetch-models.mjs.",
+  "license": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+  "attribution": "Amazon Berkeley Objects, (c) Amazon.com, CC BY 4.0",
+  "source": "https://amazon-berkeley-objects.s3.amazonaws.com/index.html",
+  "models": {
+    "sofa": [
+      {
+        "id": "B07B4M6CN1",
+        "path": "1/B07B4M6CN1.glb",
+        "name": "Amazon Brand - Rivet Berkshire Mid-Century Modern Sofa Couch, 82.6\"W, Grey",
+        "size": [
+          2.02,
+          0.83,
+          0.81
+        ],
+        "bytes": 3037968,
+        "md5": "22e50603ed390ba06013c2e7e5a8f291",
+        "listing": "B07B4M6CN1",
+        "styles": [
+          "modern"
+        ]
+      },
+      {
+        "id": "B072FVHS93",
+        "path": "3/B072FVHS93.glb",
+        "name": "Amazon Brand - Rivet Midtown Contemporary Upholstered Loveseat Sofa, 68.5\"W, Cream",
+        "size": [
+          1.78,
+          0.84,
+          0.97
+        ],
+        "bytes": 1630384,
+        "md5": "b1957733a4f92202c9fc4c90365f9527",
+        "listing": "B072FVHS93",
+        "styles": [
+          "scandinavian"
+        ]
+      },
+      {
+        "id": "B07J2JGT7Y",
+        "path": "Y/B07J2JGT7Y.glb",
+        "name": "Amazon Brand - Rivet Alonzo Contemporary Leather Sofa Couch",
+        "size": [
+          2.04,
+          0.94,
+          0.98
+        ],
+        "bytes": 4418736,
+        "md5": "ae5e255fa236402c524217c00c9ed5b8",
+        "listing": "B07J2JGT7Y",
+        "styles": [
+          "loft"
+        ]
+      },
+      {
+        "id": "B072C8Q9RF",
+        "path": "F/B072C8Q9RF.glb",
+        "name": "Amazon Brand - Rivet Midtown Contemporary Upholstered Sofa Couch",
+        "size": [
+          2.31,
+          0.79,
+          0.97
+        ],
+        "bytes": 4148056,
+        "md5": "13b6658079c980c8b18cd3b7831eaf0a",
+        "listing": "B072C8Q9RF",
+        "styles": [
+          "minimalist"
+        ]
+      },
+      {
+        "id": "B072PZVY6C",
+        "path": "C/B072PZVY6C.glb",
+        "name": "Amazon Brand - Rivet Sloane Mid-Century Modern Loveseat with Tufted Back",
+        "size": [
+          1.65,
+          0.89,
+          0.98
+        ],
+        "bytes": 7573692,
+        "md5": "604a32844ff6fc469d722389a16f9ca4",
+        "listing": "B072PZVY6C",
+        "styles": [
+          "scandinavian"
+        ]
+      }
+    ],
+    "armchair": [
+      {
+        "id": "B07B4MRLRJ",
+        "path": "J/B07B4MRLRJ.glb",
+        "name": "Amazon Brand - Rivet Berkshire Modern Living Room Accent Chair, 37\"W, Dark Grey",
+        "size": [
+          1,
+          0.84,
+          0.8
+        ],
+        "bytes": 1541452,
+        "md5": "3492ebab0885cb2771c57c9d526b8160",
+        "listing": "B07B4MRLRJ",
+        "styles": [
+          "modern"
+        ]
+      },
+      {
+        "id": "B07DBH52YB",
+        "path": "B/B07DBH52YB.glb",
+        "name": "Amazon Brand - Ravenna Home Eddison Modern Slope Accent Chair, 32\"W, Light Grey",
+        "size": [
+          0.69,
+          0.89,
+          0.81
+        ],
+        "bytes": 1065428,
+        "md5": "69a3c5a44be0635f5d9b4477555304ee",
+        "listing": "B07DBH52YB",
+        "styles": [
+          "scandinavian"
+        ]
+      },
+      {
+        "id": "B075X5445L",
+        "path": "L/B075X5445L.glb",
+        "name": "Amazon Brand - Rivet Parks Mid-Century Modern Wingback Leather Accent Chair",
+        "size": [
+          0.85,
+          1.07,
+          0.96
+        ],
+        "bytes": 3601064,
+        "md5": "349b7322b05d09692f3016e2622518e6",
+        "listing": "B075X5445L",
+        "styles": [
+          "loft"
+        ]
+      },
+      {
+        "id": "B07B4FZKFK",
+        "path": "K/B07B4FZKFK.glb",
+        "name": "Amazon Brand - Rivet Edgewest Low Back Modern Accent Chair",
+        "size": [
+          0.96,
+          0.86,
+          0.87
+        ],
+        "bytes": 4364760,
+        "md5": "f14166c18f3527a2cb1ca8408b6be7f6",
+        "listing": "B07B4FZKFK",
+        "styles": [
+          "modern"
+        ]
+      },
+      {
+        "id": "B072M1W7Z2",
+        "path": "2/B072M1W7Z2.glb",
+        "name": "Amazon Brand - Stone & Beam Cheyanne Living Room Accent Chair",
+        "size": [
+          0.76,
+          0.92,
+          0.88
+        ],
+        "bytes": 2762208,
+        "md5": "3b331fce50d9790726fc2692cc448907",
+        "listing": "B072M1W7Z2",
+        "styles": [
+          "minimalist"
+        ]
+      }
+    ],
+    "office_chair": [
+      {
+        "id": "B07HSL2HJZ",
+        "path": "Z/B07HSL2HJZ.glb",
+        "name": "Rivet Modern Swivel Desk Chair 25.7\"H, Adjustable Height, Gray",
+        "size": [
+          0.71,
+          0.83,
+          0.69
+        ],
+        "bytes": 2059724,
+        "md5": "54665e45e3baf4c5ecfa087375dfa1fd",
+        "listing": "B07HSL2HJZ",
+        "styles": [
+          "minimalist",
+          "modern"
+        ]
+      },
+      {
+        "id": "B075ZBW1PX",
+        "path": "X/B075ZBW1PX.glb",
+        "name": "Amazon Brand - Rivet Vibe Swivel Leather Office Chair",
+        "size": [
+          0.59,
+          0.76,
+          0.62
+        ],
+        "bytes": 2732460,
+        "md5": "801b195f1ace02109511ea4844e40d98",
+        "listing": "B075ZBW1PX",
+        "styles": [
+          "loft"
+        ]
+      }
+    ],
+    "coffee_table": [
+      {
+        "id": "B07HSMYNYF",
+        "path": "F/B07HSMYNYF.glb",
+        "name": "Stone & Beam Rylee Modern Coffee Table 19.69\"H, Mixed Gray",
+        "size": [
+          1.62,
+          0.53,
+          0.92
+        ],
+        "bytes": 721536,
+        "md5": "6b881949cdc5ad25e527631c2e731551",
+        "listing": "B07HSMYNYF",
+        "styles": [
+          "scandinavian",
+          "minimalist"
+        ]
+      },
+      {
+        "id": "B07DBFFFYZ",
+        "path": "Z/B07DBFFFYZ.glb",
+        "name": "Amazon Brand - Ravenna Home Justin Industrial Shelf Storage Coffee Table",
+        "size": [
+          1.06,
+          0.39,
+          0.57
+        ],
+        "bytes": 3052524,
+        "md5": "dcbfcc28cd64c1917d1582055ac63df8",
+        "listing": "B07DBFFFYZ",
+        "styles": [
+          "loft"
+        ]
+      },
+      {
+        "id": "B072ZMVR53",
+        "path": "3/B072ZMVR53.glb",
+        "name": "Amazon Brand - Rivet Hairpin Mid-Century Modern Wood and Metal Coffee Table",
+        "size": [
+          1.38,
+          0.47,
+          0.64
+        ],
+        "bytes": 1309596,
+        "md5": "ba4fdbc9e728de5d4056ec5c18791534",
+        "listing": "B072ZMVR53",
+        "styles": [
+          "modern"
+        ]
+      }
+    ],
+    "desk": [
+      {
+        "id": "B07HSJDN75",
+        "path": "5/B07HSJDN75.glb",
+        "name": "Amazon Brand - Rivet Modern Computer Desk, 30\"H, Walnut and White",
+        "size": [
+          1.07,
+          0.76,
+          0.41
+        ],
+        "bytes": 1868884,
+        "md5": "215f7adfbbc0b3a9f001bf45878827ac",
+        "listing": "B07HSJDN75",
+        "styles": [
+          "modern"
+        ]
+      },
+      {
+        "id": "B07GFWLSS4",
+        "path": "4/B07GFWLSS4.glb",
+        "name": "Amazon Brand - Movian Inari 1-Drawer Desk, 50 x 90 x 73 cm, Light Brown/Oak Foil Finish",
+        "size": [
+          0.89,
+          0.72,
+          0.5
+        ],
+        "bytes": 3088064,
+        "md5": "54ca6fb68148245afe1e786547c22539",
+        "listing": "B07GFWLSS4",
+        "styles": [
+          "scandinavian"
+        ]
+      },
+      {
+        "id": "B07B7DMLPL",
+        "path": "L/B07B7DMLPL.glb",
+        "name": "Amazon Brand - Stone & Beam Elias Industrial Metal Office Computer Desk",
+        "size": [
+          1.59,
+          0.75,
+          0.71
+        ],
+        "bytes": 5041864,
+        "md5": "c74da0b6acc60f7fe115f9d0a4d834de",
+        "listing": "B07B7DMLPL",
+        "styles": [
+          "loft"
+        ]
+      },
+      {
+        "id": "B07GFFQZRQ",
+        "path": "Q/B07GFFQZRQ.glb",
+        "name": "Amazon Brand - Movian Inari 1-Drawer Desk",
+        "size": [
+          0.9,
+          0.73,
+          0.5
+        ],
+        "bytes": 242492,
+        "md5": "ba6f7bd548d484a8b06ba125815157e1",
+        "listing": "B07GFFQZRQ",
+        "styles": [
+          "minimalist"
+        ]
+      }
+    ],
+    "bed": [
+      {
+        "id": "B075Z8767S",
+        "path": "S/B075Z8767S.glb",
+        "name": "Amazon Brand - Stone & Beam Bateman Casual Rustic Wood Platform Bed Frame with Tall Headboard, King, 81\"W, Brown",
+        "size": [
+          1.7,
+          1.42,
+          2.28
+        ],
+        "bytes": 2927988,
+        "md5": "d02e441257760432ac5d4c2ccedc65af",
+        "listing": "B075Z8767S",
+        "styles": [
+          "classic",
+          "scandinavian"
+        ]
+      },
+      {
+        "id": "B075QFCHM9",
+        "path": "9/B075QFCHM9.glb",
+        "name": "Rivet York Modern Extended Platform Queen Bed",
+        "size": [
+          1.84,
+          1.07,
+          2.37
+        ],
+        "bytes": 2467084,
+        "md5": "0f5c2e3b564eba0d2a2c0777369c86f4",
+        "listing": "B075QFCHM9",
+        "styles": [
+          "minimalist"
+        ]
+      },
+      {
+        "id": "B071W2SCTJ",
+        "path": "J/B071W2SCTJ.glb",
+        "name": "Amazon Brand - Stone & Beam Glenwood Industrial Metal Accent Bed",
+        "size": [
+          1.76,
+          1.49,
+          2.22
+        ],
+        "bytes": 4958356,
+        "md5": "b1b8d7e8c8670f17be056fbe51997688",
+        "listing": "B071W2SCTJ",
+        "styles": [
+          "loft"
+        ]
+      },
+      {
+        "id": "B075X2LMTC",
+        "path": "C/B075X2LMTC.glb",
+        "name": "Amazon Brand - Rivet Subtle Mid-Century Arch Fabric Queen Bed Frame With Wood Trim",
+        "size": [
+          1.59,
+          1.28,
+          2.17
+        ],
+        "bytes": 3168476,
+        "md5": "5f7a45e91775e8757f44e6e79d84c150",
+        "listing": "B075X2LMTC",
+        "styles": [
+          "modern"
+        ]
+      }
+    ],
+    "bookshelf": [
+      {
+        "id": "B07HSCNKCT",
+        "path": "T/B07HSCNKCT.glb",
+        "name": "Stone & Beam Rylee Modern Bookcase 39.4\"Wx76.8\"H, Mixed Gray",
+        "size": [
+          0.75,
+          1.47,
+          0.31
+        ],
+        "bytes": 3317520,
+        "md5": "da7ffc43422807ba04ca774f8896838a",
+        "listing": "B07HSCNKCT",
+        "styles": [
+          "modern"
+        ]
+      },
+      {
+        "id": "B07HSGBB2D",
+        "path": "D/B07HSGBB2D.glb",
+        "name": "Stone & Beam Rylee Modern Bookcase 27.6\"W x 76.8\"H, Mixed Gray",
+        "size": [
+          0.49,
+          1.34,
+          0.27
+        ],
+        "bytes": 2155896,
+        "md5": "40e8903e7d3e39ec279433bf30eab9b7",
+        "listing": "B07HSGBB2D",
+        "styles": [
+          "scandinavian"
+        ]
+      },
+      {
+        "id": "B075Z6YS1Z",
+        "path": "Z/B075Z6YS1Z.glb",
+        "name": "Amazon Brand - Stone & Beam Larson Industrial Wood and Metal 4-Shelf Bookcase",
+        "size": [
+          0.87,
+          1.86,
+          0.36
+        ],
+        "bytes": 2571604,
+        "md5": "7ce0b30b5fe4b69d981657c11dc70477",
+        "listing": "B075Z6YS1Z",
+        "styles": [
+          "loft"
+        ]
+      },
+      {
+        "id": "B07H8SQ2NZ",
+        "path": "Z/B07H8SQ2NZ.glb",
+        "name": "Amazon Brand - Movian Oker 2-Door Cabinet/Bookcase with 8 Shelves",
+        "size": [
+          1.0,
+          1.4,
+          0.43
+        ],
+        "bytes": 1652956,
+        "md5": "6e067af1ae687919c1fb71a48f5e3c5b",
+        "listing": "B07H8SQ2NZ",
+        "styles": [
+          "minimalist"
+        ]
+      }
+    ],
+    "wardrobe": [
+      {
+        "id": "B07GFSJ69T",
+        "path": "T/B07GFSJ69T.glb",
+        "name": "Amazon Brand - Movian Kolva Sliding 2-Door Wardrobe, 180 x 61 x 197cm, White",
+        "size": [
+          1.78,
+          1.96,
+          0.63
+        ],
+        "bytes": 430440,
+        "md5": "ab35544690a3eef7c86a7b5461f91353",
+        "listing": "B07GFSJ69T",
+        "styles": [
+          "minimalist",
+          "scandinavian"
+        ]
+      },
+      {
+        "id": "B07GFS1WDY",
+        "path": "Y/B07GFS1WDY.glb",
+        "name": "Amazon Brand - Movian Inari Modern 2-Door 2-Drawer Wardrobe, 100 x 57 x 180 cm, Dark Grey",
+        "size": [
+          0.99,
+          1.81,
+          0.58
+        ],
+        "bytes": 811404,
+        "md5": "89d3c74cf98b262294e6ae11cd4be3f5",
+        "listing": "B07GFS1WDY",
+        "styles": [
+          "modern",
+          "loft"
+        ]
+      }
+    ],
+    "tv_stand": [
+      {
+        "id": "B07HSG5DGP",
+        "path": "P/B07HSG5DGP.glb",
+        "name": "Amazon Brand - Rivet Roxmere Mid-Century Modern TV Media Console Center Stand, 59\"W, Acacia Wood & Dark Metal",
+        "size": [
+          1.48,
+          0.51,
+          0.45
+        ],
+        "bytes": 785356,
+        "md5": "7ab8414bfde808e6b3f60d71e0e69c58",
+        "listing": "B07HSG5DGP",
+        "styles": [
+          "modern",
+          "scandinavian"
+        ]
+      },
+      {
+        "id": "B075Z1NM5W",
+        "path": "W/B075Z1NM5W.glb",
+        "name": "Amazon Brand - Rivet Eastport Modern Industrial Entertainment Center Console TV Stand Tabl",
+        "size": [
+          1.5,
+          0.49,
+          0.5
+        ],
+        "bytes": 2969352,
+        "md5": "f265ed41dff3270de2275c144f9a3cc9",
+        "listing": "B075Z1NM5W",
+        "styles": [
+          "loft"
+        ]
+      },
+      {
+        "id": "B07HSG8DPZ",
+        "path": "Z/B07HSG8DPZ.glb",
+        "name": "Amazon Brand - Rivet Emerly Contemporary Media Console Center Storage Cabinet",
+        "size": [
+          1.45,
+          0.53,
+          0.35
+        ],
+        "bytes": 3226524,
+        "md5": "c49d82e023c52a8671ffca1a05148b76",
+        "listing": "B07HSG8DPZ",
+        "styles": [
+          "minimalist"
+        ]
+      }
+    ],
+    "nightstand": [
+      {
+        "id": "B07GG34GWD",
+        "path": "D/B07GG34GWD.glb",
+        "name": "Amazon Brand - Movian Kolva 2-Drawer Bedside Table, 47 x 45 x 38 cm, Light Brown Oak-Effect/White",
+        "size": [
+          0.44,
+          0.46,
+          0.33
+        ],
+        "bytes": 2311704,
+        "md5": "eb82067be70f7abf2e1625e140608fda",
+        "listing": "B07GG34GWD",
+        "styles": [
+          "scandinavian",
+          "minimalist"
+        ]
+      },
+      {
+        "id": "B07177355J",
+        "path": "J/B07177355J.glb",
+        "name": "Amazon Brand - Rivet West",
+        "size": [
+          0.56,
+          0.58,
+          0.44
+        ],
+        "bytes": 2694540,
+        "md5": "cb9f7fa8dae93e4344403c77f0a0b468",
+        "listing": "B07177355J",
+        "styles": [
+          "modern"
+        ]
+      },
+      {
+        "id": "B075Z1VKKX",
+        "path": "X/B075Z1VKKX.glb",
+        "name": "Amazon Brand - Rivet Eastport Industrial Bed Side Wood Nightstand",
+        "size": [
+          0.49,
+          0.49,
+          0.44
+        ],
+        "bytes": 2633056,
+        "md5": "a60bbea695d365566bb9924b0c1671a4",
+        "listing": "B075Z1VKKX",
+        "styles": [
+          "loft"
+        ]
+      }
+    ]
+  }
+}

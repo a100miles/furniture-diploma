@@ -1,0 +1,84 @@
+/* Google Sans, bundled so it works offline; Inter covers any glyph it lacks. */
+@import "@fontsource-variable/google-sans";
+@import "@fontsource-variable/inter";
+
+:root {
+  --paper: #f6f3e8;
+  --ivory: #f1f6f9;
+  --ink: #142b3b;
+  --text: #233e50;
+  --muted: #506779;
+  --accent: #255f83;
+  --accent-soft: #93bcd4;
+  --wash: #daedf8;
+  --sky: #bddff2;
+  --wood: #c9b39a;
+  --line: #d3e1e9;
+  --warning: #a52c27;
+  --panel: #fcfdfd;
+  --glass: rgb(255 255 255 / .82);
+  --shadow: 0 3px 14px #214c6610, 0 1px 3px #214c660b;
+  --sans: "Google Sans Variable", "Google Sans", "Inter Variable", sans-serif;
+  font: 400 100%/1.5 var(--sans);
+  letter-spacing: -.016em;
+  background: var(--paper);
+  color: var(--ink);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+  scrollbar-color: #b7cbd7 transparent;
+  scrollbar-width: thin;
+}
+
+* { box-sizing: border-box; }
+body, h1, h2, h3, p { margin: 0; }
+button, input, select, textarea { font: inherit; letter-spacing: inherit; font-feature-settings: inherit; color: inherit; }
+button, a, select { touch-action: manipulation; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button, select { cursor: pointer; }
+button { padding: 0; background: transparent; border: 0; }
+button:disabled { cursor: default; opacity: .5; }
+a { color: inherit; text-decoration: none; }
+svg { flex: none; display: block; }
+a:not(.primary) > .ink-icon { display: inline-block; vertical-align: -.1em; }
+.ink-icon { pointer-events: none; overflow: visible; }
+::selection { background: var(--sky); color: var(--ink); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+.wordmark {
+  display: block;
+  flex: none;
+  width: var(--logo-size, 64px);
+}
+
+.wordmark img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.primary, .icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  transition: background-color 180ms, color 180ms;
+}
+.primary {
+  background-color: var(--accent);
+  color: #fffef9;
+  font-weight: 500;
+  min-height: 42px;
+  padding: 0 20px;
+  gap: 10px;
+}
+.primary:not([data-danger=true]):not(:disabled):hover { background-color: #184e72; }
+.primary:not([data-danger=true]):not(:disabled):active { background-color: #113b59; }
+.icon-button { width: 38px; height: 38px; flex: none; }
+.icon-button:enabled:hover { background: var(--wash); color: var(--accent); }
+.loading { display: grid; min-height: 45vh; place-items: center; color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

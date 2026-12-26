@@ -29,6 +29,10 @@ The pre-defense 1 prototype (`backend/`, `frontend/`) deliberately runs as **one
 
 The REST contract of the prototype (`/api/catalog`, `/api/recommendations`, `/api/layout`, `/api/validate`, `/api/projects`) is kept, so the web client does not change when the backend is replaced.
 
+### AI service (DIP-29)
+
+[`ai/`](../ai) is the first part of the Python ML service: a **domain-specialized, retrieval-augmented Qwen system** (Qwen3-4B-Instruct-2507, run locally through llama.cpp, not fine-tuned). Qwen extracts intent from English and Russian requests and selects which verified facts explain each offer. Retrieval uses multilingual E5 embeddings over four collections: design guidance, spatial relations, shopping dialogues and the catalogue. Prices, dimensions, links and placements come only from the indexed catalogue and from deterministic geometry that reuses `backend/app/geometry.py` and `layout.py` (ADR-3). Layout patterns and two spacing statistics come from ProcTHOR-10K (procedurally generated houses, Apache-2.0); the planner's generic 3D models come from Amazon Berkeley Objects (CC BY 4.0). The MVP planner calls it directly through `/v1/*` endpoints until the Go core API proxies them. Details, data sources, status and limitations: [ai-service.md](ai-service.md).
+
 ## 2. System context
 
 ![System context](diagrams/export/01-system-context.svg)
@@ -58,7 +62,7 @@ The REST contract of the prototype (`/api/catalog`, `/api/recommendations`, `/ap
 | UC-07 | Validate layout (collisions, bounds, door) | System (included) | FR-07 | ✅ walkway clearance is soft in v1 |
 | UC-08 | View cost summary vs. budget | User | FR-09 | ✅ |
 | UC-09 | Save / load project | User | FR-08 | ✅ in-memory (DIP-17 adds DB) |
-| UC-10 | Describe wishes in natural language | User, LLM API | (Could) | ⏳ DIP-24 |
+| UC-10 | Describe wishes in natural language | User, local Qwen | (Could) | 🧪 DIP-29 AI service, EN/RU ([ai-service.md](ai-service.md)) |
 | UC-11 | Manage catalog | Admin | FR-29, FR-31 | ⏳ JSON file for now |
 | UC-12 | Find items similar to chosen furniture | User | FR-36 | ⏳ needs CLIP embeddings (DIP-28) |
 
@@ -82,7 +86,7 @@ The REST contract of the prototype (`/api/catalog`, `/api/recommendations`, `/ap
 |-----------|----------------|-------|----------------|
 | Pages | Catalogue, product card, account with projects | Muzaffar | `frontend/src/components/CatalogPanel.tsx` (catalogue list) |
 | 3D Room Editor | Room, doors/windows, drag/rotate, wall snapping, top-down and free camera, invalid highlight | Muzaffar | `frontend/src/components/Scene.tsx` |
-| Asset loader | GLB + Draco, LOD, parametric models from dimensions | Muzaffar | boxes from dimensions in `Scene.tsx` |
+| Asset loader | GLB + Draco, LOD, parametric models from dimensions | Muzaffar | parametric shapes from dimensions (`model.ts`); generic CC0 glTF per category scaled to catalogue size (`generic.ts`, `npm run models`) |
 | State store / API client | Room, placed items, selection; typed REST calls | Muzaffar | `frontend/src/App.tsx`, `src/lib/api.ts`, `src/lib/geometry.ts` |
 | HTTP adapter | REST handlers, auth, OpenAPI contract | Sultanbek | `backend/app/main.py` |
 | Catalogue service | Search and filters over PostgreSQL (+ Redis cache) | Sultanbek | `backend/app/catalog.py` |
@@ -92,7 +96,8 @@ The REST contract of the prototype (`/api/catalog`, `/api/recommendations`, `/ap
 | Catalogue pipeline | Store parsers, normalisation, deduplication | Sultanbek | `pipeline/catalog_pipeline/` (mebel.kz parser) |
 | ML API / Ranker | Ranking under room, budget and chosen-furniture constraints; explanations | Tamerlan | `backend/app/recommender.py` (rule-based baseline) |
 | Embedding module | CLIP image and text vectors stored in pgvector | Tamerlan | — (DIP-28) |
-| Query parser | Free text → structured filters | Tamerlan | — (DIP-29) |
+| Query parser | Free text → structured filters | Tamerlan | `ai/provider.py`, `ai/service.py` (DIP-29) |
+| Retrieval (RAG) | Embeddings, vector index, grounded explanations | Tamerlan | `ai/index.py`, `ai/ranking.py` (DIP-29) |
 
 ## 5. Data model
 
@@ -120,6 +125,8 @@ Coordinates: floor in the room's plane, x to the right and z towards the viewer;
 | `POST /api/projects`, `GET/PUT /api/projects/{id}` | Save / load | FR-08 |
 
 Example request/response pairs are in [`ux-prototype.md`](ux-prototype.md#api-examples).
+
+The AI service adds `GET /v1/health`, `GET /v1/health/model`, `POST /v1/recommendations` (natural language), `GET /v1/catalog`, `GET /v1/products/{id}` and `POST /v1/layout`. Schemas and examples are in [ai-service.md §8](ai-service.md#8-api-contract). Its rotations follow the MVP planner, where positive turns are clockwise seen from above. `backend/app/layout.py` counts the other way, and `ai/geometry.py` converts between them.
 
 ## 7. Consistency check (requirements ↔ use cases ↔ components)
 

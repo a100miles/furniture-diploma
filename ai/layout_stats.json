@@ -1,0 +1,67 @@
+{
+  "source": "ProcTHOR-10K (procedurally generated houses)",
+  "dataset": "https://github.com/allenai/procthor-10k/tree/439193522244720b86d8c81cde2e51e3a4d150cf",
+  "revision": "439193522244720b86d8c81cde2e51e3a4d150cf",
+  "assets": "https://github.com/allenai/procthor/blob/53d5bd4c8c96a699e6a615dc390abb670cc9d353/procthor/databases/asset-database.json",
+  "license": "Apache-2.0. Aggregates only.",
+  "generated_at": "2026-12-21T15:39:28+00:00",
+  "rooms": {
+    "Bedroom": 14446,
+    "LivingRoom": 10714,
+    "Kitchen": 6435,
+    "Bathroom": 1995
+  },
+  "skipped": 0,
+  "angle_sign": 1,
+  "sofa_tv_facing_share": 0.716,
+  "measures": {
+    "coffee_table_gap": {
+      "description": "front of a sofa to the near edge of the coffee table in front of it",
+      "bounds": [
+        -0.3,
+        1.2
+      ],
+      "n": 7,
+      "measured": 9,
+      "p25": 0.552,
+      "median": 0.593,
+      "p75": 0.781
+    },
+    "armchair_table_distance": {
+      "description": "armchair centre to the nearest coffee table centre",
+      "bounds": [
+        0.4,
+        3.0
+      ],
+      "n": 23,
+      "measured": 23,
+      "p25": 1.609,
+      "median": 2.351,
+      "p75": 2.625
+    },
+    "tv_sofa_distance": {
+      "description": "tv stand centre to the nearest sofa centre",
+      "bounds": [
+        1.0,
+        6.0
+      ],
+      "n": 5710,
+      "measured": 5710,
+      "p25": 2.712,
+      "median": 2.953,
+      "p75": 3.123
+    },
+    "nightstand_bed_gap": {
+      "description": "side of a bed to the near edge of a nightstand beside its head half",
+      "bounds": [
+        -0.3,
+        0.6
+      ],
+      "n": 443,
+      "measured": 662,
+      "p25": 0.085,
+      "median": 0.184,
+      "p75": 0.348
+    }
+  }
+}
