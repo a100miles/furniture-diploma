@@ -25,7 +25,7 @@ function keys() {
 /** Text that reaches t() through a variable: labels, demo products and estimate lines. */
 const dynamic = [
   ...categories, ...STYLES.map(label), ...WALLS.map(label),
-  ...["width", "length", "height"].map(label), ...["closet", "bathroom", "living", "bedroom", "hall", "balcony"].map(label),
+  ...["width", "length", "height"].map(label), ...["closet", "bathroom", "living", "bedroom", "hall", "balcony", "kitchen"].map(label),
   ...Object.values(products).flatMap(p => [p.name, p.finish]),
   "Paint walls", "Paint ceilings", "Lay laminate", "Fit skirting", "Белоснежка · 15 kg",
   "Floorpan Indigo LM-024 · {n} packs", "m²", "m", "tins", ...WALLS,

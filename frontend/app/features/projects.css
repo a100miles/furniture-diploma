@@ -4,7 +4,7 @@
   align-items: center;
   gap: 10px;
 }
-.file-picker { height: 44px; max-width: 100%; font-weight: 560; }
+.file-picker { height: 44px; max-width: 100%; font-weight: 500; font-size: .875rem; letter-spacing: inherit; text-transform: inherit; }
 .file-picker:hover { color: var(--accent); }
 .file-picker span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .planner-bar .save-project { order: 1; border-radius: 999px; min-height: 42px; width: 42px; padding: 0; flex: none; }

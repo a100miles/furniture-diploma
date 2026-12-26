@@ -1,0 +1,22 @@
+.painting {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-height: 100%;
+  color: var(--text);
+}
+.painting-sheet {
+  width: min(88vw, 680px, 92svh);
+  aspect-ratio: 4 / 3;
+  /* The sheet's white is bare paper: only pigment and pencil darken the page. */
+  mix-blend-mode: multiply;
+}
+.painting-sheet > * { display: block; width: 100%; height: 100%; }
+.painting p { font-size: 1.0625rem; margin-top: clamp(0px, 1svh, 12px); }
+
+.opening { min-height: 100svh; display: grid; background: var(--paper); }
+
+/* In the 3D view it stands in for a moment, so it waits before it shows. */
+.painting[data-still=true] { animation: settle 350ms 200ms ease-out both; }
+.painting[data-still=true] .painting-sheet { width: min(70%, 440px); min-width: 220px; }
+@keyframes settle { from { opacity: 0; } }

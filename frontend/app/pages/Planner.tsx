@@ -1,8 +1,8 @@
 import { useState, useSyncExternalStore } from "react";
 import { Estimate } from "../features/Estimate";
-import { Wordmark } from "../ui/Wordmark";
 import { useI18n } from "../i18n";
 import { Drawer } from "../ui/Drawer";
+import { NavBar } from "../ui/NavBar";
 import { Settings } from "../features/Settings";
 import { PlanAnalyzer } from "../features/PlanAnalyzer";
 import { Discovery, Search } from "../features/Discovery";
@@ -77,13 +77,12 @@ function PlannerSession({ initial, error, projects, switchTo }: {
 
   return (
     <div className="planner">
-      <header className="planner-bar">
-        <Wordmark />
+      <NavBar here="studio"><div className="planner-bar">
         <ProjectControls editor={editor} switchTo={switchTo} initiallyOpen={projects} />
         <div className="saving">
           <Estimate editor={editor} />
         </div>
-      </header>
+      </div></NavBar>
       {analyzing && <PlanAnalyzer editor={editor} source={ai.source} indexed={ai.indexed} close={() => setAnalyzing(false)} />}
       <div className="desk">
         {!mobile && settings && <aside aria-label={t("Room settings")}>{setup}</aside>}

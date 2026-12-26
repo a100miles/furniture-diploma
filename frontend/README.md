@@ -7,9 +7,9 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. The landing page links to `/planner`. Development proxies `/aula-api` to the [AI service](../docs/ai-service.md#10-running-locally) on port 8001. To launch the full stack after installing dependencies and model files, run `.venv\Scripts\python.exe -m ai.dev` from the repository root. Use `VITE_AI_URL=off` for a standalone demo. Production builds use the demo unless you set `VITE_AI_URL` to your service URL before building. Static hosts need an `index.html` fallback for `/planner`.
+Open the URL printed by Vite. The landing page links to `/planner`. Development proxies `/aula-api` and `/api` to the [Go core](../core) on port 8080, which forwards to the [AI service](../docs/ai-service.md#10-running-locally). To launch the full stack after installing dependencies and model files, run `.venv\Scripts\python.exe -m ai.dev` from the repository root. Use `VITE_AI_URL=off` for a standalone demo. Production builds use the demo unless you set `VITE_AI_URL` to the core's URL before building. Static hosts need an `index.html` fallback for `/planner`.
 
-The original proof of concept still runs at `/prototype.html` in development with the [prototype backend](../README.md#setup-and-running). Its React entry and screens remain in `src/`. The production build includes only the new entry.
+The original proof of concept still runs at `/prototype.html` in development with the [Go core](../README.md#setup-and-running). Its React entry and screens remain in `src/`. The production build includes only the new entry.
 
 ## Trying the planner
 
@@ -50,6 +50,6 @@ Projects live in this browser at the current origin. Switching browsers, devices
 
 ## Assets and checks
 
-The owner-supplied `public/house.jpeg` is unchanged. Its SHA-256 is `24ea1d6f62a788f70565bbde2dcb3d038d7b288573256ec1f7eab197f35acde9`. Product previews in `public/furniture/` are local WebP renders of the sample Three.js models. Google Fonts supplies Noto Serif Display for the hero headline and Google Sans for the interface. Georgia and local Inter Variable provide fallbacks. Icons use monochrome SVG outlines.
+The owner-supplied `public/house.jpeg` is unchanged. Its SHA-256 is `24ea1d6f62a788f70565bbde2dcb3d038d7b288573256ec1f7eab197f35acde9`. `public/hero_video.mp4`, also supplied by the owner, animates that picture on the main page. `app/ui/LivingPicture.tsx` plays it muted and dissolves the end into the start; the still picture shows while it loads and for visitors who prefer reduced motion. `app/assets/scenery.webp` carries the picture's sky and grass out over the whole page; `scripts/extend-picture.py` makes it from pieces of the picture itself. Product previews in `public/furniture/` are local WebP renders of the sample Three.js models. Fonts are bundled from Fontsource: Instrument Serif for the main headline and Poppins for the interface, with M PLUS U in the footer. Neither has Cyrillic, so Cormorant Garamond and Google Sans draw Russian and Kazakh. Icons use monochrome SVG outlines.
 
-Run `npm test` for geometry, filtering, persistence, doors and windows, arrangement, AI client, catalogue and generic-model checks. With the AI service running, `AULA_LIVE_AI_URL=http://127.0.0.1:8001 npx vitest run app/services/ai.live.test.ts` checks the live integration. Run `npm run build` to type-check and bundle the MVP, then `npm run preview` to serve `dist/`.
+Run `npm test` for geometry, filtering, persistence, doors and windows, arrangement, AI client, catalogue and generic-model checks. With the Go core and AI service running, `AULA_LIVE_AI_URL=http://127.0.0.1:8080 npx vitest run app/services/ai.live.test.ts` checks the live integration. Run `npm run build` to type-check and bundle the MVP, then `npm run preview` to serve `dist/`.

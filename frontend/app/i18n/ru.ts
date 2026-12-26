@@ -7,6 +7,9 @@ export const ru: Record<string, string> = {
   // Projects and scene controls
   "Expand room": "Развернуть комнату",
   "Show panels": "Показать панели",
+  "Main navigation": "Основная навигация",
+  "Home": "Главная",
+  "Open studio": "Открыть студию",
   "My projects": "Мои проекты",
   "My room": "Моя комната",
   "Untitled project": "Без названия",

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Landing } from "./pages/Landing";
 import { Sketch } from "./pages/Sketch";
 import { useI18n } from "./i18n";
+import { Painting, preparePainting } from "./ui/Painting";
 
 const Planner = lazy(() => import("./pages/Planner"));
 const inPlanner = () => /^\/planner\/?$/.test(location.pathname);
@@ -13,6 +14,7 @@ export function Application() {
   useEffect(() => {
     document.title = planner ? t("Room Planner") + " · aula" : "aula";
   }, [planner, t]);
+  useEffect(() => { void preparePainting().catch(() => {}); }, []);
   useEffect(() => {
     // Use a real navigation on history traversal so the editor can flush pending changes.
     const restore = () => location.reload();
@@ -30,7 +32,7 @@ export function Application() {
   }} />;
 
   return <>
-    <Suspense fallback={drawing ? null : <p className="loading" role="status">{t("Opening room…")}</p>}>
+    <Suspense fallback={drawing ? null : <div className="opening"><Painting label={t("Opening room…")} /></div>}>
       <Planner />
     </Suspense>
     {drawing && <Sketch done={() => setDrawing(false)} />}

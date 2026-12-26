@@ -27,7 +27,7 @@ export default function App() {
   const invalid = useMemo(() => invalidIndices(room, placed, items), [room, placed, items]);
 
   useEffect(() => {
-    api.catalog().then(setCatalog).catch(() => setMessage("Cannot reach the backend. Start it with: uvicorn app.main:app --reload"));
+    api.catalog().then(setCatalog).catch(() => setMessage("Cannot reach the backend. Start it with: go run ./cmd/server in core/"));
   }, []);
 
   const run = async (label: string, fn: () => Promise<void>) => {
