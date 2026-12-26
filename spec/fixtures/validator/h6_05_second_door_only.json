@@ -1,0 +1,70 @@
+{
+  "name": "h6_05_second_door_only",
+  "why": "Room 3000 x 4000. Door 0 on wall 2 (bottom, x 1500) and door 1 on wall 0 (top, offset 500: x 50..950), width 900, both out. Desk 1200 x 600 at (2000, 300): x 1400..2600, z 0..600, access z 600..1200. Cabinets cab1 x 0..1500 and cab2 x 1500..3000, both z 1900..2500, close the room across its full width. Door 1 stands above the cabinets and reaches the desk; door 0 only reaches z >= 2500.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [3000, 0], [3000, 4000], [0, 4000]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 2,
+          "offset_mm": 1500,
+          "width_mm": 900,
+          "opens": "out"
+        },
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 500,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "desk",
+        "role": "desk",
+        "dims_mm": [1200, 600, 750],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 300,
+          "rot_deg": 0
+        },
+        "access": [
+          {
+            "side": "front",
+            "depth_mm": 600
+          }
+        ]
+      },
+      {
+        "id": "cab1",
+        "role": "cab1",
+        "dims_mm": [1500, 600, 800],
+        "pose": {
+          "x_mm": 750,
+          "z_mm": 2200,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "cab2",
+        "role": "cab2",
+        "dims_mm": [1500, 600, 800],
+        "pose": {
+          "x_mm": 2250,
+          "z_mm": 2200,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H6",
+      "nodes": ["desk", "door:0"]
+    }
+  ]
+}

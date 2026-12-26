@@ -1,0 +1,38 @@
+{
+  "name": "h4_10_raised_unit_top_above_sill",
+  "why": "Window on wall 0 at offset 2000, width 1200, sill 900: window zone (depth 500) is x 1400..2600, z 0..500. Wall unit 1000 x 500 x 400 at (2000, 250) with bottom 1000: its top 1400 > 900 and it is in the zone, so H4 holds although it is above the sill.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "window",
+          "wall": 0,
+          "offset_mm": 2000,
+          "width_mm": 1200,
+          "sill_mm": 900
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 400],
+        "bottom_mm": 1000,
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 250,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H4",
+      "nodes": ["b", "window:0"]
+    }
+  ]
+}

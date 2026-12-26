@@ -1,0 +1,34 @@
+{
+  "name": "h3_10_custom_door_height",
+  "why": "Door height_mm 1500 (default would be 2000), strip x 550..1450, z 0..900. Wall unit at (1000, 150) with bottom 1600: 1600 < 1500 is false, so it clears this low door (it would not clear a 2000 door). The unit is 400 x 300 at (700, 150): x 500..900, z 0..300, bottom 1600 < clear height 2000, so it blocks cells, but x 900..1500 stays free for the H6 seed square.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 1000,
+          "width_mm": 900,
+          "opens": "in",
+          "height_mm": 1500
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [400, 300, 400],
+        "bottom_mm": 1600,
+        "pose": {
+          "x_mm": 700,
+          "z_mm": 150,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

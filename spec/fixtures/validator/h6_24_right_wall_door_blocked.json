@@ -1,0 +1,53 @@
+{
+  "name": "h6_24_right_wall_door_blocked",
+  "why": "Same room and door as h6_23. Chest 400 x 1000 at (2800, 2000): x 2600..3000, z 1500..2500 overlaps every seed square (x start 2350..2400, z start 1500..1900).",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [3000, 0], [3000, 4000], [0, 4000]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 1,
+          "offset_mm": 2000,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "access": [
+          {
+            "side": "front",
+            "depth_mm": 600
+          }
+        ]
+      },
+      {
+        "id": "chest",
+        "role": "chest",
+        "dims_mm": [400, 1000, 500],
+        "pose": {
+          "x_mm": 2800,
+          "z_mm": 2000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H6",
+      "nodes": ["door:0"]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "h1_19_u_room_fills_slot",
+  "why": "U-shaped room: a 4000 x 3000 rectangle with a slot x 1500..2500, z 0..1000 cut out of wall z = 0. The body is 1000 x 1000 at (2000, 500): x 1500..2500, z 0..1000, exactly the slot, which is outside the room. All four corners are polygon vertices (on the boundary), no polygon vertex is strictly inside the body and no edges cross, so conditions a, b and c hold; the centre (2000, 500) is outside the polygon, so condition d fails: H1. No doors, zones or access lists.",
+  "input": {
+    "room": { "polygon_mm": [[0, 0], [1500, 0], [1500, 1000], [2500, 1000], [2500, 0], [4000, 0], [4000, 3000], [0, 3000]], "height_mm": 2700 },
+    "bodies": [
+      { "id": "box", "role": "dresser", "dims_mm": [1000, 1000, 800], "pose": { "x_mm": 2000, "z_mm": 500, "rot_deg": 0 } }
+    ]
+  },
+  "expected": [{ "rule": "H1", "nodes": ["box"] }]
+}

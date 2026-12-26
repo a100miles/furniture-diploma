@@ -1,0 +1,40 @@
+{
+  "name": "h8_05_wider_second_door",
+  "why": "Doors 800 wide (usable 780) and 1000 wide (usable 980), both height 2000. Item 1800 x 900 x 850 sorts to 850, 900, 1800: 850 > 780 fails door 0, but 850 <= 980 and 900 <= 2000 fits door 1.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 1000,
+          "width_mm": 800,
+          "opens": "out"
+        },
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 3000,
+          "width_mm": 1000,
+          "opens": "out"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1800, 900, 850],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1750,
+          "rot_deg": 0
+        },
+        "ships_assembled": true
+      }
+    ]
+  },
+  "expected": []
+}

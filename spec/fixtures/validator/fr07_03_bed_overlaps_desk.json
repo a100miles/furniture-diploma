@@ -1,0 +1,38 @@
+{
+  "name": "fr07_03_bed_overlaps_desk",
+  "why": "bed 1600 x 2000 at (1000, 1000): x 200..1800, z 0..2000. desk 1200 x 600 at (1900, 1000): x 1300..2500, z 700..1300. They share x 1300..1800, z 700..1300.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 500],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "desk",
+        "role": "desk",
+        "dims_mm": [1200, 600, 750],
+        "pose": {
+          "x_mm": 1900,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H2",
+      "nodes": ["bed", "desk"]
+    }
+  ]
+}

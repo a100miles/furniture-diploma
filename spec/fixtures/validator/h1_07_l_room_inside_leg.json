@@ -1,0 +1,23 @@
+{
+  "name": "h1_07_l_room_inside_leg",
+  "why": "L-shaped room: top bar x 0..4000, z 0..2000 and left leg x 0..2000, z 2000..4000; the notch x 2000..4000, z 2000..4000 is outside. Box 1000 x 1000 at (1000, 3000): x 500..1500, z 2500..3500 lies inside the leg.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 2000], [2000, 2000], [2000, 4000], [0, 4000]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 1000, 700],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 3000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

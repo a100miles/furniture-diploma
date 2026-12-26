@@ -1,0 +1,45 @@
+{
+  "name": "h5_22_zones_of_two_beds_overlap",
+  "why": "Bed a at (1000, 1000): x 200..1800, right zone x 1800..2300. Bed b at (3200, 1000): x 2400..4000, left zone x 1900..2400. The zones overlap each other (x 1900..2300) but neither touches a body: valid.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "a",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "right",
+            "depth_mm": 500
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 3200,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "left",
+            "depth_mm": 500
+          }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}

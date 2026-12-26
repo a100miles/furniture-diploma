@@ -1,0 +1,29 @@
+{
+  "name": "h6_10_room_without_doors",
+  "why": "Room without openings and a bed with an access zone: no door, no H6 violation.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [3000, 0], [3000, 4000], [0, 4000]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "access": [
+          {
+            "side": "front",
+            "depth_mm": 600
+          }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}

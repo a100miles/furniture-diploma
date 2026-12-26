@@ -1,0 +1,38 @@
+{
+  "name": "h6_17_rotated_bed_access_side",
+  "why": "Room 3000 x 4000, door 0 on wall 0 (top) at offset 1500, width 900, out. Bed turned 180 degrees at (1500, 3000): x 700..2300, z 2000..4000. Its front faces -z, so the front access zone is z = 3000 - lz = 1400..2000, which the walker reaches from the top door.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [3000, 0], [3000, 4000], [0, 4000]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 1500,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 3000,
+          "rot_deg": 180
+        },
+        "access": [
+          {
+            "side": "front",
+            "depth_mm": 600
+          }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}

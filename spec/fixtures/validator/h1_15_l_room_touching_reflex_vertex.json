@@ -1,0 +1,23 @@
+{
+  "name": "h1_15_l_room_touching_reflex_vertex",
+  "why": "L-shaped room: top bar x 0..4000, z 0..2000 and left leg x 0..2000, z 2000..4000; the notch x 2000..4000, z 2000..4000 is outside. Box 1000 x 1000 at (1500, 2500): x 1000..2000, z 2000..3000. Its corner (2000, 2000) is the reflex vertex and its right edge x = 2000 runs along the wall of the notch (collinear, not a proper crossing); inside.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 2000], [2000, 2000], [2000, 4000], [0, 4000]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 1000, 700],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 2500,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

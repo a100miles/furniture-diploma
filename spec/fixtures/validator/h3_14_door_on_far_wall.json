@@ -1,0 +1,36 @@
+{
+  "name": "h3_14_door_on_far_wall",
+  "why": "Wall 2 runs from (4000, 3500) to (0, 3500), inward normal -z; offset 600 is x = 4000 - 600 = 3400. Door width 900: x 2950..3850, strip z 2600..3500. Chest 400 x 500 at (3100, 3200): x 2900..3300, z 2950..3450 shares x 2950..3300 with it. The seed rectangle is x 2900..3900, z 2850..3500 and the walker square x 3300..3900 is free.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 2,
+          "offset_mm": 600,
+          "width_mm": 900
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [400, 500, 700],
+        "pose": {
+          "x_mm": 3100,
+          "z_mm": 3200,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H3",
+      "nodes": ["b", "door:0"]
+    }
+  ]
+}

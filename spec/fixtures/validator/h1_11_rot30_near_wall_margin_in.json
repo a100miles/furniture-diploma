@@ -1,0 +1,23 @@
+{
+  "name": "h1_11_rot30_near_wall_margin_in",
+  "why": "Chest 1000 x 400 turned 30 degrees at (600, 1750). Half extent in x is 500 cos30 + 200 sin30 = 533.0, so the leftmost corner is at x = 67 mm: 67 mm clear of the wall x = 0.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 400, 700],
+        "pose": {
+          "x_mm": 600,
+          "z_mm": 1750,
+          "rot_deg": 30
+        }
+      }
+    ]
+  },
+  "expected": []
+}

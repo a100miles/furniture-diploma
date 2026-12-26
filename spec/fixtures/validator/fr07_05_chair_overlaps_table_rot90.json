@@ -1,0 +1,38 @@
+{
+  "name": "fr07_05_chair_overlaps_table_rot90",
+  "why": "table 1600 x 800 at (2000, 1750): x 1200..2800, z 1350..2150. chair 500 x 500 turned 90 degrees at (2000, 2250): x 1750..2250, z 2000..2500 shares z 2000..2150.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "table",
+        "role": "table",
+        "dims_mm": [1600, 800, 750],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1750,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "chair",
+        "role": "chair",
+        "dims_mm": [500, 500, 900],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 2250,
+          "rot_deg": 90
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H2",
+      "nodes": ["chair", "table"]
+    }
+  ]
+}

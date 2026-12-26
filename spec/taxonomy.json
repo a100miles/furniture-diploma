@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "note": "Product types and the role each type fills in a furniture program. Shared by the enrichment tool (assigns `type` and `role` to products) and the knowledge base (placement profile per type). A type with role null is kept in the catalogue but never used by the designer.",
+  "roles": [
+    "bed", "nightstand", "wardrobe", "sofa", "armchair", "coffee_table",
+    "tv_stand", "desk", "office_chair", "shelving", "dresser"
+  ],
+  "types": [
+    { "id": "sofa.straight", "role": "sofa", "shape": "rect", "desc": "Straight sofa" },
+    { "id": "sofa.corner", "role": "sofa", "shape": "L", "desc": "Corner sofa with a chaise or return" },
+    { "id": "sofa.modular", "role": "sofa", "shape": "rect_or_L", "desc": "Modular sofa sold as a composition" },
+    { "id": "sofa.daybed", "role": "sofa", "shape": "rect", "desc": "Daybed or chaise longue (kushetka)" },
+    { "id": "sofa.office", "role": "sofa", "shape": "rect", "desc": "Office sofa" },
+    { "id": "sofa.module", "role": null, "shape": "rect", "desc": "Single module of a modular sofa, not a complete sofa" },
+    { "id": "armchair", "role": "armchair", "shape": "rect", "desc": "Armchair" },
+    { "id": "office_chair", "role": "office_chair", "shape": "rect", "desc": "Office or computer chair" },
+    { "id": "bed.double", "role": "bed", "shape": "rect", "desc": "Bed, width 1400 mm or more" },
+    { "id": "bed.single", "role": "bed", "shape": "rect", "desc": "Bed narrower than 1400 mm" },
+    { "id": "bed.kids", "role": "bed", "shape": "rect", "desc": "Children's bed" },
+    { "id": "bed.bunk", "role": "bed", "shape": "rect", "desc": "Bunk bed" },
+    { "id": "coffee_table", "role": "coffee_table", "shape": "rect", "desc": "Coffee table" },
+    { "id": "nightstand.floor", "role": "nightstand", "shape": "rect", "desc": "Floor-standing bedside table" },
+    { "id": "nightstand.wall_hung", "role": "nightstand", "shape": "rect", "desc": "Wall-hung bedside table" },
+    { "id": "wardrobe.hinged", "role": "wardrobe", "shape": "rect", "desc": "Wardrobe with hinged doors" },
+    { "id": "wardrobe.sliding", "role": "wardrobe", "shape": "rect", "desc": "Wardrobe with sliding doors (kupe)" },
+    { "id": "wardrobe.corner", "role": null, "shape": "rect", "desc": "Corner wardrobe; needs a corner attachment, not supported in v1" },
+    { "id": "wardrobe.kids", "role": "wardrobe", "shape": "rect", "desc": "Children's wardrobe" },
+    { "id": "wardrobe.system", "role": null, "shape": "rect", "desc": "Open wardrobe system" },
+    { "id": "cabinet.display", "role": "shelving", "shape": "rect", "desc": "Display cabinet" },
+    { "id": "shelving.open", "role": "shelving", "shape": "rect", "desc": "Open shelving unit or bookcase" },
+    { "id": "shelving.kids", "role": "shelving", "shape": "rect", "desc": "Toy or children's shelving" },
+    { "id": "desk.standard", "role": "desk", "shape": "rect", "desc": "Writing or computer desk" },
+    { "id": "desk.kids", "role": "desk", "shape": "rect", "desc": "Children's desk" },
+    { "id": "console.wall", "role": null, "shape": "rect", "desc": "Wall-hung console or shelf" },
+    { "id": "dresser", "role": "dresser", "shape": "rect", "desc": "Chest of drawers (komod)" },
+    { "id": "tv_stand.floor", "role": "tv_stand", "shape": "rect", "desc": "Floor-standing TV unit" },
+    { "id": "tv_stand.wall_hung", "role": "tv_stand", "shape": "rect", "desc": "Wall-hung TV unit" },
+    { "id": "unknown", "role": null, "shape": "rect", "desc": "Could not be classified" }
+  ],
+  "flags": {
+    "needs_review": "A human should check this product before it is used; the designer skips it",
+    "dims_swapped_fixed": "Width and depth were swapped in the source and have been corrected",
+    "dims_outlier": "A dimension is outside the plausible range of the type",
+    "shape_assumed": "The L-shape rectangles were estimated from the bounding box"
+  }
+}

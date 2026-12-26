@@ -1,0 +1,33 @@
+{
+  "name": "h2_18_rotated_corner_just_clear",
+  "why": "Same as h2_17 but b at (3210, 1000): its left corner is at x = 2502.9, 2.9 mm right of a (x 2500). Separated on the x axis.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "a",
+        "role": "a",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 1000, 700],
+        "pose": {
+          "x_mm": 3210,
+          "z_mm": 1000,
+          "rot_deg": 45
+        }
+      }
+    ]
+  },
+  "expected": []
+}

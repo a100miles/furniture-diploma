@@ -1,0 +1,23 @@
+{
+  "name": "h1_16_negative_rotation_normalised",
+  "why": "Chest 1000 x 400 with rot_deg -90, which is 270: (lx, lz) maps to (x - lz, z + lx), so the footprint is x 300 +- 200 = 100..500, z 1750 +- 500 = 1250..2250: inside. Read as unrotated it would span x -200..800 and be outside.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 400, 700],
+        "pose": {
+          "x_mm": 300,
+          "z_mm": 1750,
+          "rot_deg": -90
+        }
+      }
+    ]
+  },
+  "expected": []
+}

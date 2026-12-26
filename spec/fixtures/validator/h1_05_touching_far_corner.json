@@ -1,0 +1,23 @@
+{
+  "name": "h1_05_touching_far_corner",
+  "why": "Chest 1000 x 500 at (3500, 3250): x 3000..4000, z 3000..3500, flush into the far corner (4000, 3500); inside.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 3500,
+          "z_mm": 3250,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

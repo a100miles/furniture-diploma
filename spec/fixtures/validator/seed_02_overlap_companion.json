@@ -1,0 +1,15 @@
+{
+  "name": "seed_02_overlap_companion",
+  "why": "Same room and bed as seed_01. The nightstand footprint is x 2700..3200, z 0..400, so it is 100 mm inside the bed (x up to 2800): H2. It also lies in the bed's right zone, but its role is a companion of that zone, so there is no H5. The nightstand has no zones and no access list.",
+  "input": {
+    "room": { "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]], "height_mm": 2700,
+              "openings": [{ "kind": "door", "wall": 2, "offset_mm": 600, "width_mm": 900, "opens": "in" }] },
+    "bodies": [
+      { "id": "bed", "role": "bed", "dims_mm": [1600, 2000, 900], "pose": { "x_mm": 2000, "z_mm": 1000, "rot_deg": 0 },
+        "zones": [{ "side": "left", "depth_mm": 500, "companions": ["nightstand"] }, { "side": "right", "depth_mm": 500, "companions": ["nightstand"] }],
+        "access": [{ "side": "front", "depth_mm": 600 }] },
+      { "id": "ns", "role": "nightstand", "dims_mm": [500, 400, 500], "pose": { "x_mm": 2950, "z_mm": 200, "rot_deg": 0 } }
+    ]
+  },
+  "expected": [{ "rule": "H2", "nodes": ["bed", "ns"] }]
+}

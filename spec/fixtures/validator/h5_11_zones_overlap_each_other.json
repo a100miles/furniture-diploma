@@ -1,0 +1,33 @@
+{
+  "name": "h5_11_zones_overlap_each_other",
+  "why": "Bed at (2000, 1000): front zones of depth 300 (z 2000..2300) and depth 600 (z 2000..2600) overlap each other, which is allowed; both are inside the room (z <= 3500) and empty.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "front",
+            "depth_mm": 300
+          },
+          {
+            "side": "front",
+            "depth_mm": 600
+          }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}

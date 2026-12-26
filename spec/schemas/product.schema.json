@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "product.schema.json",
+  "title": "Enriched catalogue product",
+  "type": "object",
+  "required": ["id", "store", "external_id", "name", "category", "source_category", "type", "role", "dims_mm", "price_kzt", "family_id", "shape", "bottom_mm"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "description": "<store>-<external_id>" },
+    "store": { "type": "string" },
+    "external_id": { "type": "string" },
+    "name": { "type": "string" },
+    "url": { "type": "string" },
+    "image_urls": { "type": "array", "items": { "type": "string" } },
+    "category": { "type": "string", "description": "Parser category" },
+    "source_category": { "type": "string", "description": "The store's own category name" },
+    "type": { "type": "string", "description": "Type id from taxonomy.json" },
+    "role": { "type": ["string", "null"], "description": "Role of the type, null when the designer must not use the product" },
+    "dims_mm": { "type": "array", "items": { "type": "integer", "minimum": 1 }, "minItems": 3, "maxItems": 3, "description": "[width along the wall, depth, height]; width and depth are even" },
+    "price_kzt": { "type": "integer", "minimum": 0 },
+    "color_name": { "type": "string" },
+    "color_hex": { "type": "string", "pattern": "^#[0-9a-f]{6}$" },
+    "material": { "type": "string" },
+    "family_id": { "type": "string", "description": "Same value for colour and fabric variants of one model with the same dimensions" },
+    "shape": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["rect", "L"] },
+        "rects_mm": { "type": "array", "items": { "type": "array", "items": { "type": "integer" }, "minItems": 4, "maxItems": 4 }, "description": "Local rectangles [x0, z0, x1, z1], chaise on the right (+x), inside the bounding box" },
+        "chaise": { "enum": ["left", "right", "either"] }
+      }
+    },
+    "bottom_mm": { "type": "integer", "minimum": 0, "description": "0 for floor-standing items, mount height for wall-hung ones" },
+    "flags": { "type": "array", "items": { "type": "string" } },
+    "confidence": { "type": "object", "additionalProperties": { "type": "number" } },
+    "scraped_at": { "type": "string" }
+  }
+}

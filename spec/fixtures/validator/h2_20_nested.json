@@ -1,0 +1,38 @@
+{
+  "name": "h2_20_nested",
+  "why": "vase 400 x 400 at (2000, 1750) sits entirely inside the table 2000 x 1000 at (2000, 1750): x 1000..3000, z 1250..2250.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "table",
+        "role": "table",
+        "dims_mm": [2000, 1000, 750],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1750,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "vase",
+        "role": "vase",
+        "dims_mm": [400, 400, 300],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1750,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H2",
+      "nodes": ["table", "vase"]
+    }
+  ]
+}

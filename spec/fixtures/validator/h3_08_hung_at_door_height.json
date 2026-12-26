@@ -1,0 +1,33 @@
+{
+  "name": "h3_08_hung_at_door_height",
+  "why": "Door on wall 0 (z = 0) at offset 1000, width 900: its swing strip is x 550..1450, z 0..900. Wall unit 400 x 300 x 400 at (700, 150): x 500..900, z 0..300, inside the strip in plan, but its bottom is 2000 and 2000 < door height 2000 is false: it clears the door. (It also leaves x 900..1500 free, so the H6 seed rectangle x 500..1500, z 0..650 still holds a walker square.)",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 1000,
+          "width_mm": 900,
+          "opens": "in"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [400, 300, 400],
+        "bottom_mm": 2000,
+        "pose": {
+          "x_mm": 700,
+          "z_mm": 150,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

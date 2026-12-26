@@ -1,0 +1,40 @@
+{
+  "name": "h5_04_companion_allowed",
+  "why": "Same as h5_03 but the intruder has role nightstand, a companion of the zone.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "left",
+            "depth_mm": 500,
+            "companions": ["nightstand"]
+          }
+        ]
+      },
+      {
+        "id": "ns",
+        "role": "nightstand",
+        "dims_mm": [400, 400, 500],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 500,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

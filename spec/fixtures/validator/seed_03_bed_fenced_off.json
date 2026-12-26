@@ -1,0 +1,15 @@
+{
+  "name": "seed_03_bed_fenced_off",
+  "why": "Room 3000 x 4000, outward door in the middle of wall 2 (no swing zone). A free-standing sofa, footprint x 300..2700, z 2400..3300, leaves 300 mm on each side, less than the 600 mm walker. The walker can stand in the doorway (z 3400..4000 is free) and reach the sofa's front access zone z 3300..3900, but every reachable position has z >= 3300, so the bed's access zone z 2000..2600 is never touched: H6 for the bed. Neither body has use zones, and the footprints do not overlap.",
+  "input": {
+    "room": { "polygon_mm": [[0, 0], [3000, 0], [3000, 4000], [0, 4000]], "height_mm": 2700,
+              "openings": [{ "kind": "door", "wall": 2, "offset_mm": 1500, "width_mm": 900, "opens": "out" }] },
+    "bodies": [
+      { "id": "bed", "role": "bed", "dims_mm": [1600, 2000, 900], "pose": { "x_mm": 1500, "z_mm": 1000, "rot_deg": 0 },
+        "access": [{ "side": "front", "depth_mm": 600 }] },
+      { "id": "sofa", "role": "sofa", "dims_mm": [2400, 900, 850], "pose": { "x_mm": 1500, "z_mm": 2850, "rot_deg": 0 },
+        "access": [{ "side": "front", "depth_mm": 600 }] }
+    ]
+  },
+  "expected": [{ "rule": "H6", "nodes": ["bed", "door:0"] }]
+}

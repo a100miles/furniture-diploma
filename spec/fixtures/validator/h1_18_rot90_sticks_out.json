@@ -1,0 +1,28 @@
+{
+  "name": "h1_18_rot90_sticks_out",
+  "why": "Chest 1000 x 400 turned 90 degrees at (150, 1750): footprint x 150 +- 200 = -50..350, z 1250..2250. Its left edge is 50 mm outside the wall x = 0.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 400, 700],
+        "pose": {
+          "x_mm": 150,
+          "z_mm": 1750,
+          "rot_deg": 90
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H1",
+      "nodes": ["b"]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "name": "h5_10_low_body_counts",
+  "why": "Same shelf with bottom 1999: below 2000, so it intrudes. Its vertical extent [1999, 2299) does not meet the bed's [0, 900), so no H2.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "left",
+            "depth_mm": 500
+          }
+        ]
+      },
+      {
+        "id": "shelf",
+        "role": "shelf",
+        "dims_mm": [400, 400, 300],
+        "bottom_mm": 1999,
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 500,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H5",
+      "nodes": ["bed", "shelf"]
+    }
+  ]
+}

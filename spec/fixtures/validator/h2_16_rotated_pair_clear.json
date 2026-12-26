@@ -1,0 +1,33 @@
+{
+  "name": "h2_16_rotated_pair_clear",
+  "why": "a: x 1500..2500. b 1000 x 400 turned 30 degrees at (3200, 1000) has half extent 533 in x, so x 2667..3733: 167 mm to the right of a. Separated on the x axis.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "a",
+        "role": "a",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 400, 700],
+        "pose": {
+          "x_mm": 3200,
+          "z_mm": 1000,
+          "rot_deg": 30
+        }
+      }
+    ]
+  },
+  "expected": []
+}

@@ -1,0 +1,33 @@
+{
+  "name": "h5_02_zones_clear",
+  "why": "Bed at (2000, 1000): x 1200..2800. Zones x 700..1200 and 2800..3300, z 0..2000 are inside the room and empty.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "left",
+            "depth_mm": 500
+          },
+          {
+            "side": "right",
+            "depth_mm": 500
+          }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}

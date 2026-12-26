@@ -1,0 +1,88 @@
+{
+  "name": "mix_01_several_rules_sorted",
+  "why": "Door 0 (wall 0, offset 1000, width 900, inward): strip x 550..1450, z 0..900. Window 1 (wall 0, offset 3000, width 1200, sill 900): zone x 2400..3600, z 0..500. a (1000 x 500 x 700 at (1000, 450)): x 500..1500, z 200..700, hits the door strip. c (at (1800, 450)): x 1300..2300, z 200..700 shares x 1300..1500 with a (H2) and x 1300..1450 with the strip. b (1000 x 500 x 2000 at (3000, 250)): x 2500..3500, z 0..500, top 2000 > 900, in the window zone. Prices 100000 + 200000 + 300000 = 600000 > 500000. a and c cover every walker square of the seed rectangle x 500..1500, z 0..650 (z 200..700), so door 0 is blocked for H6.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 1000,
+          "width_mm": 900,
+          "opens": "in"
+        },
+        {
+          "kind": "window",
+          "wall": 0,
+          "offset_mm": 3000,
+          "width_mm": 1200,
+          "sill_mm": 900
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "a",
+        "role": "a",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 450,
+          "rot_deg": 0
+        },
+        "price_kzt": 100000
+      },
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 2000],
+        "pose": {
+          "x_mm": 3000,
+          "z_mm": 250,
+          "rot_deg": 0
+        },
+        "price_kzt": 200000
+      },
+      {
+        "id": "c",
+        "role": "c",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1800,
+          "z_mm": 450,
+          "rot_deg": 0
+        },
+        "price_kzt": 300000
+      }
+    ],
+    "budget_kzt": 500000
+  },
+  "expected": [
+    {
+      "rule": "H2",
+      "nodes": ["a", "c"]
+    },
+    {
+      "rule": "H3",
+      "nodes": ["a", "door:0"]
+    },
+    {
+      "rule": "H3",
+      "nodes": ["c", "door:0"]
+    },
+    {
+      "rule": "H4",
+      "nodes": ["b", "window:1"]
+    },
+    {
+      "rule": "H6",
+      "nodes": ["door:0"]
+    },
+    {
+      "rule": "H7",
+      "nodes": []
+    }
+  ]
+}

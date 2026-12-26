@@ -1,0 +1,14 @@
+{
+  "name": "seed_01_valid_bed",
+  "why": "Bed centred on wall 0 of a 4000 x 3500 room. Footprint x 1200..2800, z 0..2000. Side zones x 700..1200 and 2800..3300 are inside the room and empty. The inward door on wall 2 has its strip at x 2950..3850, z 2600..3500, which the bed does not touch. A 600 mm walker stands in the doorway and reaches the bed's front access zone z 2000..2600.",
+  "input": {
+    "room": { "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]], "height_mm": 2700,
+              "openings": [{ "kind": "door", "wall": 2, "offset_mm": 600, "width_mm": 900, "opens": "in" }] },
+    "bodies": [
+      { "id": "bed", "role": "bed", "dims_mm": [1600, 2000, 900], "pose": { "x_mm": 2000, "z_mm": 1000, "rot_deg": 0 },
+        "zones": [{ "side": "left", "depth_mm": 500, "companions": ["nightstand"] }, { "side": "right", "depth_mm": 500, "companions": ["nightstand"] }],
+        "access": [{ "side": "front", "depth_mm": 600 }] }
+    ]
+  },
+  "expected": []
+}

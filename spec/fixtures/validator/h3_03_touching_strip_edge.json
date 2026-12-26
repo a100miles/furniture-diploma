@@ -1,0 +1,32 @@
+{
+  "name": "h3_03_touching_strip_edge",
+  "why": "Door on wall 0 (z = 0) at offset 1000, width 900: its swing strip is x 550..1450, z 0..900. Chest at (1000, 1150): z 900..1400 touches the strip only along z = 900.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 1000,
+          "width_mm": 900,
+          "opens": "in"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 1150,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

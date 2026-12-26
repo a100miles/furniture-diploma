@@ -1,0 +1,33 @@
+{
+  "name": "h8_01_assembled_fits",
+  "why": "Door 0 on wall 0, width 900, opens out; margin 20, so the usable width is 880 and the usable height is 2000. Item 800 x 600 x 1800 sorts to 600 <= 880 and 800 <= 2000: fits.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 2000,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [800, 600, 1800],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1750,
+          "rot_deg": 0
+        },
+        "ships_assembled": true
+      }
+    ]
+  },
+  "expected": []
+}

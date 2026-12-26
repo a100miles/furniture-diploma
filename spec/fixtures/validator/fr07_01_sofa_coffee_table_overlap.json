@@ -1,0 +1,38 @@
+{
+  "name": "fr07_01_sofa_coffee_table_overlap",
+  "why": "sofa 2000 x 900 at (2000, 2500): x 1000..3000, z 2050..2950. table 1000 x 500 at (2000, 2050): z 1800..2300, x 1500..2500. They share z 2050..2300, 250 mm.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "sofa",
+        "role": "sofa",
+        "dims_mm": [2000, 900, 850],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 2500,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "table",
+        "role": "table",
+        "dims_mm": [1000, 500, 400],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 2050,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H2",
+      "nodes": ["sofa", "table"]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "h5_05_any_of_satisfied_by_one",
+  "why": "Bed at (800, 1000): x 0..1600. Zone left (x -500..0) fails, zone right (x 1600..2100, z 0..2000) is clear; they share the any_of key side, so the group is satisfied.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 800,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "left",
+            "depth_mm": 500,
+            "any_of": "side"
+          },
+          {
+            "side": "right",
+            "depth_mm": 500,
+            "any_of": "side"
+          }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}

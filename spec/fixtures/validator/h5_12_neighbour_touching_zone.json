@@ -1,0 +1,39 @@
+{
+  "name": "h5_12_neighbour_touching_zone",
+  "why": "Bed at (2000, 1000); right zone x 2800..3300. Chest 400 x 400 at (3500, 500): x 3300..3700 touches the zone along x = 3300.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "right",
+            "depth_mm": 500
+          }
+        ]
+      },
+      {
+        "id": "chest",
+        "role": "chest",
+        "dims_mm": [400, 400, 500],
+        "pose": {
+          "x_mm": 3500,
+          "z_mm": 500,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

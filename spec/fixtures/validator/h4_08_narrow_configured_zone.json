@@ -1,0 +1,35 @@
+{
+  "name": "h4_08_narrow_configured_zone",
+  "why": "Config window_zone_mm 300: zone is x 1400..2600, z 0..300. Wardrobe at (2000, 550): z 300..800 only touches it (the default 500 would be hit).",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "window",
+          "wall": 0,
+          "offset_mm": 2000,
+          "width_mm": 1200,
+          "sill_mm": 900
+        }
+      ]
+    },
+    "config": {
+      "window_zone_mm": 300
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 2000],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 550,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

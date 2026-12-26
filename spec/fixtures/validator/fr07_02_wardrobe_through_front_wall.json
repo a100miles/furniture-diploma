@@ -1,0 +1,28 @@
+{
+  "name": "fr07_02_wardrobe_through_front_wall",
+  "why": "wardrobe 1200 x 600 at (2000, 3300): z 3000..3600, but the room ends at z = 3500: 100 mm outside.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "wardrobe",
+        "role": "wardrobe",
+        "dims_mm": [1200, 600, 2200],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 3300,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H1",
+      "nodes": ["wardrobe"]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "name": "h5_16_zone_touching_wall",
+  "why": "Bed at (1300, 1000): x 500..2100. Left zone x 0..500 reaches exactly the wall x = 0: inside.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 1300,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "left",
+            "depth_mm": 500
+          }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}

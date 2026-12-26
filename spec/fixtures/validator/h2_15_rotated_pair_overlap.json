@@ -1,0 +1,38 @@
+{
+  "name": "h2_15_rotated_pair_overlap",
+  "why": "a: x 1500..2500, z 750..1250. b is 1000 x 400 turned 30 degrees at (2400, 1000). The centre of b, (2400, 1000), is inside a, so the interiors share positive area.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "a",
+        "role": "a",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 400, 700],
+        "pose": {
+          "x_mm": 2400,
+          "z_mm": 1000,
+          "rot_deg": 30
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H2",
+      "nodes": ["a", "b"]
+    }
+  ]
+}

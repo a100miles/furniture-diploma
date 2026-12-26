@@ -1,0 +1,42 @@
+{
+  "name": "h3_11_two_doors_only_second_hit",
+  "why": "Door 0 at offset 1000 (strip x 550..1450) and door 1 at offset 3000 (strip x 2550..3450), both width 900 and inward, z 0..900. Chest at (3000, 950): x 2500..3500, z 700..1200 shares z 700..900 with strip 1 only; both seed rectangles (z 0..650) stay free.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 1000,
+          "width_mm": 900
+        },
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 3000,
+          "width_mm": 900
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 3000,
+          "z_mm": 950,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H3",
+      "nodes": ["b", "door:1"]
+    }
+  ]
+}

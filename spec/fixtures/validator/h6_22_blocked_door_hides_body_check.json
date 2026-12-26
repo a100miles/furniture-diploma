@@ -1,0 +1,58 @@
+{
+  "name": "h6_22_blocked_door_hides_body_check",
+  "why": "Room 3000 x 4000. Door 0 on wall 2 at x 1500 is blocked by an obstacle x 1000..2000, z 3500..4000. Door 1 on wall 0 (offset 500) is free and reaches the desk (x 1400..2600, z 0..600; access z 600..1200). Door 0 has no seed, so only door_blocked is reported for it and no body is checked against it.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [3000, 0], [3000, 4000], [0, 4000]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 2,
+          "offset_mm": 1500,
+          "width_mm": 900,
+          "opens": "out"
+        },
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 500,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ],
+      "obstacles": [
+        {
+          "id": "col",
+          "rect_mm": [1000, 3500, 2000, 4000],
+          "bottom_mm": 0,
+          "top_mm": 2700
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "desk",
+        "role": "desk",
+        "dims_mm": [1200, 600, 750],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 300,
+          "rot_deg": 0
+        },
+        "access": [
+          {
+            "side": "front",
+            "depth_mm": 600
+          }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H6",
+      "nodes": ["door:0"]
+    }
+  ]
+}

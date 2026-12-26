@@ -1,0 +1,39 @@
+{
+  "name": "h2_06_overlapping_heights",
+  "why": "chest: vertical [0, 700). shelf at the same plan position with bottom 500 and height 400: vertical [500, 900). 0 < 900 and 500 < 700: the extents meet and the footprints coincide.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "chest",
+        "role": "chest",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "shelf",
+        "role": "shelf",
+        "dims_mm": [1000, 300, 400],
+        "bottom_mm": 500,
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H2",
+      "nodes": ["chest", "shelf"]
+    }
+  ]
+}

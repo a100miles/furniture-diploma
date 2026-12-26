@@ -1,0 +1,31 @@
+{
+  "name": "h2_14_obstacle_above_body",
+  "why": "Beam obstacle x 1000..2000, z 750..1250 with vertical [1500, 2000). Chest 700 high at the same place: [0, 700). 1500 < 700 is false: no collision.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "obstacles": [
+        {
+          "id": "beam",
+          "rect_mm": [1000, 750, 2000, 1250],
+          "bottom_mm": 1500,
+          "top_mm": 2000
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

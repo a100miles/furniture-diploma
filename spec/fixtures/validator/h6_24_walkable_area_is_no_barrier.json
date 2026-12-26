@@ -1,0 +1,79 @@
+{
+  "name": "h6_24_walkable_area_is_no_barrier",
+  "why": "The area z 1200..2300 spans the room between door and chest. It is walkable, so the zone (z 500..1300) and the way to the chest stay valid.",
+  "input": {
+    "room": {
+      "polygon_mm": [
+        [
+          0,
+          0
+        ],
+        [
+          4000,
+          0
+        ],
+        [
+          4000,
+          3500
+        ],
+        [
+          0,
+          3500
+        ]
+      ],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 2,
+          "offset_mm": 2000,
+          "width_mm": 900,
+          "opens": "none"
+        }
+      ],
+      "obstacles": [
+        {
+          "id": "free",
+          "rect_mm": [
+            0,
+            1200,
+            4000,
+            2300
+          ],
+          "bottom_mm": 0,
+          "top_mm": 2700,
+          "walkable": true
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [
+          1000,
+          500,
+          700
+        ],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 250,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "front",
+            "depth_mm": 800
+          }
+        ],
+        "access": [
+          {
+            "side": "front",
+            "depth_mm": 600
+          }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}

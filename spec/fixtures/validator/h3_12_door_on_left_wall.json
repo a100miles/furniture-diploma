@@ -1,0 +1,36 @@
+{
+  "name": "h3_12_door_on_left_wall",
+  "why": "Wall 3 runs from (0, 3500) to (0, 0), inward normal +x; offset 1000 from vertex 3 is z = 3500 - 1000 = 2500. Door width 900: z 2050..2950, strip x 0..900. Cabinet 500 x 400 at (450, 2200): x 200..700, z 2000..2400 shares z 2050..2400 with it. The seed rectangle is x 0..650, z 2000..3000, and the walker square x 0..600, z 2400..3000 is free.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 3,
+          "offset_mm": 1000,
+          "width_mm": 900
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [500, 400, 700],
+        "pose": {
+          "x_mm": 450,
+          "z_mm": 2200,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H3",
+      "nodes": ["b", "door:0"]
+    }
+  ]
+}

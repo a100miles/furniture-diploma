@@ -1,0 +1,39 @@
+{
+  "name": "h8_11_low_door",
+  "why": "Door height_mm 1500. Item 1800 x 1600 x 700 sorts to 700, 1600, 1800: 700 <= 880 but 1600 > 1500 (it would fit a 2000 door).",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 2000,
+          "width_mm": 900,
+          "opens": "out",
+          "height_mm": 1500
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1800, 1600, 700],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1750,
+          "rot_deg": 0
+        },
+        "ships_assembled": true
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H8",
+      "nodes": ["b"]
+    }
+  ]
+}
