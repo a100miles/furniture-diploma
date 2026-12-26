@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Какая комната лучше?</title>
+<style>
+  body { font: 17px/1.45 system-ui, sans-serif; margin: 0 auto; padding: 24px; max-width: 1500px; color: #22251f; background: #f6f7f3; }
+  #cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+  button.card { font: inherit; padding: 0; border: 3px solid #d5d8cf; border-radius: 8px; background: #fff; cursor: pointer; overflow: hidden; }
+  button.card img { width: 100%; display: block; }
+  button.card span { display: block; padding: 10px; min-height: 1.4em; }
+  button.card.picked { border-color: #2d5d43; }
+  button:focus-visible { outline: 3px solid #2a6fa8; outline-offset: 2px; }
+  .row { margin: 16px 0; display: flex; gap: 12px; }
+  .row button { font: inherit; padding: 10px 18px; }
+</style>
+<h1 id="title">Какая комната лучше?</h1>
+<p id="text"></p>
+<div id="cards"></div>
+<div class="row"><button id="reset">Сбросить</button><button id="next" disabled>Дальше</button></div>
+<p id="status" role="status"></p>
+<script type="module">
+const $ = id => document.getElementById(id), voter = crypto.randomUUID(), tasks = await (await fetch("/tasks")).json();
+let at = 0, picked = [];
+function show() {
+  if (at === tasks.length) { document.body.replaceChildren(Object.assign(document.createElement("h1"), { textContent: "Спасибо! Все ответы сохранены." })); return; }
+  $("title").textContent = `Какая комната лучше? ${at + 1} из ${tasks.length}`;
+  $("text").textContent = `Клиент попросил: «${tasks[at].text}». Нажмите сначала на лучший вариант, потом на второй. 3D упрощено, внешний вид мебели смотрите на фото под ним.`;
+  $("cards").replaceChildren(...tasks[at].cards.map(c => {
+    const b = Object.assign(document.createElement("button"), { className: "card", onclick: () => pick(c) });
+    b.append(Object.assign(new Image(), { src: `/cards/${c}`, alt: "Вариант комнаты" }), document.createElement("span"));
+    return b;
+  }));
+  mark(); scrollTo(0, 0);
+}
+function pick(c) {
+  if (picked.includes(c)) return;
+  picked.push(c);
+  if (picked.length === 2) picked.push(tasks[at].cards.find(x => !picked.includes(x)));
+  mark();
+}
+function mark() {
+  tasks[at].cards.forEach((c, i) => {
+    const place = picked.indexOf(c), b = $("cards").children[i];
+    b.classList.toggle("picked", place === 0); b.lastChild.textContent = place < 0 ? "Выбрать" : `${place + 1} место`;
+  });
+  $("next").disabled = picked.length < 3;
+}
+$("reset").onclick = () => { picked = []; mark(); };
+$("next").onclick = async () => {
+  $("next").disabled = true;
+  const r = await fetch("/vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voter, ranking: picked }) }).catch(() => null);
+  if (!r?.ok) { $("status").textContent = "Не сохранилось. Попробуйте ещё раз."; $("next").disabled = false; return; }
+  $("status").textContent = ""; at++; picked = []; show();
+};
+show();
+</script>
+</html>
