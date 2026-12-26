@@ -1,0 +1,18 @@
+{
+  "room": {
+    "polygon_mm": [[0, 0], [4600, 0], [4600, 3200], [0, 3200]],
+    "height_mm": 2700,
+    "openings": [
+      {"kind": "door", "wall": 2, "offset_mm": 800, "width_mm": 900, "opens": "in"},
+      {"kind": "door", "wall": 3, "offset_mm": 2500, "width_mm": 800, "opens": "out"},
+      {"kind": "window", "wall": 0, "offset_mm": 2300, "width_mm": 2000, "sill_mm": 800}
+    ]
+  },
+  "brief": {
+    "purpose": "office",
+    "occupants": 2,
+    "activities": ["work"],
+    "budget_kzt": 1100000
+  },
+  "k": 3
+}

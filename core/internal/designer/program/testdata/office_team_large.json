@@ -1,0 +1,188 @@
+{
+  "name": "office_team_large",
+  "room": {
+    "polygon_mm": [
+      [
+        0,
+        0
+      ],
+      [
+        5000,
+        0
+      ],
+      [
+        5000,
+        4000
+      ],
+      [
+        0,
+        4000
+      ]
+    ],
+    "height_mm": 2700
+  },
+  "brief": {
+    "purpose": "office",
+    "occupants": 2,
+    "activities": [
+      "work"
+    ],
+    "budget_kzt": 1000000
+  },
+  "slots": [
+    {
+      "id": "work.desk.team",
+      "role": "desk",
+      "group": "work",
+      "anchor": true,
+      "required": true,
+      "utility": 1,
+      "count_min": 1,
+      "count_max": 2,
+      "types": [
+        "desk.standard"
+      ],
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "near_window",
+            "corner"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "work.office_chair.team",
+      "role": "office_chair",
+      "group": "work",
+      "required": true,
+      "utility": 1,
+      "count_min": 1,
+      "count_max": 2,
+      "place": [
+        {
+          "kind": "front_of",
+          "ref_role": "desk",
+          "gap_mm": [
+            0,
+            100
+          ],
+          "facing": "ref"
+        }
+      ]
+    },
+    {
+      "id": "storage.shelving",
+      "role": "shelving",
+      "group": "storage",
+      "required": false,
+      "utility": 0.5,
+      "count_min": 0,
+      "count_max": 3,
+      "types": [
+        "shelving.open",
+        "cabinet.display"
+      ],
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "corner",
+            "wall_center"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lounge.sofa",
+      "role": "sofa",
+      "group": "lounge",
+      "required": false,
+      "utility": 0.3,
+      "count_min": 0,
+      "count_max": 1,
+      "types": [
+        "sofa.office",
+        "sofa.straight"
+      ],
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "wall_center",
+            "away_from_door"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lounge.armchair",
+      "role": "armchair",
+      "group": "lounge",
+      "required": false,
+      "utility": 0.25,
+      "count_min": 0,
+      "count_max": 1,
+      "place": [
+        {
+          "kind": "beside",
+          "ref_role": "sofa",
+          "sides": [
+            "left",
+            "right"
+          ],
+          "align": "front",
+          "gap_mm": [
+            300,
+            600
+          ]
+        },
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "corner",
+            "near_window"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storage.dresser",
+      "role": "dresser",
+      "group": "storage",
+      "required": false,
+      "utility": 0.2,
+      "count_min": 0,
+      "count_max": 1,
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "wall_center"
+          ]
+        }
+      ]
+    }
+  ]
+}

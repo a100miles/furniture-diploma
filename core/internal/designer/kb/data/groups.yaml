@@ -1,0 +1,71 @@
+# Functional groups. A group names the roles that belong together and, for each,
+# the ways the solver may attach it (system-design.md, section 9.2).
+#
+# anchor       the role the group is arranged around (optional).
+# with_anchor  true when the member always comes with the anchor: a program that
+#              is forced to add the anchor through brief.require adds this member too.
+# place        allowed attachments, in order of preference. kinds:
+#                wall      back against a wall; "prefer" lists snap hints
+#                          (wall_center, corner, near_window, away_from_door)
+#                beside    next to the ref_role item on one of "sides", "align"
+#                          ed by back, front or center, gap in gap_mm [min, max]
+#                front_of  in front of the ref_role item; facing: ref | same
+#                opposite  on the wall the ref_role item faces
+# Options whose ref_role has no slot in the program are dropped when slots are
+# built, so one group serves rooms of different purposes.
+#
+# Gap ranges and preferences are team estimates unless a source is named; they
+# mirror the ranges in ergonomics.yaml.
+version: 1
+groups:
+  sleep:
+    anchor: bed
+    members:
+      bed:
+        place:
+          - {kind: wall, prefer: [wall_center, away_from_door]}
+      nightstand:
+        place:
+          - {kind: beside, ref_role: bed, sides: [left, right], align: back, gap_mm: [0, 50]}
+
+  lounge:
+    anchor: sofa
+    members:
+      sofa:
+        place:
+          - {kind: wall, prefer: [wall_center, away_from_door]}
+      coffee_table:
+        place:
+          - {kind: front_of, ref_role: sofa, facing: same, gap_mm: [350, 450]}
+      tv_stand:
+        place:
+          - {kind: opposite, ref_role: sofa, gap_mm: [0, 50]}
+          - {kind: opposite, ref_role: bed, gap_mm: [0, 50]}
+          - {kind: wall, prefer: [wall_center]}
+      armchair:
+        place:
+          - {kind: beside, ref_role: sofa, sides: [left, right], align: front, gap_mm: [300, 600]}
+          - {kind: wall, prefer: [corner, near_window]}
+
+  work:
+    anchor: desk
+    members:
+      desk:
+        place:
+          - {kind: wall, prefer: [near_window, corner]}
+      office_chair:
+        with_anchor: true
+        place:
+          - {kind: front_of, ref_role: desk, facing: ref, gap_mm: [0, 100]}
+
+  storage:
+    members:
+      wardrobe:
+        place:
+          - {kind: wall, prefer: [corner]}
+      shelving:
+        place:
+          - {kind: wall, prefer: [corner, wall_center]}
+      dresser:
+        place:
+          - {kind: wall, prefer: [wall_center]}

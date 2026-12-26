@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 832" width="900" height="832" font-family="Helvetica, Arial, sans-serif">
+<rect x="0" y="0" width="900" height="832" fill="#ffffff"/>
+<defs>
+<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+<line x1="0" y1="0" x2="0" y2="6" stroke="#777777" stroke-width="1.5"/>
+</pattern>
+<clipPath id="room-clip">
+<polygon points="52,46 876,46 876,458 513.44,458 513.44,787.6 52,787.6"/>
+</clipPath>
+</defs>
+<polygon class="floor" points="52,46 876,46 876,458 513.44,458 513.44,787.6 52,787.6" fill="#fbfaf6"/>
+<polygon class="door-strip" data-opening="0" points="208.56,639.28 356.88,639.28 356.88,787.6 208.56,787.6" fill="#7a5a2a" fill-opacity="0.14"/>
+<polygon class="window-strip" data-opening="1" points="793.6,153.12 876,153.12 876,350.88 793.6,350.88" fill="#3a7ca5" fill-opacity="0.07"/>
+<rect class="obstacle" data-id="col" x="513.44" y="392.08" width="65.92" height="65.92" fill="url(#hatch)" stroke="#555555" stroke-width="1"/>
+<g class="body" data-id="sofa" data-role="sofa">
+<path class="footprint" d="M117.92 50Q117.92 46 121.92 46L476.48 46Q480.48 46 480.48 50L480.48 190.32Q480.48 194.32 476.48 194.32L121.92 194.32Q117.92 194.32 117.92 190.32Z" fill="#b9e2cc" stroke="#2f7a55" stroke-width="1.5" stroke-linejoin="round"/>
+<line x1="123.92" y1="191.82" x2="474.48" y2="191.82" class="front" stroke="#2f7a55" stroke-width="4" stroke-linecap="round"/>
+<text x="299.2" y="117.96" font-size="11" text-anchor="middle" fill="#222222">sofa</text>
+<text x="299.2" y="129.36" font-size="9" text-anchor="middle" fill="#222222">220x90</text>
+</g>
+<g class="body" data-id="ct" data-role="coffee_table">
+<path class="footprint" d="M216.8 288.96Q216.8 284.96 220.8 284.96L377.6 284.96Q381.6 284.96 381.6 288.96L381.6 363.36Q381.6 367.36 377.6 367.36L220.8 367.36Q216.8 367.36 216.8 363.36Z" fill="#ece7a8" stroke="#8a8118" stroke-width="1.5" stroke-linejoin="round"/>
+<line x1="222.8" y1="364.86" x2="375.6" y2="364.86" class="front" stroke="#8a8118" stroke-width="4" stroke-linecap="round"/>
+<text x="299.2" y="323.96" font-size="11" text-anchor="middle" fill="#222222">coffee table</text>
+<text x="299.2" y="335.36" font-size="9" text-anchor="middle" fill="#222222">100x50</text>
+</g>
+<g class="body" data-id="tv" data-role="tv_stand">
+<path class="footprint" d="M447.52 494.96Q447.52 490.96 451.52 490.96L509.44 490.96Q513.44 490.96 513.44 494.96L513.44 750.64Q513.44 754.64 509.44 754.64L451.52 754.64Q447.52 754.64 447.52 750.64Z" fill="#c8d6dc" stroke="#4a6572" stroke-width="1.5" stroke-linejoin="round"/>
+<line x1="450.02" y1="496.96" x2="450.02" y2="748.64" class="front" stroke="#4a6572" stroke-width="4" stroke-linecap="round"/>
+<text x="480.48" y="620.6" font-size="11" text-anchor="middle" fill="#222222">tv stand</text>
+<text x="480.48" y="632" font-size="9" text-anchor="middle" fill="#222222">160x40</text>
+</g>
+<polygon class="walls" points="52,46 876,46 876,458 513.44,458 513.44,787.6 52,787.6" fill="none" stroke="#2b2b2b" stroke-width="7" stroke-linejoin="miter"/>
+<g class="door" data-opening="0">
+<line x1="356.88" y1="787.6" x2="208.56" y2="787.6" class="gap" stroke="#fbfaf6" stroke-width="9"/>
+<line x1="356.88" y1="791.1" x2="356.88" y2="784.1" stroke="#2b2b2b" stroke-width="2"/>
+<line x1="208.56" y1="791.1" x2="208.56" y2="784.1" stroke="#2b2b2b" stroke-width="2"/>
+<line x1="208.56" y1="787.6" x2="208.56" y2="639.28" class="leaf" stroke="#7a5a2a" stroke-width="2.5" stroke-linecap="round"/>
+<path class="swing" fill="none" stroke="#7a5a2a" stroke-width="1" stroke-dasharray="4 3" d="M208.56 639.28 A148.32 148.32 0 0 1 356.88 787.6"/>
+</g>
+<g class="window" data-opening="1">
+<line x1="876" y1="153.12" x2="876" y2="350.88" class="gap" stroke="#fbfaf6" stroke-width="9"/>
+<line x1="878" y1="153.12" x2="878" y2="350.88" class="glass" stroke="#3a7ca5" stroke-width="1.5"/>
+<line x1="874" y1="153.12" x2="874" y2="350.88" class="glass" stroke="#3a7ca5" stroke-width="1.5"/>
+<line x1="879.5" y1="153.12" x2="872.5" y2="153.12" stroke="#3a7ca5" stroke-width="1.5"/>
+<line x1="879.5" y1="350.88" x2="872.5" y2="350.88" stroke="#3a7ca5" stroke-width="1.5"/>
+</g>
+<g class="dimensions">
+<line x1="52" y1="30" x2="876" y2="30" stroke="#555555" stroke-width="1"/>
+<line x1="52" y1="26" x2="52" y2="34" stroke="#555555" stroke-width="1"/>
+<line x1="876" y1="26" x2="876" y2="34" stroke="#555555" stroke-width="1"/>
+<text x="464" y="25" font-size="12" text-anchor="middle" fill="#555555">5.00 m</text>
+<line x1="36" y1="46" x2="36" y2="787.6" stroke="#555555" stroke-width="1"/>
+<line x1="32" y1="46" x2="40" y2="46" stroke="#555555" stroke-width="1"/>
+<line x1="32" y1="787.6" x2="40" y2="787.6" stroke="#555555" stroke-width="1"/>
+<text x="31" y="416.8" font-size="12" text-anchor="middle" fill="#555555" transform="rotate(-90 31 416.8)">4.50 m</text>
+</g>
+<g class="scalebar">
+<line x1="52" y1="813.6" x2="216.8" y2="813.6" stroke="#222222" stroke-width="2"/>
+<line x1="52" y1="809.6" x2="52" y2="817.6" stroke="#222222" stroke-width="2"/>
+<line x1="216.8" y1="809.6" x2="216.8" y2="817.6" stroke="#222222" stroke-width="2"/>
+<text x="224.8" y="817.6" font-size="12" fill="#222222">1 m</text>
+</g>
+</svg>

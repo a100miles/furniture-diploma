@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 797" width="900" height="797" font-family="Helvetica, Arial, sans-serif">
+<rect x="0" y="0" width="900" height="797" fill="#ffffff"/>
+<defs>
+<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+<line x1="0" y1="0" x2="0" y2="6" stroke="#777777" stroke-width="1.5"/>
+</pattern>
+<clipPath id="room-clip">
+<polygon points="52,46 876,46 876,752.29 52,752.29"/>
+</clipPath>
+</defs>
+<polygon class="floor" points="52,46 876,46 876,752.29 52,752.29" fill="#fbfaf6"/>
+<g class="body" data-id="sofa" data-role="sofa">
+<path class="footprint" d="M232.33 424.24Q230.33 420.78 233.8 418.78L566.68 226.59Q570.14 224.59 572.14 228.05L656.43 374.04Q658.43 377.51 654.97 379.51L322.08 571.7Q318.62 573.7 316.62 570.23Z" fill="#b9e2cc" stroke="#2f7a55" stroke-width="1.5" stroke-linejoin="round"/>
+<line x1="322.56" y1="568.53" x2="651.98" y2="378.34" class="front" stroke="#2f7a55" stroke-width="4" stroke-linecap="round"/>
+<text x="444.38" y="396.94" font-size="11" text-anchor="middle" fill="#222222">sofa</text>
+<text x="444.38" y="408.34" font-size="9" text-anchor="middle" fill="#222222">200x90</text>
+</g>
+<g class="body" data-id="arm" data-role="armchair">
+<path class="footprint" d="M610.89 598.16Q608.07 595.33 610.89 592.5L716.22 487.18Q719.05 484.35 721.88 487.18L827.2 592.5Q830.03 595.33 827.2 598.16L721.88 703.49Q719.05 706.32 716.22 703.49Z" fill="#f6c9a6" stroke="#b0531c" stroke-width="1.5" stroke-linejoin="round"/>
+<line x1="721.52" y1="700.31" x2="824.02" y2="597.81" class="front" stroke="#b0531c" stroke-width="4" stroke-linecap="round"/>
+<text x="719.05" y="593.13" font-size="11" text-anchor="middle" fill="#222222">armchair</text>
+<text x="719.05" y="604.53" font-size="9" text-anchor="middle" fill="#222222">80x80</text>
+</g>
+<polygon class="walls" points="52,46 876,46 876,752.29 52,752.29" fill="none" stroke="#2b2b2b" stroke-width="7" stroke-linejoin="miter"/>
+<g class="dimensions">
+<line x1="52" y1="30" x2="876" y2="30" stroke="#555555" stroke-width="1"/>
+<line x1="52" y1="26" x2="52" y2="34" stroke="#555555" stroke-width="1"/>
+<line x1="876" y1="26" x2="876" y2="34" stroke="#555555" stroke-width="1"/>
+<text x="464" y="25" font-size="12" text-anchor="middle" fill="#555555">4.20 m</text>
+<line x1="36" y1="46" x2="36" y2="752.29" stroke="#555555" stroke-width="1"/>
+<line x1="32" y1="46" x2="40" y2="46" stroke="#555555" stroke-width="1"/>
+<line x1="32" y1="752.29" x2="40" y2="752.29" stroke="#555555" stroke-width="1"/>
+<text x="31" y="399.14" font-size="12" text-anchor="middle" fill="#555555" transform="rotate(-90 31 399.14)">3.60 m</text>
+</g>
+<g class="scalebar">
+<line x1="52" y1="778.29" x2="248.19" y2="778.29" stroke="#222222" stroke-width="2"/>
+<line x1="52" y1="774.29" x2="52" y2="782.29" stroke="#222222" stroke-width="2"/>
+<line x1="248.19" y1="774.29" x2="248.19" y2="782.29" stroke="#222222" stroke-width="2"/>
+<text x="256.19" y="782.29" font-size="12" fill="#222222">1 m</text>
+</g>
+</svg>

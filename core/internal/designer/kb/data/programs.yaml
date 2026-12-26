@@ -1,0 +1,111 @@
+# Furniture programs: for each room purpose an ordered list of slot rules.
+# Output order of the slots is the order of the rules here.
+#
+# Rule fields
+#   id        unique within the program: "<group>.<role>" plus a suffix when the role
+#             appears twice
+#   role      a role of types.yaml
+#   group     a group of groups.yaml that has this role as a member
+#   anchor    the item its group is arranged around (must be the group's anchor)
+#   required  must be present in every design
+#   utility   value of filling the slot, 0..1 (team estimate: how much the room
+#             loses without the item); only optional slots need it
+#   count     [min, max] number of items; a required slot needs min >= 1
+#   types     allowed type ids; omitted means every type of the role, so roles that
+#             have children's types always list their types (children's types are
+#             never used in these programs)
+#   when      purely structural condition, all keys must hold:
+#               occupants_min, occupants_max   inclusive, occupants default to 1
+#               area_min_m2 (inclusive), area_max_m2 (exclusive) floor area
+#               activities_any                 at least one is in the brief
+#             There is no expression language: a count or type list that depends
+#             on a condition is written as two rules with different "when".
+#
+# Area thresholds are team estimates (typical Kazakhstan apartment rooms:
+# bedrooms 9-20 m2, living rooms 14-35 m2, home offices 6-15 m2).
+version: 1
+
+# Vocabulary of "activities_any".
+activities: [sleep, work, tv, reading, guests]
+
+programs:
+  bedroom:
+    rules:
+      - {id: sleep.bed.solo, role: bed, group: sleep, anchor: true, required: true, utility: 1.0,
+         count: [1, 1], types: [bed.single, bed.double], when: {occupants_max: 1}}
+      - {id: sleep.bed.pair, role: bed, group: sleep, anchor: true, required: true, utility: 1.0,
+         count: [1, 1], types: [bed.double], when: {occupants_min: 2}}
+      # The nightstand count follows the bed type: two for a double bed, one for a single.
+      - {id: sleep.nightstand.pair, role: nightstand, group: sleep, required: false, utility: 0.35,
+         count: [0, 2], when: {occupants_min: 2}}
+      - {id: sleep.nightstand.solo, role: nightstand, group: sleep, required: false, utility: 0.30,
+         count: [0, 1], when: {occupants_max: 1}}
+      - {id: storage.wardrobe, role: wardrobe, group: storage, required: true, utility: 0.9,
+         count: [1, 2], types: [wardrobe.hinged, wardrobe.sliding]}
+      - {id: storage.dresser, role: dresser, group: storage, required: false, utility: 0.40,
+         count: [0, 1], when: {area_min_m2: 14}}
+      - {id: work.desk, role: desk, group: work, anchor: true, required: false, utility: 0.8,
+         count: [1, 1], types: [desk.standard], when: {activities_any: [work]}}
+      - {id: work.office_chair, role: office_chair, group: work, required: false, utility: 0.5,
+         count: [1, 1], when: {activities_any: [work]}}
+      - {id: lounge.tv_stand, role: tv_stand, group: lounge, required: false, utility: 0.45,
+         count: [0, 1], when: {activities_any: [tv]}}
+      - {id: lounge.armchair, role: armchair, group: lounge, required: false, utility: 0.25,
+         count: [0, 1], when: {area_min_m2: 16}}
+      - {id: storage.shelving, role: shelving, group: storage, required: false, utility: 0.20,
+         count: [0, 1], types: [shelving.open, cabinet.display], when: {area_min_m2: 14}}
+
+  living_room:
+    rules:
+      - {id: lounge.sofa, role: sofa, group: lounge, anchor: true, required: true, utility: 1.0,
+         count: [1, 1], types: [sofa.straight, sofa.corner, sofa.modular]}
+      - {id: lounge.coffee_table, role: coffee_table, group: lounge, required: false, utility: 0.55,
+         count: [0, 1]}
+      # Not tied to an activity: a living room has a TV unless the brief excludes it.
+      - {id: lounge.tv_stand, role: tv_stand, group: lounge, required: false, utility: 0.70,
+         count: [0, 1]}
+      - {id: lounge.armchair.small, role: armchair, group: lounge, required: false, utility: 0.35,
+         count: [0, 1], when: {area_min_m2: 16, area_max_m2: 24}}
+      - {id: lounge.armchair.large, role: armchair, group: lounge, required: false, utility: 0.35,
+         count: [0, 2], when: {area_min_m2: 24}}
+      - {id: storage.shelving, role: shelving, group: storage, required: false, utility: 0.30,
+         count: [0, 2], types: [shelving.open, cabinet.display], when: {area_min_m2: 12}}
+      - {id: work.desk, role: desk, group: work, anchor: true, required: false, utility: 0.6,
+         count: [1, 1], types: [desk.standard], when: {activities_any: [work]}}
+      - {id: work.office_chair, role: office_chair, group: work, required: false, utility: 0.4,
+         count: [1, 1], when: {activities_any: [work]}}
+
+  office:
+    rules:
+      - {id: work.desk.solo, role: desk, group: work, anchor: true, required: true, utility: 1.0,
+         count: [1, 1], types: [desk.standard], when: {occupants_max: 1}}
+      - {id: work.desk.team, role: desk, group: work, anchor: true, required: true, utility: 1.0,
+         count: [1, 2], types: [desk.standard], when: {occupants_min: 2}}
+      - {id: work.office_chair.solo, role: office_chair, group: work, required: true, utility: 1.0,
+         count: [1, 1], when: {occupants_max: 1}}
+      - {id: work.office_chair.team, role: office_chair, group: work, required: true, utility: 1.0,
+         count: [1, 2], when: {occupants_min: 2}}
+      - {id: storage.shelving, role: shelving, group: storage, required: false, utility: 0.50,
+         count: [0, 3], types: [shelving.open, cabinet.display]}
+      - {id: lounge.sofa, role: sofa, group: lounge, required: false, utility: 0.30,
+         count: [0, 1], types: [sofa.office, sofa.straight], when: {area_min_m2: 16}}
+      - {id: lounge.armchair, role: armchair, group: lounge, required: false, utility: 0.25,
+         count: [0, 1], when: {area_min_m2: 12}}
+      - {id: storage.dresser, role: dresser, group: storage, required: false, utility: 0.20,
+         count: [0, 1], when: {area_min_m2: 14}}
+
+# Slot definition for a role that brief.require asks for and the program did not
+# produce. The id is "<group>.<role>". brief.require makes the slot required.
+# Defaults of the children's types never appear: they list their types explicitly.
+defaults:
+  bed:          {group: sleep, anchor: true, required: true, utility: 1.0, count: [1, 1], types: [bed.single, bed.double]}
+  nightstand:   {group: sleep, required: false, utility: 0.35, count: [1, 2]}
+  wardrobe:     {group: storage, required: true, utility: 0.9, count: [1, 2], types: [wardrobe.hinged, wardrobe.sliding]}
+  sofa:         {group: lounge, anchor: true, required: true, utility: 1.0, count: [1, 1], types: [sofa.straight, sofa.corner, sofa.modular]}
+  armchair:     {group: lounge, required: false, utility: 0.30, count: [1, 1]}
+  coffee_table: {group: lounge, required: false, utility: 0.55, count: [1, 1]}
+  tv_stand:     {group: lounge, required: false, utility: 0.60, count: [1, 1]}
+  desk:         {group: work, anchor: true, required: true, utility: 0.8, count: [1, 1], types: [desk.standard]}
+  office_chair: {group: work, required: true, utility: 0.5, count: [1, 1]}
+  shelving:     {group: storage, required: false, utility: 0.30, count: [1, 1], types: [shelving.open, cabinet.display]}
+  dresser:      {group: storage, required: false, utility: 0.40, count: [1, 1]}

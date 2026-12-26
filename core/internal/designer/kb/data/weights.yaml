@@ -1,0 +1,13 @@
+# Objective weights per room purpose for the four term families of the solver
+# (system-design.md, section 9.5). Each row sums to 1.
+#   function    storage, access, circulation, group completeness
+#   comfort     distances and relations from relations.yaml
+#   design      alignment, symmetry, order of the layout
+#   style_value taste match against the brief and price value
+# PLACEHOLDERS: set by the team without data. They are to be tuned against the
+# evaluation set (system-design.md, section 14); do not cite them as findings.
+version: 1
+purposes:
+  bedroom:     {function: 0.35, comfort: 0.30, design: 0.15, style_value: 0.20}
+  living_room: {function: 0.25, comfort: 0.25, design: 0.25, style_value: 0.25}
+  office:      {function: 0.45, comfort: 0.30, design: 0.10, style_value: 0.15}

@@ -1,0 +1,180 @@
+{
+  "name": "living_l_shape",
+  "room": {
+    "polygon_mm": [
+      [
+        0,
+        0
+      ],
+      [
+        6000,
+        0
+      ],
+      [
+        6000,
+        2000
+      ],
+      [
+        3500,
+        2000
+      ],
+      [
+        3500,
+        4500
+      ],
+      [
+        0,
+        4500
+      ]
+    ],
+    "height_mm": 2700
+  },
+  "brief": {
+    "purpose": "living_room",
+    "occupants": 3,
+    "activities": [
+      "tv"
+    ],
+    "budget_kzt": 1000000
+  },
+  "slots": [
+    {
+      "id": "lounge.sofa",
+      "role": "sofa",
+      "group": "lounge",
+      "anchor": true,
+      "required": true,
+      "utility": 1,
+      "count_min": 1,
+      "count_max": 1,
+      "types": [
+        "sofa.straight",
+        "sofa.corner",
+        "sofa.modular"
+      ],
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "wall_center",
+            "away_from_door"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lounge.coffee_table",
+      "role": "coffee_table",
+      "group": "lounge",
+      "required": false,
+      "utility": 0.55,
+      "count_min": 0,
+      "count_max": 1,
+      "place": [
+        {
+          "kind": "front_of",
+          "ref_role": "sofa",
+          "gap_mm": [
+            350,
+            450
+          ],
+          "facing": "same"
+        }
+      ]
+    },
+    {
+      "id": "lounge.tv_stand",
+      "role": "tv_stand",
+      "group": "lounge",
+      "required": false,
+      "utility": 0.7,
+      "count_min": 0,
+      "count_max": 1,
+      "place": [
+        {
+          "kind": "opposite",
+          "ref_role": "sofa",
+          "gap_mm": [
+            0,
+            50
+          ]
+        },
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "wall_center"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lounge.armchair.small",
+      "role": "armchair",
+      "group": "lounge",
+      "required": false,
+      "utility": 0.35,
+      "count_min": 0,
+      "count_max": 1,
+      "place": [
+        {
+          "kind": "beside",
+          "ref_role": "sofa",
+          "sides": [
+            "left",
+            "right"
+          ],
+          "align": "front",
+          "gap_mm": [
+            300,
+            600
+          ]
+        },
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "corner",
+            "near_window"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storage.shelving",
+      "role": "shelving",
+      "group": "storage",
+      "required": false,
+      "utility": 0.3,
+      "count_min": 0,
+      "count_max": 2,
+      "types": [
+        "shelving.open",
+        "cabinet.display"
+      ],
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "corner",
+            "wall_center"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "mebel-1", "store": "mebel", "external_id": "1", "name": "Sofa Oslo",
+    "category": "sofas", "source_category": "Sofas", "type": "sofa.straight", "role": "sofa",
+    "dims_mm": [2200, 950, 850], "price_kzt": 450000, "color_name": "grey", "color_hex": "#808080",
+    "family_id": "mebel-oslo", "shape": {"kind": "rect"}, "bottom_mm": 0,
+    "image_urls": ["https://example.test/1.jpg"], "confidence": {"type": 0.9}
+  },
+  {
+    "id": "mebel-2", "store": "mebel", "external_id": "2", "name": "Corner Riga",
+    "category": "sofas", "source_category": "Corner sofas", "type": "sofa.corner", "role": "sofa",
+    "dims_mm": [2800, 1700, 850], "price_kzt": 900000, "family_id": "mebel-riga",
+    "shape": {"kind": "L", "rects_mm": [[-1400, -850, 1400, 0], [400, 0, 1400, 850]], "chaise": "either"},
+    "bottom_mm": 0, "flags": ["needs_review"]
+  },
+  {
+    "id": "mebel-3", "store": "mebel", "external_id": "3", "name": "Cushion",
+    "category": "decor", "source_category": "Decor", "type": "decor.other", "role": null,
+    "dims_mm": [400, 400, 100], "price_kzt": 5000, "family_id": "mebel-cushion",
+    "shape": {"kind": "rect"}, "bottom_mm": 0
+  }
+]

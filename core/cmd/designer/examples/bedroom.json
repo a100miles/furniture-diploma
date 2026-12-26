@@ -1,0 +1,17 @@
+{
+  "room": {
+    "polygon_mm": [[0, 0], [4200, 0], [4200, 3600], [0, 3600]],
+    "height_mm": 2700,
+    "openings": [
+      {"kind": "door", "wall": 3, "offset_mm": 700, "width_mm": 900, "opens": "in"},
+      {"kind": "window", "wall": 1, "offset_mm": 1800, "width_mm": 1400, "sill_mm": 850}
+    ]
+  },
+  "brief": {
+    "purpose": "bedroom",
+    "occupants": 2,
+    "activities": ["sleep", "work"],
+    "budget_kzt": 1200000
+  },
+  "k": 3
+}
