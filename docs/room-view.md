@@ -12,10 +12,28 @@ A single room and a whole apartment become the same description, `Building` ([`b
 |---|---|
 | Walls | 20 cm for a room, the thickness on the plan for an apartment, with closed corners |
 | Doors | Lining, stops, casings on both faces, a two-panel leaf standing ajar, hinges, handles, lock plates |
-| Windows | Frame set back in the wall, one to four sashes by width, transom above 1.25 m, handles, sill boards inside and outside, glass that only reflects |
+| Windows | Frame set back in the wall, one to four sashes by width, a transom in windows 1.5 m or taller, handles, sill boards inside and outside, glass that only reflects |
 | View | A landscape behind the glass that shifts as the view turns |
 
+**Interior walls** ([`walls.ts`](../frontend/app/services/walls.ts)) are 10 cm partitions along the width or the length of the room, with up to three doors each. The cutaway view always lowers them, because they would hide what is behind them.
+
 **Cutaway.** Every vertex knows which side of the room its wall is on. The vertex shader lowers the walls on the viewer's side, so turning the view rebuilds nothing. The cut shows in one flat colour, like a section on a drawing, and a window in a lowered wall leaves a blue strip.
+
+## Editing walls
+
+**Walls** in the toolbar lowers the walls and shows what can be taken hold of, in 3D and on the plan. The same change is possible in numbers under **Interior walls** in the room settings.
+
+| Action | Result |
+|---|---|
+| Drag an interior wall, or press the arrow keys | It moves on a 5 cm grid and takes its doors along |
+| Drag one of its ends | It gets longer or shorter. Ends stick to walls closer than 12 cm |
+| **+ Wall**, door, turn, delete | Up to 8 walls. A new one goes where it touches the fewest pieces |
+| Drag an outer wall | The room gets larger or smaller from that side. Everything else keeps its place |
+| Delete an outer wall | An open side, without the wall's doors and windows. **Put this wall back up** closes it |
+
+In an apartment the outer walls follow the floor plan. A wall to another room can be taken down, and then it is gone in both rooms.
+
+A wall cannot stand in a door's swing, within 30 cm of a window or on another wall. Pieces that end up in a wall are marked, and a dragged piece stops beside it. The layout solver, the checks in the Go core, the estimate and saved projects all know about interior walls. **Undo** and **Redo** (Ctrl+Z, Ctrl+Shift+Z) cover every change to the project, 80 steps back.
 
 ## Light
 

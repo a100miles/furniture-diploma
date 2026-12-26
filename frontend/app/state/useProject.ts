@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tr, trn } from "../i18n";
-import type { Door, PlacedItem, Placement, Room, Style } from "../../src/lib/types";
+import type { Door, PlacedItem, Placement, Room, Style, Wall } from "../../src/lib/types";
+import { footprint } from "../../src/lib/geometry";
 import type { Product } from "../services/catalog";
-import { conflicts as findConflicts, openingProblem, refit, type Window } from "../services/openings";
-import { plannerRoom, type Flat } from "../services/apartment";
+import { conflicts as findConflicts, openingProblem, refit, wallLength, type PlannerRoom, type Window } from "../services/openings";
+import { freeWall, WALL_LIMITS, wallsProblem, type InnerWall } from "../services/walls";
+import { focusable, plannerRoom, type Flat } from "../services/apartment";
+import { shared, withGaps } from "../services/structure";
 import { allItems, catalogFor, emptyProject, type Design, type Project } from "../services/projects";
 import { defaultLight } from "../features/room/windowLight";
 import { localProjects, SaveError, StaleProject, type SavedProject } from "../services/projectStore";
@@ -28,8 +31,10 @@ export function useProject(initial: SavedProject | null, error: string) {
   const [storageError, setStorageError] = useState("");
   const [resizeError, setResizeError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  // A whole-room snapshot also allows undoing a floor plan import.
-  const [beforeArrange, setBeforeArrange] = useState<Project | null>(null);
+  // Whole projects are cheap to keep: an edit replaces only the parts that it changes.
+  const [history, setHistory] = useState<{ past: Project[]; future: Project[] }>({ past: [], future: [] });
+  const gesture = useRef({ name: "", at: 0 });
+  const [canUndoArrangement, offerUndo] = useState(false);
   const { room, items, listings } = project;
   // Every product the room can show: the samples plus saved marketplace snapshots.
   const products = useMemo(() => catalogFor({ listings }), [listings]);
@@ -38,11 +43,29 @@ export function useProject(initial: SavedProject | null, error: string) {
   const total = useMemo(() => allItems(project).reduce((sum, i) => sum + products[i.item_id].price, 0), [items, project.apartment, products]);
   const conflicts = useMemo(() => findConflicts(room, items, products), [room, items, products]);
 
-  function update(changes: Partial<Project>) {
+  /** Steps with the same name that follow each other quickly, such as a drag, are undone together. */
+  function update(changes: Partial<Project>, name = "") {
+    const now = performance.now(), last = gesture.current;
+    const goesOn = name !== "" && last.name === name && now - last.at < 1200;
+    gesture.current = { name, at: now };
+    setHistory(({ past }) => ({ past: goesOn && past.length ? past : [...past.slice(-79), project], future: [] }));
     setProject(prev => ({ ...prev, ...changes }));
     setMessage("");
     setResizeError("");
-    setBeforeArrange(null);
+    offerUndo(false);
+  }
+
+  function travel(back: boolean) {
+    const { past, future } = history;
+    const next = back ? past[past.length - 1] : future[future.length - 1];
+    if (!next) return;
+    setHistory(back ? { past: past.slice(0, -1), future: [...future, project] } : { past: [...past, project], future: future.slice(0, -1) });
+    gesture.current.name = "";
+    // How the room is drawn is not part of the work on it.
+    setProject({ ...next, design: project.design });
+    setMessage("");
+    setResizeError("");
+    offerUndo(false);
   }
 
   function select(id: string | null) {
@@ -50,35 +73,36 @@ export function useProject(initial: SavedProject | null, error: string) {
     setMessage("");
   }
 
-  function resize(size: Room) {
+  /** Gives the room a new size. Returns why not, or "" when done. */
+  function resize(size: Room, shift?: { x: number; z: number }, name = "") {
+    const next = resized(size, shift);
+    if (typeof next === "string") setResizeError(next);
+    else update(next, name);
+    return typeof next === "string" ? next : "";
+  }
+
+  /** `shift` moves everything from the back left corner, for a new place of the back or left wall. */
+  function resized(size: Room, shift = { x: 0, z: 0 }): Pick<Project, "room" | "items"> | string {
     for (const visit of Object.values(project.apartment?.visited ?? {})) {
       if (visit.items.some(i => products[i.item_id].height > size.height) ||
           typeof refit(visit.room, { ...visit.room, height: size.height }) === "string") {
-        setResizeError(tr("This ceiling is too low for the furniture or windows in another room."));
-        return false;
+        return tr("This ceiling is too low for the furniture or windows in another room.");
       }
     }
-    const openings = refit(room, size);
-    if (typeof openings === "string") {
-      setResizeError(openings);
-      return false;
-    }
+    const openings = refit(room, size, shift);
+    if (typeof openings === "string") return openings;
     const next = { ...room, ...size, ...openings };
     const adjusted: PlacedItem[] = [];
     for (const item of items) {
-      const placed = position(item, next, item.x, item.z, item.rotation, products);
-      if (!placed) {
-        setResizeError(`${products[item.item_id].name} won’t fit. Enter a larger dimension or remove the piece first.`);
-        return false;
-      }
-      if (blocksDoor(placed, next, products)) {
-        setResizeError(tr("Move the furniture or door before resizing the room."));
-        return false;
+      const placed = position(item, next, item.x + shift.x, item.z + shift.z, item.rotation, products);
+      if (!placed) return tr("{name} won’t fit. Make the room larger or remove the piece first.", { name: tr(products[item.item_id].name) });
+      // A piece that is in the way already is marked, and does not hold up the walls.
+      if (blocksDoor(placed, next, products) && !blocksDoor(item, room, products)) {
+        return tr("Move the furniture or door before resizing the room.");
       }
       adjusted.push(placed);
     }
-    update({ room: next, items: adjusted });
-    return true;
+    return { room: next, items: adjusted };
   }
 
   /** Places pieces in order. A suggested spot is used only if it is still free; otherwise a free spot is found. */
@@ -148,8 +172,52 @@ export function useProject(initial: SavedProject | null, error: string) {
     if (items.some(item => blocksDoor(item, { ...room, doors }, products))) {
       return tr("Move furniture out of the door swing first.");
     }
+    if (wallsProblem({ ...room, doors, windows })) return tr("An interior wall is in the way.");
     update({ room: { ...room, doors, windows } });
     return "";
+  }
+
+  /** Replaces the interior walls. Returns why not, or "" when applied. Pieces in the way are marked. */
+  function setWalls(walls: InnerWall[], name = "") {
+    const problem = wallsProblem({ ...room, walls });
+    if (!problem) update({ room: { ...room, walls } }, name);
+    return problem;
+  }
+
+  /** Adds an interior wall across the room. Returns its id, or null when there is no place for one. */
+  function addWall() {
+    const walls = room.walls ?? [];
+    const wall = walls.length < WALL_LIMITS.count
+      ? freeWall(room, newUid(), items.map(i => footprint(products[i.item_id], i))) : null;
+    if (!wall || setWalls([...walls, wall])) {
+      setMessage(tr("There is no free place for another wall."));
+      return null;
+    }
+    return wall.id;
+  }
+
+  /**
+   * Takes an outer wall down with its doors and windows, or puts it back up. In an apartment only
+   * walls to other rooms can go, and those rooms then have the same gap.
+   */
+  function toggleWall(wall: Wall, gone: boolean) {
+    const { apartment } = project;
+    const target = apartment?.plan.rooms.find(r => r.id === apartment.focus);
+    if (apartment && target) {
+      const sides = shared(apartment.plan, target, wall);
+      if (!sides.length) return setMessage(tr("There is no room behind this wall, so it stays."));
+      const visited = { ...apartment.visited };
+      for (const { room: next, theirs } of sides) if (focusable(next)) {
+        const visit = visited[next.id] ?? { room: plannerRoom(next, room.height), items: [] };
+        visited[next.id] = { ...visit, room: withGaps(visit.room, next, [theirs], !gone) };
+      }
+      return update({ room: withGaps(room, target, sides.map(s => s.mine), !gone), apartment: { ...apartment, visited } });
+    }
+    const elsewhere = <T extends { wall: Wall }>(list: T[] = []) => list.filter(o => o.wall !== wall);
+    const length = wallLength(room, wall);
+    const next: PlannerRoom = { ...room, open: gone ? elsewhere(room.open) : [...elsewhere(room.open), { wall, offset: length / 2, width: length }],
+      ...(!gone && { doors: elsewhere(room.doors), windows: elsewhere(room.windows) }) };
+    update({ room: next });
   }
 
   /**
@@ -168,9 +236,8 @@ export function useProject(initial: SavedProject | null, error: string) {
       return false;
     }
     const next = result.items;
-    const previous = project;
     update({ items: next });
-    setBeforeArrange(previous);
+    offerUndo(true);
     setMessage(note || trn(next.length, "Arranged {n} piece.", "Arranged {n} pieces."));
     return true;
   }
@@ -181,7 +248,7 @@ export function useProject(initial: SavedProject | null, error: string) {
         plan.items.some(i => catalog[i.item_id].height > plan.room.height)) return false;
     update({ ...plan, design: plan.design ?? project.design, apartment: plan.apartment });
     setSelectedId(null);
-    setBeforeArrange(project);
+    offerUndo(true);
     setMessage(tr("Applied the new floor plan."));
     return true;
   }
@@ -190,10 +257,9 @@ export function useProject(initial: SavedProject | null, error: string) {
   function importApartment(plan: Flat, focus: string) {
     const target = plan.rooms.find(r => r.id === focus);
     if (!target) return false;
-    const previous = project;
     update({ room: plannerRoom(target, plan.height), items: [], apartment: { plan, focus, visited: {} } });
     setSelectedId(null);
-    setBeforeArrange(previous);
+    offerUndo(true);
     setMessage(tr("Recreated the apartment. Furnishing: {room}.", { room: tr(target.name).toLowerCase() }));
     return true;
   }
@@ -214,9 +280,7 @@ export function useProject(initial: SavedProject | null, error: string) {
   }
 
   function undoArrangement() {
-    if (!beforeArrange) return;
-    update({ ...beforeArrange, apartment: beforeArrange.apartment, design: project.design });
-    setSelectedId(null);
+    travel(true);
     setMessage(tr("Arrangement undone."));
   }
 
@@ -232,7 +296,7 @@ export function useProject(initial: SavedProject | null, error: string) {
     }
     const current = items.find(entry => entry.uid === item.uid);
     if (!current || (current.x === next.x && current.z === next.z && current.rotation === rotation)) return;
-    update({ items: items.map(entry => entry.uid === item.uid ? next : entry) });
+    update({ items: items.map(entry => entry.uid === item.uid ? next : entry) }, `move ${item.uid}`);
   }
 
   function remove() {
@@ -287,7 +351,9 @@ export function useProject(initial: SavedProject | null, error: string) {
   }
 
   return { project, entry, persist, renamed, storageError, products, selected, select, total, conflicts, message, resizeError, resize, add, addSet,
-    move, remove, setOpenings, importPlan, importApartment, focusRoom, applyArrangement, undoArrangement, canUndoArrangement: Boolean(beforeArrange),
+    move, remove, setOpenings, setWalls, addWall, toggleWall, importPlan, importApartment, focusRoom, applyArrangement, undoArrangement, canUndoArrangement,
+    undo: history.past.length ? () => travel(true) : undefined,
+    redo: history.future.length ? () => travel(false) : undefined,
     say: setMessage,
     isSaved: Boolean(entry && last.current.project === project),
     setDesign: (change: Partial<Design>) => setProject(prev => ({ ...prev, design: { ...prev.design!, ...change } })),

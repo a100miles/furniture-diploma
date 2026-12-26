@@ -44,6 +44,8 @@ export interface ApartmentState {
 
 export const SILL = .9;
 const round = (value: number) => Math.round(value * 1000) / 1000;
+/** A size as it is shown, to the centimetre. */
+export const cm = (value: number) => Math.round(value * 100) / 100;
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** Rooms smaller than the planner's 1 m minimum are shown but cannot be opened. */

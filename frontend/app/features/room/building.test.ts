@@ -56,6 +56,31 @@ describe("room as a building", () => {
   });
 });
 
+describe("interior walls as a building", () => {
+  const inside: PlannerRoom = { ...room, walls: [{ id: "w", along: "x", at: 2.5, from: 0, to: 3, doors: [{ offset: 1, width: .8 }] }] };
+
+  it("stand in the room with a real doorway, and are always low in the cutaway view", () => {
+    const plain = roomBuilding(room), b = roomBuilding(inside);
+    expect(solidAt(b, 2, 1, 2.5)).toBe(1);
+    expect(solidAt(b, 1, 1, 2.5)).toBe(0);
+    expect(solidAt(b, 1, DOOR_HEIGHT + .1, 2.5)).toBe(1);
+    expect(volume(b) - volume(plain)).toBeCloseTo((3 * 2.7 - .8 * DOOR_HEIGHT) * .1);
+    expect(b.solids.slice(plain.solids.length).every(s => s.facing[0] === 0 && s.facing[1] === 0)).toBe(true);
+    expect(b.doors[2]).toMatchObject({ x: 1, z: 2.55, depth: .1, rotation: 0 });
+    // Skirting on both faces, not across the doorway.
+    const strips = b.skirting.slice(plain.skirting.length);
+    expect(strips.reduce((sum, s) => sum + s.x1 - s.x0, 0)).toBeCloseTo(2 * 2.2);
+  });
+
+  it("are drawn in every room of an apartment, where that room is", () => {
+    const [living, bedroom] = flat.rooms, height = flat.height;
+    const wall = { id: "w", along: "x" as const, at: 4, from: 0, to: 2, doors: [] };
+    const visited = { room2: { room: { ...plannerRoom(bedroom, height), walls: [wall] }, items: [] } };
+    const b = apartmentBuilding({ plan: flat, focus: "room1", visited }, plannerRoom(living, height));
+    expect(solidAt(b, bedroom.x - living.x + 1, 1, bedroom.z - living.z + 4)).toBe(1);
+  });
+});
+
 describe("apartment as a building", () => {
   const target = flat.rooms[0], inner = plannerRoom(target, flat.height);
   const b = apartmentBuilding({ plan: flat, focus: target.id, visited: {} }, inner);

@@ -1,7 +1,7 @@
 import { Html } from "@react-three/drei/web/Html";
 import { memo } from "react";
 import type { Style } from "../../../src/lib/types";
-import { focusable, type ApartmentState } from "../../services/apartment";
+import { cm, focusable, type ApartmentState } from "../../services/apartment";
 import type { Editor } from "../../state/useProject";
 import { useI18n } from "../../i18n";
 import { Furniture } from "./Furniture";
@@ -25,7 +25,7 @@ export const Neighbours = memo(function Neighbours({ apartment, products, style,
         <button className="flat-label" disabled={!focusable(room)}
           title={focusable(room) ? t("Furnish: {room}", { room: t(room.name).toLowerCase() }) : t("Too small to furnish")}
           onClick={() => open(room.id)}>
-          {t(room.name)}<small>{t("{w} × {l} m", { w: room.width, l: room.length })}</small>
+          {t(room.name)}<small>{t("{w} × {l} m", { w: cm(room.width), l: cm(room.length) })}</small>
         </button>
       </Html>}
     </group>)}

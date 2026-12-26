@@ -5,6 +5,7 @@ import { MeshBasicMaterial, NeutralToneMapping, OrthographicCamera, Scene as Ove
 import type { PlacedItem } from "../../../src/lib/types";
 import type { PlannerRoom } from "../../services/openings";
 import type { Editor } from "../../state/useProject";
+import type { Grip, Walls } from "../../state/useWalls";
 import type { Frame } from "./navigation";
 import { apartmentBuilding, roomBuilding, type Building } from "./building";
 import { BuildingModel } from "./BuildingModel";
@@ -15,6 +16,7 @@ import { estimate } from "./materials";
 import { Neighbours } from "./Neighbours";
 import { StageView, useStage } from "./Stage";
 import { contactShadow } from "./textures";
+import { WallGrips } from "./WallGrips";
 import type { LightAngles, Point } from "./windowLight";
 
 /** What the camera frames: the room, or the whole apartment around it. x and z are its top-left corner. */
@@ -56,7 +58,7 @@ function contact() {
 }
 
 const Piece = memo(function Piece({ item, product, style, selected, invalid, models, onFail, pick }: {
-  pick: (item: PlacedItem) => void;
+  pick: (item: PlacedItem) => boolean;
   item: PlacedItem; product: Editor["products"][string]; style: Editor["project"]["style"];
   selected: boolean; invalid: boolean; models: GenericIndex; onFail: (asset: string) => void;
 }) {
@@ -66,7 +68,7 @@ const Piece = memo(function Piece({ item, product, style, selected, invalid, mod
   return (
     <group position={[item.x, 0, item.z]} rotation-y={-item.rotation * Math.PI / 180}>
       <mesh visible={false} position-y={product.height / 2}
-        onPointerDown={event => { event.stopPropagation(); pick(item); }}>
+        onPointerDown={event => { if (pick(item)) event.stopPropagation(); }}>
         <boxGeometry args={[product.width, product.height, product.depth]} />
       </mesh>
       <Furniture product={product} models={models} style={style} onFail={onFail} />
@@ -126,8 +128,9 @@ function HoldIndex() {
   return null;
 }
 
-export default function Scene({ editor, frame, pick, models = {}, detailed, onFail = () => {}, onDrawn, watercolor, angles, view, mode, labels, isolate }: {
-  view: View; pick: (item: PlacedItem) => void; mode: WallMode; labels: boolean; isolate: boolean;
+export default function Scene({ editor, walls, frame, pick, grab, onOver, models = {}, detailed, onFail = () => {}, onDrawn, watercolor, angles, view, mode, labels, isolate }: {
+  view: View; pick: (item: PlacedItem) => boolean; mode: WallMode; labels: boolean; isolate: boolean;
+  walls: Walls; grab: (grip: Grip) => void; onOver: (on: boolean) => void;
   editor: Editor; frame: Frame; models?: GenericIndex; detailed: boolean; onFail?: (asset: string) => void;
   onDrawn: () => void; watercolor: boolean; angles: LightAngles;
 }) {
@@ -153,9 +156,10 @@ export default function Scene({ editor, frame, pick, models = {}, detailed, onFa
         <FitCamera room={bounds} frame={frame} view={view} />
         <Light building={building} room={room} angles={angles} />
         <Outlines editor={editor} overlay={overlay} />
+        {walls.editing && <WallGrips room={room} walls={walls} grab={grab} overlay={overlay} onOver={onOver} />}
         {detailed && <HoldIndex />}
         <Ground building={building} />
-        <BuildingModel building={building} angle={view.azimuth} mode={mode} />
+        <BuildingModel building={building} angle={view.azimuth} mode={walls.editing ? "low" : mode} />
         {apartment && <Neighbours apartment={apartment} products={products} style={style} models={models}
           onFail={onFail} labels={labels} open={openRoom} />}
         {items.map((item, i) => <Piece key={item.uid} pick={selectPiece} item={item} product={products[item.item_id]}

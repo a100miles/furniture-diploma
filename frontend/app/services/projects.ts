@@ -4,6 +4,7 @@ import { focusable, validFlat, type ApartmentState } from "./apartment";
 import { products, type Product } from "./catalog";
 import { checkListing, listingProduct, type Listing } from "./listing";
 import { LIMITS, WALLS, defaultWindow, openingProblem, wallLength, type PlannerRoom, type Window } from "./openings";
+import { wallsProblem } from "./walls";
 
 const has = (record: object, key: string) => Object.prototype.hasOwnProperty.call(record, key);
 
@@ -84,12 +85,19 @@ export function readProject(json: string): Project {
 }
 
 function validRoom(room: PlannerRoom) {
-  return Boolean(room) && [room.width, room.length, room.height].every(validDimension) && validOpenings(room) &&
+  return Boolean(room) && [room.width, room.length, room.height].every(validDimension) && validOpenings(room) && validWalls(room) &&
     (room.open === undefined || (Array.isArray(room.open) && room.open.length <= 32 &&
       room.open.every((o, i) => o && WALLS.includes(o.wall) && [o.offset, o.width].every(Number.isFinite) &&
         o.width > 0 && o.offset >= o.width / 2 - 1e-6 && o.offset + o.width / 2 <= wallLength(room, o.wall) + 1e-6 &&
         ![...room.doors, ...(room.windows ?? []), ...room.open!.slice(0, i)].some(b => b.wall === o.wall &&
           Math.abs(o.offset - b.offset) < (o.width + b.width) / 2 - 1e-6))));
+}
+
+function validWalls(room: PlannerRoom) {
+  const walls: unknown = room.walls ?? [];
+  return Array.isArray(walls) && walls.every(w => w && typeof w.id === "string" && w.id && (w.along === "x" || w.along === "z") &&
+    Array.isArray(w.doors) && w.doors.every((d: unknown) => d && typeof d === "object")) &&
+    new Set(walls.map(w => w.id)).size === walls.length && !wallsProblem(room);
 }
 
 function validItems(items: PlacedItem[], known: Record<string, Product>) {

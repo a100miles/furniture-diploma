@@ -1,6 +1,6 @@
 import type { Wall } from "../../src/lib/types";
-import { plannerRoom, subtract, type ApartmentState, type Box, type FlatRoom } from "./apartment";
-import { edgeSpan, type PlannerRoom, type Span, type Window } from "./openings";
+import { plannerRoom, subtract, type ApartmentState, type Box, type Flat, type FlatRoom } from "./apartment";
+import { edgeSpan, WALLS, type PlannerRoom, type Span, type Window } from "./openings";
 
 type Aperture = Box & { kind: "door" | "window"; sill?: number; height?: number };
 
@@ -33,6 +33,61 @@ function same(a: Span & Partial<Window>, b: Span & Partial<Window>) {
   return a.wall === b.wall && a.offset === b.offset && a.width === b.width && a.sill === b.sill && a.height === b.height;
 }
 
+/** Stretches of wall taken down since the plan was drawn: open edges that the plan does not have. */
+export function removed(target: FlatRoom, current: PlannerRoom) {
+  const drawn = plannerRoom(target, current.height).open ?? [];
+  return (current.open ?? []).filter(o => !drawn.some(d => d.wall === o.wall &&
+    Math.abs(d.offset - o.offset) < 1e-6 && Math.abs(d.width - o.width) < 1e-6));
+}
+
+const OPPOSITE: Record<Wall, Wall> = { back: "front", front: "back", left: "right", right: "left" };
+
+/** Where a wall of one room has another room behind it: each stretch as both rooms measure it. */
+export function shared(plan: Flat, target: FlatRoom, wall: Wall): { mine: Span; room: FlatRoom; theirs: Span }[] {
+  const level = wall === "back" || wall === "front";
+  const start = level ? target.x : target.z, end = start + (level ? target.width : target.length);
+  return plan.rooms.flatMap(room => {
+    if (room.id === target.id) return [];
+    const depth = { back: target.z - room.z - room.length, front: room.z - target.z - target.length,
+      left: target.x - room.x - room.width, right: room.x - target.x - target.width }[wall];
+    const from = level ? room.x : room.z;
+    const a = Math.max(start, from), b = Math.min(end, from + (level ? room.width : room.length));
+    // Farther apart than any wall is thick, or only touching at a corner.
+    if (depth < -.05 || depth > .5 || b - a < .3) return [];
+    const span = (side: Wall, origin: number) => ({ wall: side, offset: (a + b) / 2 - origin, width: b - a });
+    return [{ mine: span(wall, start), room, theirs: span(OPPOSITE[wall], from) }];
+  });
+}
+
+type Stretch = [number, number];
+const stretch = (o: Span): Stretch => [o.offset - o.width / 2, o.offset + o.width / 2];
+
+/** The room with these stretches of its walls taken down, or put back as the plan has them. */
+export function withGaps(room: PlannerRoom, target: FlatRoom, gaps: Span[], down: boolean): PlannerRoom {
+  const drawn = plannerRoom(target, room.height).open ?? [];
+  const open = WALLS.flatMap(wall => {
+    const on = (list: Span[] = []) => list.filter(o => o.wall === wall);
+    const cuts = on(gaps).map(stretch);
+    if (!cuts.length) return on(room.open);
+    let parts = on(room.open).map(stretch);
+    if (down) parts.push(...cuts);
+    else {
+      for (const [a, b] of cuts) parts = parts.flatMap(([c, d]): Stretch[] => [[c, Math.min(d, a)], [Math.max(c, b), d]]);
+      parts.push(...on(drawn).map(stretch));
+    }
+    const joined: Stretch[] = [];
+    for (const [a, b] of parts.filter(([a, b]) => b - a > .02).sort((p, q) => p[0] - q[0])) {
+      const last = joined[joined.length - 1];
+      if (last && a <= last[1] + 1e-6) last[1] = Math.max(last[1], b);
+      else joined.push([a, b]);
+    }
+    return joined.map(([a, b]) => ({ wall, offset: (a + b) / 2, width: b - a }));
+  });
+  if (!down) return { ...room, open };
+  const stands = (o: Span) => !gaps.some(g => g.wall === o.wall && Math.abs(g.offset - o.offset) < (g.width + o.width) / 2 - 1e-6);
+  return { ...room, open, doors: room.doors.filter(stands), windows: room.windows?.filter(stands) };
+}
+
 /** One set of walls for the entire apartment, in both 2D and 3D. Preserve unsplit
  * partitions and the original opening depths unless a user edits an opening. */
 export function structure(apartment: ApartmentState, room: PlannerRoom) {
@@ -55,6 +110,15 @@ export function structure(apartment: ApartmentState, room: PlannerRoom) {
       if (previous.some(n => n.kind === kind && same(n.o, o))) continue;
       const box = project(o, target, walls);
       openings.push({ ...box, kind, ...(kind === "window" ? { sill: o.sill, height: o.height } : {}) });
+    }
+  }
+  for (const target of plan.rooms) {
+    const current = target.id === focus ? room : visited[target.id]?.room;
+    if (!current) continue;
+    for (const o of removed(target, current)) {
+      const gap = project(o, target, [...walls, ...openings]);
+      walls = walls.flatMap(b => subtract(b, gap));
+      for (let i = openings.length - 1; i >= 0; i--) if (subtract(openings[i], gap)[0] !== openings[i]) openings.splice(i, 1);
     }
   }
   for (const o of openings) walls = walls.flatMap(b => subtract(b, o));

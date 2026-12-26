@@ -232,11 +232,17 @@
 .openings-editor ul { display: grid; gap: 18px; padding: 0; margin: 0; list-style: none; }
 .openings-editor li { display: grid; gap: 8px; }
 .opening-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.opening-head.inner { grid-template-columns: minmax(0, 1fr) auto auto; gap: 0; }
 .opening-head strong { font-weight: 560; font-size: .9375rem; }
 .opening-head select { height: 36px; }
 .opening-head .icon-button { color: var(--muted); }
 .opening-head .icon-button:hover { color: var(--warning); }
 .opening-size { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.opening-size.thirds { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.inner-door { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: end; }
+.inner-door .icon-button { height: 42px; color: var(--muted); }
+.inner-door .icon-button:hover { color: var(--warning); }
+.add-door { display: flex; align-items: center; gap: 5px; justify-self: start; min-height: 32px; font-size: .84375rem; color: var(--accent); }
 .opening-actions { display: flex; gap: 8px; margin-top: 14px; }
 .opening-actions button {
   flex: 1;
@@ -251,6 +257,7 @@
   color: var(--accent);
 }
 .opening-actions button:not(:disabled):hover { background: var(--ivory); }
+.opening-actions button[aria-pressed=true] { background: var(--accent); color: white; }
 .openings-editor .hint { margin-top: 12px; font-size: .78125rem; color: var(--muted); }
 
 .assistant-actions, .assistant-tabs, .assistant-tabs button, .search-options { display: flex; align-items: center; }

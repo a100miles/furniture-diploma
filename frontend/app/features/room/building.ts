@@ -3,6 +3,7 @@ import type { ApartmentState, Box } from "../../services/apartment";
 import { defaultFloor, type Floor } from "../../services/floors";
 import { DOOR_HEIGHT, wallLength, wallPieces, WALLS, type PlannerRoom, type Span } from "../../services/openings";
 import { apertureFrame, skirting, structure } from "../../services/structure";
+import { THICKNESS, wallRect, wallSolids, type InnerWall } from "../../services/walls";
 
 /** Outer walls of a single room, in metres. Apartments keep the thickness on their plan. */
 export const OUTER = .2;
@@ -35,7 +36,7 @@ const facings: Record<Wall, Facing> = { back: [0, -1], front: [0, 1], left: [-1,
 const turns: Record<Wall, number> = { back: 0, front: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 };
 
 /** A stretch of an outer wall as a box on the plan, reaching from `near` to `far` outside the room. */
-function along(room: PlannerRoom, wall: Wall, from: number, to: number, near = 0, far = OUTER): Box {
+export function along(room: PlannerRoom, wall: Wall, from: number, to: number, near = 0, far = OUTER): Box {
   switch (wall) {
     case "back": return { x0: from, x1: to, z0: -far, z1: -near };
     case "front": return { x0: from, x1: to, z0: room.length + near, z1: room.length + far };
@@ -49,6 +50,32 @@ const ends = (o: Span) => [o.offset - o.width / 2, o.offset + o.width / 2] as co
 function spot(room: PlannerRoom, o: Span): Spot {
   const at = { back: [o.offset, 0], front: [o.offset, room.length], left: [0, o.offset], right: [room.width, o.offset] }[o.wall];
   return { x: at[0], z: at[1], rotation: turns[o.wall], width: o.width, depth: OUTER, facing: facings[o.wall] };
+}
+
+/** Interior walls with their doors, moved by x and z. The cutaway view keeps them low. */
+function partitions(room: PlannerRoom, x = 0, z = 0): Pick<Building, "solids" | "doors" | "skirting"> {
+  const out: Pick<Building, "solids" | "doors" | "skirting"> = { solids: [], doors: [], skirting: [] };
+  const { height } = room, facing: Facing = [0, 0], lintel = Math.min(DOOR_HEIGHT, height - .05), d = SKIRTING.depth;
+  const move = (b: Box) => ({ x0: b.x0 + x, x1: b.x1 + x, z0: b.z0 + z, z1: b.z1 + z });
+  for (const w of room.walls ?? []) {
+    for (const b of wallSolids(w).map(move)) {
+      out.solids.push({ ...b, y0: 0, y1: height, facing });
+      if (w.along === "x") out.skirting.push({ ...b, z0: b.z0 - d, z1: b.z0 }, { ...b, z0: b.z1, z1: b.z1 + d });
+      else out.skirting.push({ ...b, x0: b.x0 - d, x1: b.x0 }, { ...b, x0: b.x1, x1: b.x1 + d });
+    }
+    for (const door of w.doors) out.doors.push(innerDoor(w, door, x, z, lintel));
+    for (const { offset, width } of w.doors) {
+      const b = move(wallRect({ ...w, from: offset - width / 2, to: offset + width / 2 }));
+      out.solids.push({ ...b, y0: lintel, y1: height, facing });
+    }
+  }
+  return out;
+}
+
+function innerDoor(w: InnerWall, { offset, width }: InnerWall["doors"][number], x: number, z: number, height: number): DoorSpot {
+  const face = w.at + THICKNESS / 2;
+  return { x: x + (w.along === "x" ? offset : face), z: z + (w.along === "x" ? face : offset),
+    rotation: w.along === "x" ? 0 : Math.PI / 2, width, depth: THICKNESS, facing: [0, 0], height, angle: 24 };
 }
 
 /** One room standing alone, with walls outside its floor. */
@@ -85,11 +112,11 @@ export function roomBuilding(room: PlannerRoom): Building {
         facing: [a ? facings[side][0] : 0, b ? facings[end][1] : 0] });
     }
   }
-  const floor = defaultFloor();
+  const floor = defaultFloor(), inside = partitions(room);
   return {
-    height, solids, skirting: strips,
+    height, solids: [...solids, ...inside.solids], skirting: [...strips, ...inside.skirting],
     slab: { x0: -OUTER, z0: -OUTER, x1: width + OUTER, z1: length + OUTER },
-    doors: room.doors.map(o => ({ ...spot(room, o), height: lintel, angle: 24 })),
+    doors: [...room.doors.map(o => ({ ...spot(room, o), height: lintel, angle: 24 })), ...inside.doors],
     windows: windows.map(o => ({ ...spot(room, o), sill: o.sill, height: o.height })),
     // The floor runs on through doorways and open sides, under the wall that is missing there.
     floors: [{ x0: 0, z0: 0, x1: width, z1: length, y: 0, floor },
@@ -133,6 +160,14 @@ export function apartmentBuilding(apartment: ApartmentState, room: PlannerRoom):
         Math.abs((side === "back" || side === "front" ? place.x : place.z) - d.offset) < .15);
       out.doors.push({ ...place, height: top, angle: mine ? 24 : 0 });
     } else out.windows.push({ ...place, sill, height: top - sill });
+  }
+  for (const r of plan.rooms) {
+    const own = r.id === focus ? room : apartment.visited[r.id] && { ...apartment.visited[r.id].room, height };
+    if (!own) continue;
+    const inside = partitions(own, r.x - target.x, r.z - target.z);
+    out.solids.push(...inside.solids);
+    out.doors.push(...inside.doors);
+    out.skirting.push(...inside.skirting);
   }
   return out;
 }

@@ -7,7 +7,7 @@ import { Icon, IconButton } from "../ui/Icon";
 import { useI18n } from "../i18n";
 
 /** A metre value that is applied when the field loses focus. */
-function Metres({ name, owner, value, commit }: {
+export function Metres({ name, owner, value, commit }: {
   name: string; owner: string; value: number; commit: (n: number) => void;
 }) {
   const { t } = useI18n();

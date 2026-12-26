@@ -262,7 +262,7 @@ Base URL: `http://127.0.0.1:8080`, the Go core. It answers `POST /v1/layout` its
 }
 ```
 
-`budget` is the planner's total room budget. `existing` lists every placed piece with its real size and price. `previous_query` carries the original request when the user answers a clarifying question. Doors use `{wall, offset, width}`. Windows add `sill` (metres above the floor) and `clearance`, the depth that must stay free of pieces taller than the sill.
+`budget` is the planner's total room budget. `existing` lists every placed piece with its real size and price. `previous_query` carries the original request when the user answers a clarifying question. Doors use `{wall, offset, width}`. Windows add `sill` (metres above the floor) and `clearance`, the depth that must stay free of pieces taller than the sill. Interior walls are optional: `walls` lists `{along: "x" or "z", at, from, to, doors: [{offset, width}]}`, where `at` is the middle of a 0.1 m partition. The solver treats them like any other wall: pieces stand against both faces, keep their doorways free, and a sofa and its table are not split by one. Whole-room designs assume one open floor, so in a room divided by walls the service asks which pieces are needed instead.
 
 Response (shortened from a live run):
 
@@ -327,13 +327,14 @@ Request: `{"room": {...}, "existing": [...], "product_ids": ["mebel_kz:296368"],
 | `app/services/projects.ts` | Saves real-product snapshots with the project. Old saves still load |
 | `app/features/room/generic.ts` | Index of installed generic models, scaling to catalogue size, Simple/ABO preference |
 | `app/services/openings.ts`, `app/features/Openings.tsx` | Doors and windows: validation, resize refit, window rule, wall holes, editor |
+| `app/services/walls.ts`, `app/state/useWalls.ts`, `app/features/InnerWalls.tsx` | Interior walls: rules, dragging, editor in numbers ([how it works](room-view.md#editing-walls)) |
 | `app/state/useCatalog.ts`, `app/features/CatalogDiscovery.tsx` | Catalogue mode: `/v1/catalog` per category, room-fit filter, details and add |
 
 **Modes.** In development the planner starts in **Find furniture → Catalogue**. E5 searches the selected snapshot without Qwen. **AI search** takes natural-language requests, supports clarifications and refinements, and includes other rooms in the remaining budget. The service checks inferred finishes against terms in the request and its follow-up. The store menu lists indexed catalogues. **Demo** uses sample products and keyword search.
 
 **Doors and windows.** Room settings list every door and window: wall, centre (from the left wall, or from the back wall on side walls), width, and for windows sill and height. **+ Door** and **+ Window** add one at the first free place. Each change is checked (0.6–1.6 m doors, 0.4–4 m windows, inside the wall, between floor and ceiling, no overlap) and refused with a message otherwise. Resizing the room keeps openings on their walls. In the 3D view every opening is a real hole with a window or a door in it ([how the room is built](room-view.md)). The floor plan shows windows in the wall line and doors with their swing. The planner's checks and every request to the service use the same door squares and window rule. Saves from before this change get the window the planner always drew, on the left wall.
 
-**Arrange.** With the service configured, **Arrange** sends every piece in the room as `pieces` to `/v1/layout`, including demo samples. The result is applied only if every piece was placed and the planner's own checks pass; otherwise nothing moves and the message names the pieces that do not fit. **Undo** restores the previous positions until the next edit.
+**Arrange.** With the service configured, **Arrange** sends every piece in the room as `pieces` to `/v1/layout`, including demo samples. The result is applied only if every piece was placed and the planner's own checks pass; otherwise nothing moves and the message names the pieces that do not fit. **Undo** restores the previous positions.
 
 **Stale requests.** Each search aborts the previous one, and only the newest response updates the panel. Changing room size, budget, style or category clears results. Adding or moving pieces keeps them. A suggested spot is used only if it is still free (`fitsAt`); otherwise the piece goes to the nearest free spot and the planner says so. **Add set to room** is disabled once the room changes after the response.
 

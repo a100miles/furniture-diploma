@@ -21,10 +21,13 @@ export function surfaces(room: PlannerRoom) {
   const doors = room.doors.reduce((n, o) => n + o.width, 0);
   const gaps = (room.open ?? []).reduce((n, o) => n + o.width, 0);
   const windows = (room.windows ?? []).reduce((n, o) => n + o.width * o.height, 0);
+  // Interior walls are painted and get skirting on both sides.
+  const inner = 2 * (room.walls ?? []).reduce((n, w) => n + w.to - w.from, 0);
+  const passages = 2 * (room.walls ?? []).reduce((n, w) => n + w.doors.reduce((m, d) => m + d.width, 0), 0);
   return {
     floor: room.width * room.length,
-    walls: Math.max(0, (perimeter - gaps) * room.height - doors * Math.min(DOOR_HEIGHT, room.height) - windows),
-    skirting: Math.max(0, perimeter - gaps - doors),
+    walls: Math.max(0, (perimeter - gaps + inner) * room.height - (doors + passages) * Math.min(DOOR_HEIGHT, room.height) - windows),
+    skirting: Math.max(0, perimeter - gaps - doors + inner - passages),
   };
 }
 

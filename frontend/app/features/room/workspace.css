@@ -22,10 +22,11 @@
 .tools { padding: 16px 18px 4px; gap: 9px; z-index: 10; }
 .tool-label { height: 44px; padding: 0 13px; gap: 7px; font-weight: 540; font-size: .875rem; }
 .browse { margin-left: auto; }
-.modes, .camera-controls, .selection { padding: 3px; gap: 2px; }
+.history { display: flex; }
+.modes, .camera-controls, .selection, .history { padding: 3px; gap: 2px; }
 .modes button { min-width: 44px; height: 38px; border-radius: 12px; font-weight: 550; }
-.tool-label:hover, .view-menu > button[aria-expanded=true] { background: var(--wash); }
-.planner .camera-controls button[aria-pressed=true] { background: var(--accent); color: white; }
+.tool-label:not(:disabled):hover, .view-menu > button[aria-expanded=true] { background: var(--wash); }
+.planner :is(.camera-controls button, .tool-label)[aria-pressed=true] { background: var(--accent); color: white; }
 /* Segmented control: one thumb slides under the chosen view, like iOS. */
 .modes { position: relative; display: grid; grid-template-columns: 1fr 1fr; }
 .modes::before {
@@ -119,6 +120,7 @@
 .model-credit a { text-decoration: underline; text-underline-offset: 3px; }
 .stage { flex: 1; min-height: 0; position: relative; }
 .viewport { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.viewport[data-over=true] { cursor: move; }
 .viewport:active, .viewport[data-hand=true] .footprint { cursor: grabbing; }
 /* Over the empty canvas until the first picture of the room is ready. */
 .viewport > .painting { position: absolute; inset: 0; pointer-events: none; }
@@ -152,7 +154,8 @@
   text-overflow: ellipsis;
   font-size: .84375rem;
 }
-.selection button:nth-last-child(2):hover { color: var(--warning); background: #ffeeeb; }
+.selection .tool-label { height: 38px; padding: 0 10px; gap: 5px; border-radius: 10px; }
+.selection .icon-button[aria-label*="(Delete)"]:hover { color: var(--warning); }
 @container editor (max-width: 690px) {
   .tools { padding: 10px 12px 4px; gap: 6px; }
   .view-options { top: 62px; left: 12px; }
@@ -216,6 +219,20 @@
 .footprint i[data-angle="270"] { left: auto; right: 3px; }
 .openings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .openings line, .openings path { fill: none; vector-effect: non-scaling-stroke; }
+.inner-wall rect { fill: #364e60; }
+/* While walls are edited, furniture is only there to look at. */
+.floor[data-walls=true] .footprint { pointer-events: none; opacity: .45; }
+.wall-grips { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; z-index: 2; touch-action: none; }
+.wall-grips .reach { fill: transparent; }
+.wall-grips .shape { fill: #15608c22; stroke: #15608c; stroke-width: 1px; vector-effect: non-scaling-stroke; transition: fill 120ms; }
+.wall-grips g { cursor: move; }
+.wall-grips g:hover > .shape { fill: #15608c66; }
+.wall-grips g[data-selected=true] > .shape { fill: #15608c55; stroke-width: 2.5px; }
+.wall-grips g[data-down=true] > .shape { fill: none; stroke-dasharray: 5 4; }
+.wall-grips .ghost { fill: #15608c44; stroke: #15608c; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.wall-grips path { stroke-linecap: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.wall-grips .rim { stroke: white; stroke-width: 19px; }
+.wall-grips .dot { stroke: #15608c; stroke-width: 13px; }
 .openings .gap { stroke: #fffefb; stroke-width: 10px; }
 .openings .pane { stroke: #8fb8cb; stroke-width: 4px; }
 .openings .leaf { stroke: #364e60; stroke-width: 2px; }

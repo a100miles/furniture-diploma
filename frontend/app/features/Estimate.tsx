@@ -76,6 +76,7 @@ export function Estimate({ editor }: { editor: Editor }) {
       </details>
       <h3 className="estimate-total">{t("Including furniture")} <span>{money(amount.total)}</span></h3>
       <p className="note">{t("Based on prices viewed 22 Dec 2026. Labour starts at the listed rates for prepared surfaces. Confirm prices and measurements with a contractor.")}</p>
+      {editor.project.room.walls?.length ? <p className="note">{t("Interior walls are painted on both sides here. Building them is not included.")}</p> : null}
       <details className="assumptions">
         <summary>{t("How quantities are calculated")}</summary>
         <p>{t("Wall area excludes doors, windows and open edges. Paint covers walls and ceilings in two coats at 140 g/m² per coat. Laminate includes 10% extra, rounded to full 2.131 m² packs.")}</p>
