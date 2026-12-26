@@ -1,0 +1,45 @@
+{
+  "name": "h6_06_both_doors_reach",
+  "why": "Same room and desk as h6_05 without the cabinets: both doors reach the access zone z 600..1200.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [3000, 0], [3000, 4000], [0, 4000]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 2,
+          "offset_mm": 1500,
+          "width_mm": 900,
+          "opens": "out"
+        },
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 500,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "desk",
+        "role": "desk",
+        "dims_mm": [1200, 600, 750],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 300,
+          "rot_deg": 0
+        },
+        "access": [
+          {
+            "side": "front",
+            "depth_mm": 600
+          }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}

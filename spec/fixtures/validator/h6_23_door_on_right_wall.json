@@ -1,0 +1,38 @@
+{
+  "name": "h6_23_door_on_right_wall",
+  "why": "Room 3000 x 4000. Wall 1 runs from (3000, 0) to (3000, 4000), inward normal -x. Door at offset 2000 (z = 2000), width 900, opens out: seed rectangle z 1500..2500, x 2350..3000. Bed x 700..2300, z 0..2000, front access z 2000..2600. All free: reachable.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [3000, 0], [3000, 4000], [0, 4000]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 1,
+          "offset_mm": 2000,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "access": [
+          {
+            "side": "front",
+            "depth_mm": 600
+          }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}

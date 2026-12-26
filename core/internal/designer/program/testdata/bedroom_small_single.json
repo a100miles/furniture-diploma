@@ -1,0 +1,110 @@
+{
+  "name": "bedroom_small_single",
+  "room": {
+    "polygon_mm": [
+      [
+        0,
+        0
+      ],
+      [
+        3000,
+        0
+      ],
+      [
+        3000,
+        3000
+      ],
+      [
+        0,
+        3000
+      ]
+    ],
+    "height_mm": 2700
+  },
+  "brief": {
+    "purpose": "bedroom",
+    "occupants": 1,
+    "activities": [
+      "sleep"
+    ],
+    "budget_kzt": 1000000
+  },
+  "slots": [
+    {
+      "id": "sleep.bed.solo",
+      "role": "bed",
+      "group": "sleep",
+      "anchor": true,
+      "required": true,
+      "utility": 1,
+      "count_min": 1,
+      "count_max": 1,
+      "types": [
+        "bed.single",
+        "bed.double"
+      ],
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "wall_center",
+            "away_from_door"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sleep.nightstand.solo",
+      "role": "nightstand",
+      "group": "sleep",
+      "required": false,
+      "utility": 0.3,
+      "count_min": 0,
+      "count_max": 1,
+      "place": [
+        {
+          "kind": "beside",
+          "ref_role": "bed",
+          "sides": [
+            "left",
+            "right"
+          ],
+          "align": "back",
+          "gap_mm": [
+            0,
+            50
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storage.wardrobe",
+      "role": "wardrobe",
+      "group": "storage",
+      "required": true,
+      "utility": 0.9,
+      "count_min": 1,
+      "count_max": 2,
+      "types": [
+        "wardrobe.hinged",
+        "wardrobe.sliding"
+      ],
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "corner"
+          ]
+        }
+      ]
+    }
+  ]
+}

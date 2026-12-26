@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moodboard prototype</title>
+<style>
+  :root { --ink: #22251f; --muted: #686c62; --line: #d9dbd3; --accent: #2f5d46; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1180px; padding: 28px 20px 80px; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: #fff; }
+  h1 { font-size: 24px; margin: 0 0 16px; }
+  h2 { font-size: 19px; margin: 36px 0 12px; }
+  h3 { font-size: 16px; margin: 0; }
+  p { margin: 4px 0; }
+  .muted { color: var(--muted); font-size: 14px; }
+  form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  form .wide { grid-column: 1 / -1; }
+  label { font-size: 14px; color: var(--muted); }
+  input, textarea, select { display: block; width: 100%; margin-top: 4px; padding: 9px 10px; font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  button { padding: 9px 16px; font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 6px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  img { display: block; width: 100%; border-radius: 6px; background: #f1f1ec; }
+  .concepts, .compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+  .concepts button { margin-top: 8px; }
+  .set { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; align-content: start; }
+  .set img, .options img { aspect-ratio: 1; object-fit: contain; }
+  .palette { display: flex; gap: 6px; margin: 10px 0; }
+  .palette span { width: 40px; height: 40px; border-radius: 6px; border: 1px solid var(--line); }
+  .role { border-top: 1px solid var(--line); padding: 16px 0; }
+  .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 12px; margin-top: 10px; font-size: 13px; line-height: 1.35; }
+  .options .picked img { outline: 3px solid var(--accent); }
+  a { color: inherit; }
+  #status { min-height: 24px; margin-top: 14px; }
+  #status.error { color: #a32618; }
+  @media (max-width: 700px) { form { grid-template-columns: 1fr 1fr; } }
+</style>
+
+<h1>Moodboard prototype</h1>
+<form id="form">
+  <label class="wide">What room do you want?
+    <textarea name="text" rows="3" required>Cozy living room for a couple with a cat. Warm, light, natural materials. We watch movies in the evening.</textarea></label>
+  <label>Width, m <input name="width" type="number" step="0.1" min="1.5" max="15" value="4" required></label>
+  <label>Length, m <input name="length" type="number" step="0.1" min="1.5" max="15" value="5" required></label>
+  <label>Budget, KZT <input name="budget" type="number" step="1000" min="10000" value="800000" required></label>
+  <label>Concepts <select name="count"><option>1<option selected>2<option>3<option>4</select></label>
+  <div class="wide"><button>Generate concepts</button></div>
+</form>
+<div id="status" role="status"></div>
+<section id="concepts"></section>
+<section id="result"></section>
+
+<script>
+const $ = id => document.getElementById(id);
+const money = n => Math.round(n).toLocaleString("ru-RU") + " ₸";
+let run = null;
+
+// Builds an element; strings become text nodes, so model output is never parsed as HTML.
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(c => c != null));
+  return node;
+}
+
+async function call(path, body, message) {
+  const start = Date.now(), status = $("status");
+  const show = () => status.textContent = `${message} ${Math.round((Date.now() - start) / 1000)} s`;
+  status.className = ""; show();
+  const timer = setInterval(show, 1000);
+  document.querySelectorAll("button").forEach(b => b.disabled = true);
+  try {
+    const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    status.textContent = "";
+    return data;
+  } catch (error) {
+    status.className = "error"; status.textContent = error.message;
+    return null;
+  } finally {
+    clearInterval(timer);
+    document.querySelectorAll("button").forEach(b => b.disabled = false);
+  }
+}
+
+$("form").onsubmit = async event => {
+  event.preventDefault();
+  const data = await call("/api/concepts", Object.fromEntries(new FormData(event.target)), "Drawing concepts...");
+  if (!data) return;
+  run = data;
+  $("result").replaceChildren();
+  $("concepts").replaceChildren(el("h2", {}, "Pick the concept you like"), el("div", { className: "concepts" },
+    ...run.concepts.map((c, i) => el("div", {},
+      el("img", { src: `/files/${run.id}/concept${i}.jpg`, alt: c.name }),
+      el("h3", { style: "margin-top:8px" }, c.name), el("p", { className: "muted" }, c.summary),
+      el("button", { onclick: () => findProducts(i) }, "Find real products")))));
+};
+
+async function findProducts(i) {
+  const id = run.id;
+  const m = await call("/api/match", { run: id, concept: i }, "Reading the image and comparing products (the first time is slowest)...");
+  if (!m) return;
+  const picked = m.items.map(item => ({ item, p: item.candidates[item.pick] }));
+  const visual = el("div");
+  $("result").replaceChildren(
+    el("h2", {}, "Concept and real products"),
+    el("div", { className: "compare" },
+      el("div", {}, el("img", { src: `/files/${id}/concept${i}.jpg`, alt: "Concept" }),
+        el("div", { className: "palette" }, ...m.palette.map(c => el("span", { title: c, style: `background:${c}` })))),
+      el("div", { className: "set" }, ...picked.map(({ item, p }) => el("div", {},
+        el("img", { src: `/photo/${p.id}`, alt: p.name }),
+        el("div", { className: "muted" }, item.quantity > 1 ? `${p.name} x${item.quantity}` : p.name))))),
+    el("p", {}, el("strong", {}, `Total ${money(m.total)}`),
+      ` of ${money(run.room.budget)}${m.within_budget ? "" : " - over budget, this is the cheapest set found"}. Furniture covers ${Math.round(m.floor_share * 100)}% of the floor.`),
+    m.extras.length ? el("p", { className: "muted" }, `In the concept but not in our catalog: ${m.extras.join(", ")}`) : null,
+    m.unmatched.length ? el("p", { className: "muted" }, `No product fits the room and budget: ${m.unmatched.join(", ")}`) : null,
+    el("p", {}, el("button", { onclick: async () => {
+      const r = await call("/api/render", { run: id, concept: i }, "Drawing the room with the real products...");
+      if (r) visual.replaceChildren(el("div", { className: "compare" },
+        el("div", {}, el("img", { src: `/files/${id}/concept${i}.jpg`, alt: "Concept" }), el("p", { className: "muted" }, "Concept")),
+        el("div", {}, el("img", { src: r.image, alt: "Room with real products" }), el("p", { className: "muted" }, "With real products. AI visualization: details, sizes and positions are approximate."))));
+    } }, "Show the room with these products")),
+    visual,
+    el("h2", {}, "How each product was chosen"),
+    ...m.items.map(item => el("div", { className: "role" },
+      el("h3", {}, item.role.replace("_", " ")), el("p", { className: "muted" }, `Wanted: ${item.description}`),
+      el("div", { className: "options" }, ...item.candidates.map((p, n) => el("div", { className: n === item.pick ? "picked" : "" },
+        el("a", { href: p.url, target: "_blank", rel: "noreferrer" }, el("img", { src: `/photo/${p.id}`, alt: p.name })),
+        el("div", {}, el("strong", {}, `${p.score}/10`), ` ${money(p.price_kzt)}`),
+        el("div", { className: "muted" }, p.dims_mm.map(v => v / 10).join(" x ") + " cm"),
+        el("div", {}, p.reason)))))));
+  $("result").scrollIntoView({ behavior: "smooth" });
+}
+</script>
+</html>

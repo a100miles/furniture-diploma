@@ -1,0 +1,25 @@
+# Soft relations: preferences the solver rewards but never enforces (hard rules
+# live in the validator). kind is one of
+#   distance    from_role to to_role stays within [min_mm, max_mm]
+#   facing      from_role looks at to_role
+#   near_window from_role stands near a window (to_role is empty)
+#   symmetry    from_role items mirror each other about to_role
+# Numbers refer to constants in ergonomics.yaml.
+version: 1
+relations:
+  - {id: sofa_coffee_table, kind: distance, from_role: sofa, to_role: coffee_table, min_mm: 350, max_mm: 450,
+     source: "PZ: 14-18 in between sofa and coffee table (ergonomics sofa_table_gap)"}
+  - {id: sofa_tv_distance, kind: distance, from_role: sofa, to_role: tv_stand, min_mm: 1800, max_mm: 3500,
+     source: "team estimate: viewing distance of 1.5-2.5 screen diagonals (ergonomics tv_viewing_distance)"}
+  - {id: sofa_armchair_distance, kind: distance, from_role: sofa, to_role: armchair, min_mm: 1200, max_mm: 2400,
+     source: "PZ: conversation seating about 4-8 ft apart (ergonomics conversation_distance)"}
+  - {id: sofa_tv_facing, kind: facing, from_role: sofa, to_role: tv_stand,
+     source: "team estimate: the seat should look at the screen"}
+  - {id: tv_sofa_facing, kind: facing, from_role: tv_stand, to_role: sofa,
+     source: "team estimate: the screen should point at the seat, not only the seat at the screen"}
+  - {id: chair_desk_facing, kind: facing, from_role: office_chair, to_role: desk,
+     source: "PZ: a work chair faces the work surface"}
+  - {id: desk_near_window, kind: near_window, from_role: desk,
+     source: "N: daylight on a work surface; place the desk near a window, preferably with light from the side"}
+  - {id: nightstand_symmetry, kind: symmetry, from_role: nightstand, to_role: bed,
+     source: "team estimate: two bedside tables on either side of a bed read as a balanced composition"}

@@ -1,0 +1,230 @@
+# Placement profile of every furniture type that the designer uses.
+#
+# Sources. PZ = Panero and Zelnik, "Human Dimension and Interior Space" (1979).
+# N = Neufert, "Architects' Data". Figures are quoted from memory of these books
+# and rounded to the nearest 50 mm; check the page before citing them in the
+# thesis. "team estimate" means no book value exists and the number is a
+# judgement of the project team.
+version: 1
+
+# Roles that a furniture program can ask for. Must equal "roles" of
+# spec/taxonomy.json (a test enforces it).
+roles: [bed, nightstand, wardrobe, sofa, armchair, coffee_table, tv_stand, desk, office_chair, shelving, dresser]
+
+# Copy of the type-to-role table of spec/taxonomy.json (a test enforces that the
+# two agree). A null role means the type is kept in the catalogue but never used.
+taxonomy:
+  sofa.straight: sofa
+  sofa.corner: sofa
+  sofa.modular: sofa
+  sofa.daybed: sofa
+  sofa.office: sofa
+  sofa.module: null
+  armchair: armchair
+  office_chair: office_chair
+  bed.double: bed
+  bed.single: bed
+  bed.kids: bed
+  bed.bunk: bed
+  coffee_table: coffee_table
+  nightstand.floor: nightstand
+  nightstand.wall_hung: nightstand
+  wardrobe.hinged: wardrobe
+  wardrobe.sliding: wardrobe
+  wardrobe.corner: null
+  wardrobe.kids: wardrobe
+  wardrobe.system: null
+  cabinet.display: shelving
+  shelving.open: shelving
+  shelving.kids: shelving
+  desk.standard: desk
+  desk.kids: desk
+  console.wall: null
+  dresser: dresser
+  tv_stand.floor: tv_stand
+  tv_stand.wall_hung: tv_stand
+  unknown: null
+
+# Per type:
+#   wall            required | preferred | free: must the back stand against a wall.
+#   back_gap_mm     default gap between the back and the wall (0 when none is needed).
+#   zones           use zones (rule H5): space that must stay free of other bodies,
+#                   except bodies whose role is in "companions". Zones sharing an
+#                   "any_of" key are satisfied when at least one of them is.
+#   access          where a person stands to use the item (rule H6); any one is enough.
+#   ships_assembled true when the item is delivered assembled (rule H8: it must then
+#                   fit through the door). Team estimate from typical Kazakhstan
+#                   store practice: only upholstered pieces come assembled.
+profiles:
+  # Beds. Side clearance 500 mm for a nightstand (team estimate: a bedside table
+  # is 400-500 mm wide; PZ gives 600 mm of free space beside a bed, which the
+  # access zones below provide). Access 600 mm: PZ, minimum 24 in at the bed side
+  # and foot for getting in and making the bed.
+  bed.double:
+    wall: required
+    back_gap_mm: 0
+    # Both sides are required for a double bed: each partner needs a side.
+    zones:
+      - {side: left, depth_mm: 500, companions: [nightstand]}
+      - {side: right, depth_mm: 500, companions: [nightstand]}
+    access:
+      - {side: left, depth_mm: 600}
+      - {side: right, depth_mm: 600}
+      - {side: front, depth_mm: 600}
+    ships_assembled: false
+  # A single bed may stand with one side against a wall: one free side is enough.
+  bed.single:
+    wall: required
+    back_gap_mm: 0
+    zones:
+      - {side: left, depth_mm: 500, companions: [nightstand], any_of: side}
+      - {side: right, depth_mm: 500, companions: [nightstand], any_of: side}
+    access:
+      - {side: left, depth_mm: 600}
+      - {side: right, depth_mm: 600}
+      - {side: front, depth_mm: 600}
+    ships_assembled: false
+  bed.kids:
+    wall: required
+    back_gap_mm: 0
+    zones:
+      - {side: left, depth_mm: 500, companions: [nightstand], any_of: side}
+      - {side: right, depth_mm: 500, companions: [nightstand], any_of: side}
+    access:
+      - {side: left, depth_mm: 600}
+      - {side: right, depth_mm: 600}
+      - {side: front, depth_mm: 600}
+    ships_assembled: false
+  bed.bunk:
+    wall: required
+    back_gap_mm: 0
+    zones:
+      - {side: left, depth_mm: 500, companions: [nightstand], any_of: side}
+      - {side: right, depth_mm: 500, companions: [nightstand], any_of: side}
+    access:
+      - {side: left, depth_mm: 600}
+      - {side: right, depth_mm: 600}
+      - {side: front, depth_mm: 600}
+    ships_assembled: false
+
+  # Wardrobes. Front zone 800 mm for hinged doors (PZ: 36 in, i.e. 900 mm, to open
+  # a door and stand in front; 800 mm is the team's tolerance for small rooms).
+  # Sliding doors need no swing, so 600 mm (PZ: 24 in) is enough. Access 600 mm.
+  wardrobe.hinged:
+    wall: required
+    back_gap_mm: 0
+    zones:
+      - {side: front, depth_mm: 800}
+    access:
+      - {side: front, depth_mm: 600}
+    ships_assembled: false
+  wardrobe.kids:
+    wall: required
+    back_gap_mm: 0
+    zones:
+      - {side: front, depth_mm: 800}
+    access:
+      - {side: front, depth_mm: 600}
+    ships_assembled: false
+  wardrobe.sliding:
+    wall: required
+    back_gap_mm: 0
+    zones:
+      - {side: front, depth_mm: 600}
+    access:
+      - {side: front, depth_mm: 600}
+    ships_assembled: false
+
+  # Sofas. Leg room zone 450 mm in front, where a coffee table may stand (PZ: 14-18 in
+  # between sofa and coffee table, 350-450 mm). Access 600 mm (N: one person passes
+  # a seated row at about 600 mm). Sofas ship assembled. The wall is preferred, not
+  # required, because a sofa can float to divide a room.
+  sofa.straight: &sofa
+    wall: preferred
+    back_gap_mm: 0
+    zones:
+      - {side: front, depth_mm: 450, companions: [coffee_table]}
+    access:
+      - {side: front, depth_mm: 600}
+    ships_assembled: true
+  sofa.corner: *sofa
+  sofa.modular: *sofa
+  sofa.daybed: *sofa
+  sofa.office: *sofa
+
+  # An armchair can stand anywhere. Access 500 mm (team estimate: a person steps
+  # in front of the seat; narrower than the sofa because only one seat).
+  armchair:
+    wall: free
+    back_gap_mm: 0
+    zones: []
+    access:
+      - {side: front, depth_mm: 500}
+    ships_assembled: true
+
+  # Desks. Chair zone 800 mm (PZ: 36-48 in for a seated user with the chair pulled
+  # back; 800 mm is the team's lower bound). The chair is a companion.
+  desk.standard: &desk
+    wall: preferred
+    back_gap_mm: 0
+    zones:
+      - {side: front, depth_mm: 800, companions: [office_chair]}
+    access:
+      - {side: front, depth_mm: 800}
+    ships_assembled: false
+  desk.kids: *desk
+
+  # Items reached from the item they belong to: no zones, no own access test.
+  office_chair: &dependent
+    wall: free
+    back_gap_mm: 0
+    zones: []
+    access: []
+    ships_assembled: false
+  coffee_table: *dependent
+  nightstand.floor: *dependent
+  nightstand.wall_hung: *dependent
+
+  # TV units. Front zone 400 mm (team estimate: room to stand and reach the
+  # equipment). The floor unit keeps 50 mm from the wall for cables (team
+  # estimate); a wall-hung unit has no such gap.
+  tv_stand.floor:
+    wall: required
+    back_gap_mm: 50
+    zones:
+      - {side: front, depth_mm: 400}
+    access:
+      - {side: front, depth_mm: 600}
+    ships_assembled: false
+  tv_stand.wall_hung:
+    wall: required
+    back_gap_mm: 0
+    zones:
+      - {side: front, depth_mm: 400}
+    access:
+      - {side: front, depth_mm: 600}
+    ships_assembled: false
+
+  # Shelving and display cabinets. Front zone 500 mm (PZ: 18-24 in to reach shelves
+  # and open doors; N: 500-600 mm in front of shelves).
+  shelving.open: &shelving
+    wall: required
+    back_gap_mm: 0
+    zones:
+      - {side: front, depth_mm: 500}
+    access:
+      - {side: front, depth_mm: 600}
+    ships_assembled: false
+  shelving.kids: *shelving
+  cabinet.display: *shelving
+
+  # Dresser. Front zone 700 mm so that drawers can be pulled out and a person can
+  # stand beside them (PZ: 30-36 in, here the lower value).
+  dresser:
+    wall: required
+    back_gap_mm: 0
+    zones:
+      - {side: front, depth_mm: 700}
+    access:
+      - {side: front, depth_mm: 600}
+    ships_assembled: false

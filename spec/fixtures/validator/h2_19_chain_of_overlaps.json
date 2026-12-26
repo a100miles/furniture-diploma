@@ -1,0 +1,52 @@
+{
+  "name": "h2_19_chain_of_overlaps",
+  "why": "a: x 500..1500, b: x 1400..2400, c: x 2300..3300, all z 750..1250. a and b share x 1400..1500, b and c share x 2300..2400; a and c are 800 mm apart.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "a",
+        "role": "a",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1900,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "c",
+        "role": "c",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 2800,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H2",
+      "nodes": ["a", "b"]
+    },
+    {
+      "rule": "H2",
+      "nodes": ["b", "c"]
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "name": "fr07_04_table_overlaps_pillar",
+  "why": "pillar obstacle x 1000..1400, z 1000..1400. table 1000 x 800 at (1800, 1200): x 1300..2300, z 800..1600 shares x 1300..1400, z 1000..1400.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "obstacles": [
+        {
+          "id": "pillar",
+          "rect_mm": [1000, 1000, 1400, 1400],
+          "bottom_mm": 0,
+          "top_mm": 2700
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "table",
+        "role": "table",
+        "dims_mm": [1000, 800, 750],
+        "pose": {
+          "x_mm": 1800,
+          "z_mm": 1200,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H2",
+      "nodes": ["obstacle:pillar", "table"]
+    }
+  ]
+}

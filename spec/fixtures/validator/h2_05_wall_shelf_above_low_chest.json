@@ -1,0 +1,34 @@
+{
+  "name": "h2_05_wall_shelf_above_low_chest",
+  "why": "chest: x 1000..2000, z 750..1250, vertical [0, 700). shelf (1000 x 300 x 400) at (1500, 1000) with bottom 1200: vertical [1200, 1600). 0 < 1600 but 1200 < 700 is false: the extents do not meet, so no collision.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "chest",
+        "role": "chest",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "shelf",
+        "role": "shelf",
+        "dims_mm": [1000, 300, 400],
+        "bottom_mm": 1200,
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

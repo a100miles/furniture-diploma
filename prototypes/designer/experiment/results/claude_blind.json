@@ -1,0 +1,61 @@
+{
+ "rater": "Claude (one AI rater, one order, living1 excluded because its products had been seen)",
+ "answers": [
+  {
+   "request": "living2",
+   "places": {
+    "sets": 1.0,
+    "text": 2.0,
+    "image": 3.0
+   }
+  },
+  {
+   "request": "living3",
+   "places": {
+    "text": 1.0,
+    "sets": 2.0,
+    "image": 3.0
+   }
+  },
+  {
+   "request": "living4",
+   "places": {
+    "text": 1.0,
+    "sets": 2.0,
+    "image": 3.0
+   }
+  },
+  {
+   "request": "living5",
+   "places": {
+    "sets": 1.0,
+    "text": 2.0,
+    "image": 3.0
+   }
+  },
+  {
+   "request": "bed1",
+   "places": {
+    "sets": 1.0,
+    "text": 2.0,
+    "image": 3.0
+   }
+  },
+  {
+   "request": "bed2",
+   "places": {
+    "text": 1.0,
+    "sets": 2.0,
+    "image": 3.0
+   }
+  },
+  {
+   "request": "office1",
+   "places": {
+    "sets": 1.5,
+    "image": 1.5,
+    "text": 3.0
+   }
+  }
+ ]
+}

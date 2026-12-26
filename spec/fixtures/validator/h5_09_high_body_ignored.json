@@ -1,0 +1,40 @@
+{
+  "name": "h5_09_high_body_ignored",
+  "why": "Bed zone left x 700..1200. Shelf 400 x 400 x 300 at (1000, 500) with bottom 2000: not below 2000, so it does not count.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "left",
+            "depth_mm": 500
+          }
+        ]
+      },
+      {
+        "id": "shelf",
+        "role": "shelf",
+        "dims_mm": [400, 400, 300],
+        "bottom_mm": 2000,
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 500,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

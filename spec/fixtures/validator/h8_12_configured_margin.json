@@ -1,0 +1,41 @@
+{
+  "name": "h8_12_configured_margin",
+  "why": "Config door_margin_mm 100: usable width 900 - 100 = 800. Item 1800 x 900 x 850 sorts to 850, 900, 1800: 850 > 800.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 2000,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ]
+    },
+    "config": {
+      "door_margin_mm": 100
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1800, 900, 850],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1750,
+          "rot_deg": 0
+        },
+        "ships_assembled": true
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H8",
+      "nodes": ["b"]
+    }
+  ]
+}

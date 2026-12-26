@@ -1,0 +1,353 @@
+{
+  "total_products": 4084,
+  "type_counts": {
+    "armchair": 278,
+    "bed.bunk": 6,
+    "bed.double": 325,
+    "bed.kids": 90,
+    "bed.single": 47,
+    "cabinet.display": 62,
+    "coffee_table": 171,
+    "console.wall": 95,
+    "desk.kids": 9,
+    "desk.standard": 210,
+    "dresser": 16,
+    "nightstand.floor": 196,
+    "nightstand.wall_hung": 55,
+    "office_chair": 85,
+    "shelving.kids": 102,
+    "shelving.open": 261,
+    "sofa.corner": 212,
+    "sofa.daybed": 54,
+    "sofa.modular": 318,
+    "sofa.module": 3,
+    "sofa.office": 23,
+    "sofa.straight": 451,
+    "tv_stand.floor": 305,
+    "tv_stand.wall_hung": 77,
+    "unknown": 19,
+    "wardrobe.corner": 3,
+    "wardrobe.hinged": 430,
+    "wardrobe.kids": 111,
+    "wardrobe.sliding": 68,
+    "wardrobe.system": 2
+  },
+  "role_counts": {
+    "armchair": 278,
+    "bed": 468,
+    "coffee_table": 171,
+    "desk": 219,
+    "dresser": 16,
+    "nightstand": 251,
+    "null": 122,
+    "office_chair": 85,
+    "shelving": 425,
+    "sofa": 1058,
+    "tv_stand": 382,
+    "wardrobe": 609
+  },
+  "flag_counts": {
+    "dims_swapped_fixed": 7,
+    "needs_review": 19,
+    "shape_assumed": 287
+  },
+  "usable_per_role": {
+    "armchair": 278,
+    "bed": 468,
+    "coffee_table": 171,
+    "desk": 219,
+    "dresser": 16,
+    "nightstand": 251,
+    "office_chair": 85,
+    "shelving": 425,
+    "sofa": 1058,
+    "tv_stand": 382,
+    "wardrobe": 609
+  },
+  "usable_total": 3962,
+  "unknown_count": 19,
+  "unknown_share": 0.0047,
+  "unknown_by_source_category": {
+    "Пуфы": 3,
+    "Столы компьютерные и письменные": 16
+  },
+  "family_count": 1091,
+  "family_size_distribution": {
+    "1": 268,
+    "2": 150,
+    "3": 139,
+    "4": 161,
+    "5": 135,
+    "6": 115,
+    "7": 65,
+    "8": 24,
+    "9": 9,
+    "11": 1,
+    "12": 8,
+    "15": 1,
+    "16": 15
+  },
+  "example_families": [
+    {
+      "family_id": "mebel_kz:detskaya-krovat-moddi-90:1030x2120x790",
+      "size": 5,
+      "names": [
+        "Детская кровать Модди 90 Велюр Серый",
+        "Детская кровать Модди 90 Велюр Синий",
+        "Детская кровать Модди 90 Велюр Бежевый",
+        "Детская кровать Модди 90 Велюр Оливковый"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:divan-modulnyj-brera-2:1980x1240x750",
+      "size": 7,
+      "names": [
+        "Диван модульный Брера 2 Букле Бежевый",
+        "Диван модульный Брера 2 Велюр Карамельный",
+        "Диван модульный Брера 2 Велюр Светло-серый",
+        "Диван модульный Брера 2 Велюр Светло-серый/Синий"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:divan-modulnyj-eten-m-5:2520x1210x870",
+      "size": 6,
+      "names": [
+        "Диван модульный Этен-М 5 Вельвет Синий",
+        "Диван модульный Этен-М 5 Вельвет Терракотовый",
+        "Диван модульный Этен-М 5 Вельвет Светло-серый",
+        "Диван модульный Этен-М 5 Вельвет Серый"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:divan-modulnyj-nolan-5:2430x2430x770",
+      "size": 7,
+      "names": [
+        "Диван модульный Нолан 5 Шенилл Синий",
+        "Диван модульный Нолан 5 Шенилл Серый",
+        "Диван модульный Нолан 5 Шенилл Терракотовый",
+        "Диван модульный Нолан 5 Шенилл Светло-серый"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:divan-modulnyj-polan-2:2740x1000x950",
+      "size": 3,
+      "names": [
+        "Диван модульный Полан 2 Велюр Светло-серый",
+        "Диван модульный Полан 2 Велюр Молочный",
+        "Диван модульный Полан 2 Велюр Терракотовый"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:divan-modulnyj-ribbl-3:3510x1700x720",
+      "size": 6,
+      "names": [
+        "Диван модульный Риббл 3 Букле Мятный",
+        "Диван модульный Риббл 3 Букле Бежевый",
+        "Диван модульный Риббл 3 Букле Лиловый",
+        "Диван модульный Риббл 3 Букле Молочный"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:divan-pryamoj-mare-mini-120:1420x900x790",
+      "size": 7,
+      "names": [
+        "Диван прямой Маре-Мини 120 Велюр Розовый",
+        "Диван прямой Маре-Мини 120 Велюр Изумрудный",
+        "Диван прямой Маре-Мини 120 Велюр Оливковый",
+        "Диван прямой Маре-Мини 120 Велюр Терракотовый"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:divan-pryamoj-ribbl-11:2150x1080x720",
+      "size": 6,
+      "names": [
+        "Диван прямой Риббл-11 Букле Мятный",
+        "Диван прямой Риббл-11 Букле Лиловый",
+        "Диван прямой Риббл-11 Букле Молочный",
+        "Диван прямой Риббл-11 Букле Бежевый"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:divan-uglovoj-slipson-2:2200x1530x950",
+      "size": 6,
+      "names": [
+        "Диван угловой Слипсон-2 Велюр Молочный",
+        "Диван угловой Слипсон-2 Рогожка Серый",
+        "Диван угловой Слипсон-2 Велюр Серый",
+        "Диван угловой Слипсон-2 Шенилл Бежевый"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:krovat-amen-140:1510x2100x800",
+      "size": 3,
+      "names": [
+        "Кровать Амьен 140 Букле Синий",
+        "Кровать Амьен 140 Велюр Серый",
+        "Кровать Амьен 140 Велюр Оливковый"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:krovat-brons-2-180:1950x2220x950",
+      "size": 2,
+      "names": [
+        "Кровать Бронс-2 180 Латте",
+        "Кровать Бронс-2 180 Оливковый"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:krovat-ingrid-2-160:1690x2030x850",
+      "size": 2,
+      "names": [
+        "Кровать Ингрид-2 160 Береза",
+        "Кровать Ингрид-2 160 Терракотовый"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:osnovanie-sejv-160:1670x2060x360",
+      "size": 3,
+      "names": [
+        "Основание Сейв 160 Букле Молочный",
+        "Основание Сейв 160 Велюр Бордовый",
+        "Основание Сейв 160 Велюр Терракотовый"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:raspashnoj-shkaf-vismar-4-204x240:2040x520x2400",
+      "size": 4,
+      "names": [
+        "Распашной шкаф Висмар 4-204x240 Пепельный",
+        "Распашной шкаф Висмар 4-204x240 Темно-синий",
+        "Распашной шкаф Висмар 4-204x240 Темно-зеленый",
+        "Распашной шкаф Висмар 4-204x240 Графитовый"
+      ]
+    },
+    {
+      "family_id": "mebel_kz:tv-tumba-modern-140x65:1400x470x650",
+      "size": 4,
+      "names": [
+        "ТВ-тумба Модерн 140x65 Белый",
+        "ТВ-тумба Модерн 140x65 Латте",
+        "ТВ-тумба Модерн 140x65 Оливковый",
+        "ТВ-тумба Модерн 140x65 Графитовый"
+      ]
+    }
+  ],
+  "dimension_swaps_fixed": 7,
+  "needs_review_count": 19,
+  "needs_review_items": [
+    {
+      "id": "mebel_kz-331595",
+      "name": "Пуф Вигге Мех Зеленый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Пуфы' has no matching taxonomy type"
+    },
+    {
+      "id": "mebel_kz-331600",
+      "name": "Пуф Виви Велюр Розовый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Пуфы' has no matching taxonomy type"
+    },
+    {
+      "id": "mebel_kz-331598",
+      "name": "Пуф Вигге Велюр Голубой",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Пуфы' has no matching taxonomy type"
+    },
+    {
+      "id": "mebel_kz-304291",
+      "name": "Офисная тумба Марлон Дуб Барбера",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-304290",
+      "name": "Офисная тумба Марлон Терракотовый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-304288",
+      "name": "Офисная тумба Марлон Оливковый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-304287",
+      "name": "Офисная тумба Марлон Латте",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-304278",
+      "name": "Офисная тумба Марлон Черный",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-269155",
+      "name": "Офисная тумба Торвалль Латте",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-269161",
+      "name": "Офисная тумба Торвалль Оливковый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-269153",
+      "name": "Офисная тумба Торвалль Графитовый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-217153",
+      "name": "Офисная тумба Нерис-1 Белый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-217154",
+      "name": "Офисная тумба Нерис-2 Дуб Золотистый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-217149",
+      "name": "Офисная тумба Нерис-1 Дуб Золотистый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-217150",
+      "name": "Офисная тумба Нерис-2 Белый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-217147",
+      "name": "Офисная тумба Нерис-3 Белый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-217151",
+      "name": "Офисная тумба Нерис-3 Дуб Золотистый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-217152",
+      "name": "Офисная тумба Нерис-4 Белый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    },
+    {
+      "id": "mebel_kz-269152",
+      "name": "Офисная тумба Торвалль Белый",
+      "type": "unknown",
+      "reason": "unknown type: source_category 'Столы компьютерные и письменные' + name 'офисная тумба'"
+    }
+  ]
+}

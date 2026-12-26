@@ -1,0 +1,51 @@
+{
+  "name": "h6_11_obstacle_in_doorway",
+  "why": "Room 3000 x 4000, door 0 on wall 2 (z = 4000) at offset 1500 = x 1500, width 900, opens out. Walker 600 mm = 12 cells of 50. Seed rectangle x 1000..2000, z 3350..4000. Obstacle x 1000..2000, z 3500..4000 (vertical [0, 2700)) overlaps every seed square (z start 3350..3400, so z up to 3950..4000).",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [3000, 0], [3000, 4000], [0, 4000]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 2,
+          "offset_mm": 1500,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ],
+      "obstacles": [
+        {
+          "id": "col",
+          "rect_mm": [1000, 3500, 2000, 4000],
+          "bottom_mm": 0,
+          "top_mm": 2700
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "access": [
+          {
+            "side": "front",
+            "depth_mm": 600
+          }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H6",
+      "nodes": ["door:0"]
+    }
+  ]
+}

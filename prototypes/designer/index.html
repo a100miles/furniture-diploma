@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arca room designer</title>
+<script type="importmap">{"imports": {"three": "/three/three.module.js", "three/addons/": "/three/addons/"}}</script>
+<style>
+  :root { --ink: #22251f; --muted: #666a60; --line: #d9dbd3; --accent: #2f5d46; --bad: #a32618; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: #fff; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 28px 0 10px; } h3 { font-size: 15px; margin: 8px 0 0; }
+  p { margin: 4px 0; } .muted { color: var(--muted); font-size: 13px; } .bad { color: var(--bad); }
+  button, input, textarea, select { font: inherit; color: var(--ink); }
+  button { padding: 7px 12px; background: #fff; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.main { color: #fff; background: var(--accent); border-color: var(--accent); font-weight: 600; }
+  button[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  label { display: block; font-size: 13px; color: var(--muted); }
+  input, textarea, select { display: block; width: 100%; margin-top: 3px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  input[type=range] { padding: 7px 0; } input[type=checkbox] { display: inline; width: auto; margin: 0 6px 0 0; }
+  img { display: block; width: 100%; border-radius: 6px; background: #f1f1ec; }
+  #status { padding: 10px 20px; background: #f3f5f0; } #status:empty { display: none; } #status.bad { background: #fbeeec; }
+  #start { max-width: 1120px; margin: 0 auto; padding: 24px 20px 60px; }
+  #form { display: grid; grid-template-columns: 1fr 260px; gap: 24px; margin-top: 16px; }
+  .fields { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; align-content: start; } .wide { grid-column: 1 / -1; }
+  #plan { width: 100%; height: 260px; }
+  .concepts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; } .concepts button { margin-top: 8px; }
+  #studio { display: grid; grid-template-columns: 1fr 380px; height: 100vh; }
+  #view { position: relative; min-width: 0; overflow: hidden; background: #e9ebe6; } #view canvas { display: block; touch-action: none; }
+  .bar { position: absolute; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; } .bar > * { pointer-events: auto; }
+  #top { top: 12px; } #bottom { bottom: 12px; align-items: center; }
+  .chip { padding: 7px 12px; background: #fff; border-radius: 6px; }
+  #side { overflow-y: auto; padding: 16px; border-left: 1px solid var(--line); }
+  .row { display: flex; gap: 8px; align-items: end; margin: 10px 0; } .row label { flex: 1; }
+  .item { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; padding: 10px 6px; border-top: 1px solid var(--line); cursor: pointer; }
+  .item.on { background: #f0f4ee; } .item img, .options img { aspect-ratio: 1; object-fit: contain; }
+  .swatch { aspect-ratio: 1; border-radius: 6px; border: 1px solid var(--line); align-self: start; }
+  .options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 14px; }
+  .options button { padding: 6px; font-size: 12px; text-align: left; line-height: 1.3; }
+  dialog { width: min(1300px, 94vw); border: 0; border-radius: 8px; padding: 18px; } .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 860px) { #form, .pair { grid-template-columns: 1fr; } .fields { grid-template-columns: 1fr 1fr; }
+    #studio { grid-template-columns: 1fr; height: auto; } #view { height: 60vh; } #side { border: 0; } }
+</style>
+<div id="status" role="status"></div>
+<main id="start">
+  <h1>Arca room designer</h1>
+  <p class="muted">Describe a room, pick a concept, and get a 3D design made of real mebel.kz furniture. Kitchens and dining tables are generated and not in the price.</p>
+  <form id="form">
+    <div class="fields">
+      <label class="wide">What room do you want? You can also say where things should stand.
+        <textarea name="text" rows="3" required>Cozy living room for a couple with a cat. Warm, light, natural materials. We watch movies in the evening.</textarea></label>
+      <label>Width, m <input name="width" type="number" step="0.1" min="2" max="12" value="4" required></label>
+      <label>Length, m <input name="length" type="number" step="0.1" min="2" max="12" value="5" required></label>
+      <label>Budget, KZT <input name="budget" type="number" step="1000" min="50000" value="800000" required></label>
+      <label>Concepts <select name="count"><option selected>1<option>2<option>3<option>4</select></label>
+      <label>Door wall <select name="door_wall"><option value="0">Top<option value="1">Right<option value="2" selected>Bottom<option value="3">Left</select></label>
+      <label>Door width, m <input name="door_width" type="number" step="0.05" min="0.7" max="1.6" value="0.9" required></label>
+      <label class="half">Door position <input name="door_position" type="range" value="10"></label><span></span>
+      <label>Window wall <select name="window_wall"><option value="0" selected>Top<option value="1">Right<option value="2">Bottom<option value="3">Left</select></label>
+      <label>Window width, m <input name="window_width" type="number" step="0.1" min="0.5" max="4" value="1.6" required></label>
+      <label>Window position <input name="window_position" type="range" value="50"></label><span></span>
+      <label class="half">How to choose furniture <select name="method"><option value="text" selected>Directly from the wishes<option value="image">From a generated picture<option value="sets">Compare whole sets</select></label><span></span>
+      <div class="wide"><button class="main">Create the design</button></div>
+    </div>
+    <svg id="plan" role="img" aria-label="Floor plan preview"></svg>
+  </form>
+  <section id="concepts"></section>
+</main>
+<main id="studio" hidden>
+  <div id="view"><div class="bar" id="top"></div><div class="bar" id="bottom"></div></div>
+  <aside id="side"></aside>
+</main>
+<dialog id="dialog"></dialog>
+<script type="module" src="/ui.js"></script>
+</html>

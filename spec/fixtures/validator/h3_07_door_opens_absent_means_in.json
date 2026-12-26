@@ -1,0 +1,36 @@
+{
+  "name": "h3_07_door_opens_absent_means_in",
+  "why": "Door on wall 0 (z = 0) at offset 1000, width 900: its swing strip is x 550..1450, z 0..900. The door has no opens field, which means in. Chest at (1000, 950): z 700..1200 shares z 700..900 with the strip.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 1000,
+          "width_mm": 900
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 950,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H3",
+      "nodes": ["b", "door:0"]
+    }
+  ]
+}

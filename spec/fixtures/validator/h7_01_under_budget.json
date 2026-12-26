@@ -1,0 +1,36 @@
+{
+  "name": "h7_01_under_budget",
+  "why": "Prices 100000 + 200000 = 300000 <= budget 400000.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "a",
+        "role": "a",
+        "dims_mm": [800, 400, 500],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "price_kzt": 100000
+      },
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [800, 400, 500],
+        "pose": {
+          "x_mm": 3000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "price_kzt": 200000
+      }
+    ],
+    "budget_kzt": 400000
+  },
+  "expected": []
+}

@@ -1,0 +1,28 @@
+{
+  "name": "h1_09_l_room_covers_reflex_vertex",
+  "why": "L-shaped room: top bar x 0..4000, z 0..2000 and left leg x 0..2000, z 2000..4000; the notch x 2000..4000, z 2000..4000 is outside. Box 1000 x 1000 turned 45 degrees at (1800, 1800) is a diamond with corners (2507, 1800), (1800, 2507), (1093, 1800), (1800, 1093); each is inside (the first is in the bar, z < 2000; the second in the leg, x < 2000). But the reflex vertex (2000, 2000) satisfies |dx| + |dz| = 200 + 200 = 400 < 707, so it lies strictly inside the diamond: condition (b) fails.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 2000], [2000, 2000], [2000, 4000], [0, 4000]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 1000, 700],
+        "pose": {
+          "x_mm": 1800,
+          "z_mm": 1800,
+          "rot_deg": 45
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H1",
+      "nodes": ["b"]
+    }
+  ]
+}

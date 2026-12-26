@@ -1,0 +1,38 @@
+{
+  "name": "h6_07_l_room_reachable",
+  "why": "L-shaped room: bar x 0..4000, z 0..2000 and leg x 0..2000, z 2000..4000. Door 0 on wall 4 (z = 4000, runs from x 2000 to 0) at offset 1000 = x 1000, width 900, opens out; seed rectangle x 500..1500, z 3350..4000. Desk 1200 x 600 at (3300, 300): x 2700..3900, z 0..600, access z 600..1200. The leg and the bar are 2000 wide and free, so the walker reaches the access zone.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 2000], [2000, 2000], [2000, 4000], [0, 4000]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 4,
+          "offset_mm": 1000,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "desk",
+        "role": "desk",
+        "dims_mm": [1200, 600, 750],
+        "pose": {
+          "x_mm": 3300,
+          "z_mm": 300,
+          "rot_deg": 0
+        },
+        "access": [
+          {
+            "side": "front",
+            "depth_mm": 600
+          }
+        ]
+      }
+    ]
+  },
+  "expected": []
+}

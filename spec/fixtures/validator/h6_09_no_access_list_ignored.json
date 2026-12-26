@@ -1,0 +1,52 @@
+{
+  "name": "h6_09_no_access_list_ignored",
+  "why": "Same barrier with a 550 mm gap as h6_03, but the bed has no access list: it is not checked.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [3000, 0], [3000, 4000], [0, 4000]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 2,
+          "offset_mm": 1500,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "bl",
+        "role": "bl",
+        "dims_mm": [1200, 600, 800],
+        "pose": {
+          "x_mm": 600,
+          "z_mm": 2700,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "br",
+        "role": "br",
+        "dims_mm": [1250, 600, 800],
+        "pose": {
+          "x_mm": 2375,
+          "z_mm": 2700,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

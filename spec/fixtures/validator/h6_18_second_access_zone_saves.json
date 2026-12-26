@@ -1,0 +1,52 @@
+{
+  "name": "h6_18_second_access_zone_saves",
+  "why": "Room 3000 x 4000, door 0 on wall 2 (z = 4000) at offset 1500 = x 1500, width 900, opens out. Walker 600 mm = 12 cells of 50. Seed rectangle x 1000..2000, z 3350..4000. Bed x 700..2300, z 0..2000. Chest 1600 x 600 at (1500, 2300): x 700..2300, z 2000..2600 fills exactly the front access zone. The bed also has a left access zone x 100..700, z 0..2000, reachable through the 700 mm corridor left of the chest.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [3000, 0], [3000, 4000], [0, 4000]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 2,
+          "offset_mm": 1500,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "access": [
+          {
+            "side": "front",
+            "depth_mm": 600
+          },
+          {
+            "side": "left",
+            "depth_mm": 600
+          }
+        ]
+      },
+      {
+        "id": "chest",
+        "role": "chest",
+        "dims_mm": [1600, 600, 500],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 2300,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

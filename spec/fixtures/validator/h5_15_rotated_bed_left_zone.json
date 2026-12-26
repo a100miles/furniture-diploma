@@ -1,0 +1,44 @@
+{
+  "name": "h5_15_rotated_bed_left_zone",
+  "why": "Bed turned 90 degrees at (1000, 2000): (lx, lz) maps to (x + lz, z - lx), footprint x 0..2000, z 1200..2800. Left zone is local [-1300, -1000, -800, 1000]: z = 2000 - lx = 2800..3300, x 0..2000, inside the room. Chest 400 x 400 at (1000, 3000): x 800..1200, z 2800..3200 is in it (it would be free if left were mapped to -z).",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 2000,
+          "rot_deg": 90
+        },
+        "zones": [
+          {
+            "side": "left",
+            "depth_mm": 500
+          }
+        ]
+      },
+      {
+        "id": "chest",
+        "role": "chest",
+        "dims_mm": [400, 400, 500],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 3000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H5",
+      "nodes": ["bed", "chest"]
+    }
+  ]
+}

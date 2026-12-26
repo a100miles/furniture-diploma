@@ -1,0 +1,36 @@
+{
+  "name": "h2_12_obstacle_overlap",
+  "why": "Column 200 x 200 at x 1900..2100, z 900..1100, vertical [0, 2700). Chest at (1500, 1000): x 1000..2000, z 750..1250 shares x 1900..2000 with it.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "obstacles": [
+        {
+          "id": "col",
+          "rect_mm": [1900, 900, 2100, 1100],
+          "bottom_mm": 0,
+          "top_mm": 2700
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H2",
+      "nodes": ["b", "obstacle:col"]
+    }
+  ]
+}

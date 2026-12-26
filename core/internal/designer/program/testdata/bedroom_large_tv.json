@@ -1,0 +1,209 @@
+{
+  "name": "bedroom_large_tv",
+  "room": {
+    "polygon_mm": [
+      [
+        0,
+        0
+      ],
+      [
+        5000,
+        0
+      ],
+      [
+        5000,
+        4400
+      ],
+      [
+        0,
+        4400
+      ]
+    ],
+    "height_mm": 2700
+  },
+  "brief": {
+    "purpose": "bedroom",
+    "occupants": 2,
+    "activities": [
+      "sleep",
+      "tv",
+      "reading"
+    ],
+    "budget_kzt": 1000000
+  },
+  "slots": [
+    {
+      "id": "sleep.bed.pair",
+      "role": "bed",
+      "group": "sleep",
+      "anchor": true,
+      "required": true,
+      "utility": 1,
+      "count_min": 1,
+      "count_max": 1,
+      "types": [
+        "bed.double"
+      ],
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "wall_center",
+            "away_from_door"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sleep.nightstand.pair",
+      "role": "nightstand",
+      "group": "sleep",
+      "required": false,
+      "utility": 0.35,
+      "count_min": 0,
+      "count_max": 2,
+      "place": [
+        {
+          "kind": "beside",
+          "ref_role": "bed",
+          "sides": [
+            "left",
+            "right"
+          ],
+          "align": "back",
+          "gap_mm": [
+            0,
+            50
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storage.wardrobe",
+      "role": "wardrobe",
+      "group": "storage",
+      "required": true,
+      "utility": 0.9,
+      "count_min": 1,
+      "count_max": 2,
+      "types": [
+        "wardrobe.hinged",
+        "wardrobe.sliding"
+      ],
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "corner"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storage.dresser",
+      "role": "dresser",
+      "group": "storage",
+      "required": false,
+      "utility": 0.4,
+      "count_min": 0,
+      "count_max": 1,
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "wall_center"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lounge.tv_stand",
+      "role": "tv_stand",
+      "group": "lounge",
+      "required": false,
+      "utility": 0.45,
+      "count_min": 0,
+      "count_max": 1,
+      "place": [
+        {
+          "kind": "opposite",
+          "ref_role": "bed",
+          "gap_mm": [
+            0,
+            50
+          ]
+        },
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "wall_center"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lounge.armchair",
+      "role": "armchair",
+      "group": "lounge",
+      "required": false,
+      "utility": 0.25,
+      "count_min": 0,
+      "count_max": 1,
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "corner",
+            "near_window"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "storage.shelving",
+      "role": "shelving",
+      "group": "storage",
+      "required": false,
+      "utility": 0.2,
+      "count_min": 0,
+      "count_max": 1,
+      "types": [
+        "shelving.open",
+        "cabinet.display"
+      ],
+      "place": [
+        {
+          "kind": "wall",
+          "gap_mm": [
+            0,
+            0
+          ],
+          "prefer": [
+            "corner",
+            "wall_center"
+          ]
+        }
+      ]
+    }
+  ]
+}

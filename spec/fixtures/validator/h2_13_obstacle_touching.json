@@ -1,0 +1,31 @@
+{
+  "name": "h2_13_obstacle_touching",
+  "why": "Same column x 1900..2100. Chest at (1400, 1000): x 900..1900 only touches the column along x = 1900.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "obstacles": [
+        {
+          "id": "col",
+          "rect_mm": [1900, 900, 2100, 1100],
+          "bottom_mm": 0,
+          "top_mm": 2700
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1400,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

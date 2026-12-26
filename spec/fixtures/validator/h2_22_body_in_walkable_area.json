@@ -1,0 +1,87 @@
+{
+  "name": "h2_22_body_in_walkable_area",
+  "why": "The chest z 1450..1950 stands in the area that must stay free.",
+  "input": {
+    "room": {
+      "polygon_mm": [
+        [
+          0,
+          0
+        ],
+        [
+          4000,
+          0
+        ],
+        [
+          4000,
+          3500
+        ],
+        [
+          0,
+          3500
+        ]
+      ],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 2,
+          "offset_mm": 2000,
+          "width_mm": 900,
+          "opens": "none"
+        }
+      ],
+      "obstacles": [
+        {
+          "id": "free",
+          "rect_mm": [
+            0,
+            1200,
+            4000,
+            2300
+          ],
+          "bottom_mm": 0,
+          "top_mm": 2700,
+          "walkable": true
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [
+          1000,
+          500,
+          700
+        ],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1700,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "front",
+            "depth_mm": 800
+          }
+        ],
+        "access": [
+          {
+            "side": "front",
+            "depth_mm": 600
+          }
+        ]
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H2",
+      "nodes": [
+        "b",
+        "obstacle:free"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "name": "h2_07_vertical_touch",
+  "why": "chest: vertical [0, 700). shelf with bottom 700, height 400: [700, 1100). The test 700 < 700 is false: the extents only touch, no collision.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "chest",
+        "role": "chest",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "shelf",
+        "role": "shelf",
+        "dims_mm": [1000, 300, 400],
+        "bottom_mm": 700,
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

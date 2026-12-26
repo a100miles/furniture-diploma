@@ -1,0 +1,28 @@
+{
+  "name": "h1_08_l_room_across_notch",
+  "why": "L-shaped room: top bar x 0..4000, z 0..2000 and left leg x 0..2000, z 2000..4000; the notch x 2000..4000, z 2000..4000 is outside. Box 1000 x 1000 at (2000, 3000): x 1500..2500, z 2500..3500. Its corners (2500, 2500) and (2500, 3500) have x > 2000 and z > 2000, so they are in the notch: condition (a) fails.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 2000], [2000, 2000], [2000, 4000], [0, 4000]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 1000, 700],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 3000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H1",
+      "nodes": ["b"]
+    }
+  ]
+}

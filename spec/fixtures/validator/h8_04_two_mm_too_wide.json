@@ -1,0 +1,38 @@
+{
+  "name": "h8_04_two_mm_too_wide",
+  "why": "Door 0 on wall 0, width 900, opens out; margin 20, so the usable width is 880 and the usable height is 2000. Item 1800 x 882 x 900 sorts to 882, 900, 1800: 882 > 880.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 2000,
+          "width_mm": 900,
+          "opens": "out"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1800, 882, 900],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1750,
+          "rot_deg": 0
+        },
+        "ships_assembled": true
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H8",
+      "nodes": ["b"]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "name": "h3_04_two_mm_into_strip",
+  "why": "Door on wall 0 (z = 0) at offset 1000, width 900: its swing strip is x 550..1450, z 0..900. Chest at (1000, 1148): z 898..1398 shares z 898..900, 2 mm, with the strip.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "door",
+          "wall": 0,
+          "offset_mm": 1000,
+          "width_mm": 900,
+          "opens": "in"
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 1148,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H3",
+      "nodes": ["b", "door:0"]
+    }
+  ]
+}

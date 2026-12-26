@@ -1,0 +1,37 @@
+{
+  "name": "h7_04_owned_excluded",
+  "why": "a costs 300000; b is owned and costs 250000 but is not counted: total 300000 <= 400000.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "a",
+        "role": "a",
+        "dims_mm": [800, 400, 500],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "price_kzt": 300000
+      },
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [800, 400, 500],
+        "pose": {
+          "x_mm": 3000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "price_kzt": 250000,
+        "owned": true
+      }
+    ],
+    "budget_kzt": 400000
+  },
+  "expected": []
+}

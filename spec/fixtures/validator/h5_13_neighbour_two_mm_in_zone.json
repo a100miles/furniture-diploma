@@ -1,0 +1,44 @@
+{
+  "name": "h5_13_neighbour_two_mm_in_zone",
+  "why": "Same, chest at (3498, 500): x 3298..3698 shares x 3298..3300 with the zone.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "right",
+            "depth_mm": 500
+          }
+        ]
+      },
+      {
+        "id": "chest",
+        "role": "chest",
+        "dims_mm": [400, 400, 500],
+        "pose": {
+          "x_mm": 3498,
+          "z_mm": 500,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H5",
+      "nodes": ["bed", "chest"]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "h1_04_two_mm_out",
+  "why": "Chest 1000 x 500 at (498, 250): x -2..998, so its left edge is 2 mm outside the wall x = 0.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 498,
+          "z_mm": 250,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H1",
+      "nodes": ["b"]
+    }
+  ]
+}

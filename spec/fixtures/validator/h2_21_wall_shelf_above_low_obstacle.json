@@ -1,0 +1,32 @@
+{
+  "name": "h2_21_wall_shelf_above_low_obstacle",
+  "why": "Radiator obstacle x 1000..2000, z 0..200 with vertical [0, 600). Shelf 1000 x 200 x 400 at (1500, 100) with bottom 600: [600, 1000). 600 < 600 is false: they only touch vertically.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "obstacles": [
+        {
+          "id": "rad",
+          "rect_mm": [1000, 0, 2000, 200],
+          "bottom_mm": 0,
+          "top_mm": 600
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "shelf",
+        "role": "shelf",
+        "dims_mm": [1000, 200, 400],
+        "bottom_mm": 600,
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 100,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

@@ -1,0 +1,28 @@
+{
+  "name": "h1_02_outside_right",
+  "why": "Chest 1000 x 500 at (3800, 1750): x 3300..4300 and 4300 > 4000, so it sticks out of the right wall by 300 mm.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 3800,
+          "z_mm": 1750,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H1",
+      "nodes": ["b"]
+    }
+  ]
+}

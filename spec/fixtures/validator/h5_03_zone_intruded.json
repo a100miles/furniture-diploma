@@ -1,0 +1,44 @@
+{
+  "name": "h5_03_zone_intruded",
+  "why": "Bed at (2000, 1000); left zone x 700..1200, z 0..2000. Chest 400 x 400 at (1000, 500): x 800..1200, z 300..700 is in it, and its role is not a companion. It only touches the bed (x = 1200).",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "left",
+            "depth_mm": 500
+          }
+        ]
+      },
+      {
+        "id": "chest",
+        "role": "chest",
+        "dims_mm": [400, 400, 500],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 500,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H5",
+      "nodes": ["bed", "chest"]
+    }
+  ]
+}

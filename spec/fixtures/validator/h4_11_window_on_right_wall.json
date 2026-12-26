@@ -1,0 +1,37 @@
+{
+  "name": "h4_11_window_on_right_wall",
+  "why": "Wall 1 runs from (4000, 0) to (4000, 3500), inward normal -x; offset 1000, width 1200: z 400..1600, zone x 3500..4000. Wardrobe 500 x 1000 x 1800 at (3700, 1000): x 3450..3950, z 500..1500 is inside it.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "window",
+          "wall": 1,
+          "offset_mm": 1000,
+          "width_mm": 1200,
+          "sill_mm": 900
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [500, 1000, 1800],
+        "pose": {
+          "x_mm": 3700,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H4",
+      "nodes": ["b", "window:0"]
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "name": "h5_14_two_intruders",
+  "why": "Bed at (2000, 1000); left zone x 700..1200, z 0..2000. Chests c1 at (1000, 300): x 800..1200, z 100..500 and c2 at (1000, 1500): z 1300..1700 are both inside, one violation each.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "left",
+            "depth_mm": 500
+          }
+        ]
+      },
+      {
+        "id": "c1",
+        "role": "c1",
+        "dims_mm": [400, 400, 500],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 300,
+          "rot_deg": 0
+        }
+      },
+      {
+        "id": "c2",
+        "role": "c2",
+        "dims_mm": [400, 400, 500],
+        "pose": {
+          "x_mm": 1000,
+          "z_mm": 1500,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H5",
+      "nodes": ["bed", "c1"]
+    },
+    {
+      "rule": "H5",
+      "nodes": ["bed", "c2"]
+    }
+  ]
+}

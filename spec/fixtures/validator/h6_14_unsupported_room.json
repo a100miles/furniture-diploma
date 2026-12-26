@@ -1,0 +1,28 @@
+{
+  "name": "h6_14_unsupported_room",
+  "why": "The bottom wall runs from (4000, 3000) to (0, 3500), not axis-aligned: H6 is defined for rectilinear rooms only, so there is one violation without nodes. The chest 1000 x 500 at (1500, 1000) is well inside.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3000], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 1500,
+          "z_mm": 1000,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H6",
+      "nodes": []
+    }
+  ]
+}

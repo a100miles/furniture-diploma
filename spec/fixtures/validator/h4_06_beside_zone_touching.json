@@ -1,0 +1,32 @@
+{
+  "name": "h4_06_beside_zone_touching",
+  "why": "Window on wall 0 at offset 2000, width 1200, sill 900: window zone (depth 500) is x 1400..2600, z 0..500. Wardrobe 600 x 500 at (2900, 250): x 2600..3200 touches the zone along x = 2600.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "window",
+          "wall": 0,
+          "offset_mm": 2000,
+          "width_mm": 1200,
+          "sill_mm": 900
+        }
+      ]
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [600, 500, 2000],
+        "pose": {
+          "x_mm": 2900,
+          "z_mm": 250,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

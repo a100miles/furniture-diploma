@@ -1,0 +1,50 @@
+{
+  "name": "h5_06_any_of_all_fail",
+  "why": "Bed at (800, 1000). Zone left fails (outside the room); zone right x 1600..2100 holds a chest 400 x 400 at (1800, 500): x 1600..2000. Both zones of the group fail, so one violation for the owner alone.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "bed",
+        "role": "bed",
+        "dims_mm": [1600, 2000, 900],
+        "pose": {
+          "x_mm": 800,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "zones": [
+          {
+            "side": "left",
+            "depth_mm": 500,
+            "any_of": "side"
+          },
+          {
+            "side": "right",
+            "depth_mm": 500,
+            "any_of": "side"
+          }
+        ]
+      },
+      {
+        "id": "chest",
+        "role": "chest",
+        "dims_mm": [400, 400, 500],
+        "pose": {
+          "x_mm": 1800,
+          "z_mm": 500,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H5",
+      "nodes": ["bed"]
+    }
+  ]
+}

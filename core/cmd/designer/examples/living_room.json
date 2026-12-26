@@ -1,0 +1,18 @@
+{
+  "room": {
+    "polygon_mm": [[0, 0], [5600, 0], [5600, 3000], [3400, 3000], [3400, 4600], [0, 4600]],
+    "height_mm": 2700,
+    "openings": [
+      {"kind": "door", "wall": 4, "offset_mm": 700, "width_mm": 900, "opens": "in"},
+      {"kind": "window", "wall": 0, "offset_mm": 2800, "width_mm": 1800, "sill_mm": 700},
+      {"kind": "window", "wall": 1, "offset_mm": 1500, "width_mm": 1400, "sill_mm": 850}
+    ]
+  },
+  "brief": {
+    "purpose": "living_room",
+    "occupants": 3,
+    "activities": ["tv", "guests"],
+    "budget_kzt": 1500000
+  },
+  "k": 3
+}

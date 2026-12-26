@@ -1,0 +1,23 @@
+{
+  "name": "h1_03_touching_two_walls",
+  "why": "Chest 1000 x 500 at (500, 250): x 0..1000, z 0..500. Its back and left edges lie exactly on the walls z = 0 and x = 0; touching is inside.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 500,
+          "z_mm": 250,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

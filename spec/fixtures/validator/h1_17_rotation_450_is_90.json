@@ -1,0 +1,23 @@
+{
+  "name": "h1_17_rotation_450_is_90",
+  "why": "Chest 1000 x 400 with rot_deg 450, which is 90: (lx, lz) maps to (x + lz, z - lx), footprint x 100..500, z 1250..2250: inside.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 400, 700],
+        "pose": {
+          "x_mm": 300,
+          "z_mm": 1750,
+          "rot_deg": 450
+        }
+      }
+    ]
+  },
+  "expected": []
+}

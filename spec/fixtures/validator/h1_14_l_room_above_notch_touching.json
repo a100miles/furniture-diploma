@@ -1,0 +1,23 @@
+{
+  "name": "h1_14_l_room_above_notch_touching",
+  "why": "L-shaped room: top bar x 0..4000, z 0..2000 and left leg x 0..2000, z 2000..4000; the notch x 2000..4000, z 2000..4000 is outside. Chest 1000 x 500 at (3500, 1750): x 3000..4000, z 1500..2000. Its front edge lies exactly on the wall z = 2000 of the notch (and its right edge on x = 4000); touching is inside.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 2000], [2000, 2000], [2000, 4000], [0, 4000]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 700],
+        "pose": {
+          "x_mm": 3500,
+          "z_mm": 1750,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

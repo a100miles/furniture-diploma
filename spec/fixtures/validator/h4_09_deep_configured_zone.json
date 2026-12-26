@@ -1,0 +1,40 @@
+{
+  "name": "h4_09_deep_configured_zone",
+  "why": "Config window_zone_mm 800: zone is z 0..800. Wardrobe at (2000, 750): z 500..1000 shares z 500..800.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700,
+      "openings": [
+        {
+          "kind": "window",
+          "wall": 0,
+          "offset_mm": 2000,
+          "width_mm": 1200,
+          "sill_mm": 900
+        }
+      ]
+    },
+    "config": {
+      "window_zone_mm": 800
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 500, 2000],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 750,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "rule": "H4",
+      "nodes": ["b", "window:0"]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "h2_10_l_sofa_mirrored_other_notch_free",
+  "why": "L sofa 2000 x 1000 at (2000, 1000) with rects [-1000,-500,1000,0] (back strip) and [0,0,1000,500] (chaise on the right). Mirrored: chaise x 1000..2000, z 1000..1500; the free notch is x 2000..3000, z 1000..1500. Table 600 x 400 at (2500, 1250): x 2200..2800, z 1050..1450 is in that notch: valid.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "sofa",
+        "role": "sofa",
+        "dims_mm": [2000, 1000, 800],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1000,
+          "rot_deg": 0
+        },
+        "mirror": true,
+        "rects_mm": [[-1000, -500, 1000, 0], [0, 0, 1000, 500]]
+      },
+      {
+        "id": "tbl",
+        "role": "tbl",
+        "dims_mm": [600, 400, 450],
+        "pose": {
+          "x_mm": 2500,
+          "z_mm": 1250,
+          "rot_deg": 0
+        }
+      }
+    ]
+  },
+  "expected": []
+}

@@ -1,0 +1,23 @@
+{
+  "name": "h1_10_rot30_clear_inside",
+  "why": "Chest 1000 x 400 turned 30 degrees at (2000, 1750). Half extents: x 500 cos30 + 200 sin30 = 533, z 500 sin30 + 200 cos30 = 423. So x 1467..2533, z 1327..2173: far from every wall.",
+  "input": {
+    "room": {
+      "polygon_mm": [[0, 0], [4000, 0], [4000, 3500], [0, 3500]],
+      "height_mm": 2700
+    },
+    "bodies": [
+      {
+        "id": "b",
+        "role": "b",
+        "dims_mm": [1000, 400, 700],
+        "pose": {
+          "x_mm": 2000,
+          "z_mm": 1750,
+          "rot_deg": 30
+        }
+      }
+    ]
+  },
+  "expected": []
+}
