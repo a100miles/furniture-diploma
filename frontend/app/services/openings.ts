@@ -2,6 +2,7 @@ import { doorZone, footprint, intersects, invalidIndices, type Rect } from "../.
 import { tr } from "../i18n";
 import type { Door, PlacedItem, Room, Wall } from "../../src/lib/types";
 import type { Product } from "./catalog";
+import type { Floor } from "./floors";
 import { refitWalls, wallsProblem, wallZones, type InnerWall } from "./walls";
 
 /** A window in a wall. offset is the centre along the wall, as for doors; sill and height in metres. */
@@ -20,6 +21,8 @@ export type PlannerRoom = Room & {
   open?: Span[];
   /** Partitions built inside the room. */
   walls?: InnerWall[];
+  /** The chosen floor covering. Without one the room's name decides. */
+  floor?: Floor;
 };
 
 export const WALLS: Wall[] = ["back", "left", "front", "right"];

@@ -70,6 +70,14 @@ describe("project edits", () => {
     expect(newItem(products.oslo, { ...room, length: 1, width: 1 }, [], "large")).toBeNull();
   });
 
+  it("keeps the chosen floor and refuses one it does not know", () => {
+    const project = { ...emptyProject, room: { ...room, floor: "marble" as const } };
+    expect(readProject(JSON.stringify(project)).room.floor).toBe("marble");
+    for (const floor of ["lava", "toString", 3, null]) {
+      expect(() => readProject(JSON.stringify({ ...emptyProject, room: { ...room, floor } }))).toThrow();
+    }
+  });
+
   it("round trips placements and preferences", () => {
     const project = { ...emptyProject, items: [sofa], style: "loft", budget: 420000 };
     expect(readProject(JSON.stringify(project))).toEqual(project);

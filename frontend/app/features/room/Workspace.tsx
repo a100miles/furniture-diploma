@@ -10,6 +10,8 @@ import { Icon, IconButton } from "../../ui/Icon";
 import { Painting } from "../../ui/Painting";
 import { FloorPlan } from "./FloorPlan";
 import { WallTools } from "./WallTools";
+import { FloorTools } from "./FloorTools";
+import type { Floor } from "../../services/floors";
 import { ATTRIBUTION, LICENSE_URL, fetchModel, genericFor, useGenericModels } from "./generic";
 import { defaultLight, type LightAngles } from "./windowLight";
 import { useI18n } from "../../i18n";
@@ -96,6 +98,14 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
   const [view, setView] = useState(supports3D ? "3D" : "2D");
   const [wallMode, setWallMode] = useState<WallMode>("cut");
   const [over, setOver] = useState(false);
+  const [flooring, setFlooring] = useState(false);
+  const [trying, setTrying] = useState<Floor | null>(null);
+  function chooseFloor(on: boolean) {
+    setFlooring(on);
+    setTrying(null);
+    if (on && walls.editing) walls.toggle(false);
+  }
+  useEffect(() => { if (walls.editing) chooseFloor(false); }, [walls.editing]);
   const [isolate, setIsolate] = useState(false);
   const [labels, setLabels] = useState(true);
   const [options, setOptions] = useState(false);
@@ -204,6 +214,9 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
         <button className="tool-label glass" aria-pressed={walls.editing} onClick={() => walls.toggle()} aria-label={t("Edit walls")} title={t("Edit walls")}>
           <Icon name="walls" size={19} /><span>{t("Walls")}</span>
         </button>
+        <button className="tool-label glass" aria-pressed={flooring} onClick={() => chooseFloor(!flooring)} aria-label={t("Choose a floor")} title={t("Choose a floor")}>
+          <Icon name="floor" size={20} /><span>{t("Floor")}</span>
+        </button>
         {aiUrl && items.length > 0 && <button className="tool-label glass" onClick={() => arranging.arrange()} disabled={arranging.busy}
           aria-label={arranging.busy ? t("Arranging…") : t("Arrange")} title={t("Arrange all pieces automatically")}>
           <Icon name="arrange" size={18} /><span>{arranging.busy ? t("Arranging…") : t("Arrange")}</span>
@@ -218,11 +231,11 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
           {three ? <>
             <Refusal refused={() => { setSupports3D(false); setView("2D"); }}><Suspense fallback={null}>
               {begun && <Scene view={camera} mode={wallMode} isolate={isolate} labels={labels} frame={frame} pick={nav.pick} editor={editor} models={models.index}
-                walls={walls} grab={nav.grab} onOver={setOver}
+                walls={walls} grab={nav.grab} onOver={setOver} trying={trying}
                 detailed={detailed} onFail={models.fail} watercolor={watercolor} angles={angles} onDrawn={showScene} />}
             </Suspense></Refusal>
             {!drawn && <Painting still label={t("Preparing 3D view…")} />}
-          </> : <FloorPlan frame={frame} pick={nav.pick} grab={nav.grab} isolate={isolate} editor={editor} walls={walls} />}
+          </> : <FloorPlan frame={frame} pick={nav.pick} grab={nav.grab} isolate={isolate} editor={editor} walls={walls} trying={trying} />}
         </div>
         <div className="feedback" role="status">
           {editor.storageError && <p className="warning">{editor.storageError}</p>}
@@ -248,7 +261,8 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
           <IconButton icon={expanded ? "shrink" : "expand"} label={expanded ? t("Show panels") : t("Expand room")} onClick={expand} />
         </div>
         {walls.editing && <WallTools editor={editor} walls={walls} />}
-        {items.length > 0 && !walls.editing && <div className="selection glass">
+        {flooring && <FloorTools editor={editor} preview={setTrying} close={() => chooseFloor(false)} />}
+        {items.length > 0 && !walls.editing && !flooring && <div className="selection glass">
           <select aria-label={t("Select furniture in the room")} value={selected?.uid ?? ""}
             onChange={event => { nav.setHand(false); editor.select(event.target.value || null); }}>
             <option value="">{t("In room ({n})", { n: items.length })}</option>

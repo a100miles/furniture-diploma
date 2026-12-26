@@ -1,4 +1,5 @@
 import { plannerRoom } from "./apartment";
+import { floorOf, floors, isWet } from "./floors";
 import { DOOR_HEIGHT, type PlannerRoom } from "./openings";
 import type { Project } from "./projects";
 import type { Product } from "./catalog";
@@ -47,10 +48,8 @@ export function estimate(project: Project, products: Record<string, Product>, al
     const s = surfaces(r.room);
     floor += s.floor;
     walls += s.walls;
-    if (!/bath|toilet|shower|laundry|\bwc\b|ванн|туалет|сануз|душев|прачеч/i.test(r.name)) {
-      dryFloor += s.floor;
-      skirting += s.skirting;
-    }
+    if (floors[floorOf(r.room, r.name)].group === "Wood") dryFloor += s.floor;
+    if (!isWet(r.name)) skirting += s.skirting;
     for (const item of r.items) {
       const p = products[item.item_id];
       pieces.set(p, (pieces.get(p) ?? 0) + 1);

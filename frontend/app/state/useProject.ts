@@ -4,6 +4,7 @@ import type { Door, PlacedItem, Placement, Room, Style, Wall } from "../../src/l
 import { footprint } from "../../src/lib/geometry";
 import type { Product } from "../services/catalog";
 import { conflicts as findConflicts, openingProblem, refit, wallLength, type PlannerRoom, type Window } from "../services/openings";
+import type { Floor } from "../services/floors";
 import { freeWall, WALL_LIMITS, wallsProblem, type InnerWall } from "../services/walls";
 import { focusable, plannerRoom, type Flat } from "../services/apartment";
 import { shared, withGaps } from "../services/structure";
@@ -357,6 +358,7 @@ export function useProject(initial: SavedProject | null, error: string) {
     say: setMessage,
     isSaved: Boolean(entry && last.current.project === project),
     setDesign: (change: Partial<Design>) => setProject(prev => ({ ...prev, design: { ...prev.design!, ...change } })),
+    setFloor: (floor: Floor) => update({ room: { ...room, floor } }, "floor"),
     setRates: (rates: Project["rates"]) => update({ rates }),
     setBudget: (budget: number) => update({ budget }),
     setStyle: (style: Style | "") => update({ style }),

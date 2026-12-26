@@ -20,7 +20,8 @@ export function WallTools({ editor, walls }: { editor: Editor; walls: Walls }) {
       {WALLS.map(wall => <option key={wall} value={wall}>{names[wall]}{notes[walls.state(wall)]}</option>)}
       {list.map((wall, i) => <option key={wall.id} value={wall.id}>{t("Interior wall {n}", { n: i + 1 })}</option>)}
     </select>
-    <button className="tool-label" onClick={walls.add} disabled={list.length >= WALL_LIMITS.count} title={t("Add an interior wall")}>
+    <button className="tool-label" onClick={walls.add} disabled={list.length >= WALL_LIMITS.count}
+      aria-label={t("Add an interior wall")} title={t("Add an interior wall")}>
       <Icon name="plus" size={18} /><span>{t("Wall")}</span>
     </button>
     {inner && <>

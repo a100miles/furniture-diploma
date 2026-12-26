@@ -48,6 +48,8 @@ While the view moves, one frame is drawn with an estimate of the sky. When it re
 
 Floors, veneer and plaster are CC0 textures from Poly Haven and ambientCG ([list](../frontend/public/textures/credits.txt)). Each floor covering knows the real size of its picture, so a board is as wide in the room as in the shop.
 
+**Choosing a floor.** **Floor** in the toolbar opens 13 coverings in three groups. Pointing at one shows it in the room, and choosing it keeps it for this room. The old floor stays until the new pictures have loaded. The plan draws the covering at its real scale. A room starts with oak, a kitchen or a bathroom from a floor plan with tiles. The estimate prices laminate for wood floors only.
+
 ## Loading
 
 The room is shown once walls, floors and models are ready, or after 7 seconds with simple shapes for what is missing. Shaders compile in the background. If the browser refuses WebGL 2, the planner continues in 2D.

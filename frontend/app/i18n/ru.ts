@@ -274,6 +274,25 @@ export const ru: Record<string, string> = {
   "Undo (Ctrl+Z)": "Отменить (Ctrl+Z)",
   "Redo (Ctrl+Shift+Z)": "Повторить (Ctrl+Shift+Z)",
 
+  // Floors
+  "Floor": "Пол",
+  "Choose a floor": "Выбрать пол",
+  "Finish choosing a floor": "Закончить с полом",
+  "Wood": "Дерево",
+  "Tile and stone": "Плитка и камень",
+  "Carpet": "Ковролин",
+  "Herringbone": "Ёлочка",
+  "White tile": "Белая плитка",
+  "Grey tile": "Серая плитка",
+  "Limestone": "Известняк",
+  "Marble": "Мрамор",
+  "Checkerboard": "Шахматная плитка",
+  "Terrazzo": "Терраццо",
+  "Concrete": "Бетон",
+  "Cream carpet": "Кремовый ковролин",
+  "Grey carpet": "Серый ковролин",
+  "{area} m² of tile, stone or carpet is not priced: we have no checked price for it yet.": "{area} м² плитки, камня или ковролина не посчитаны: проверенной цены у нас пока нет.",
+
   // Project messages
   "Couldn’t open the local save. Starting with an empty room.": "Не удалось открыть локальное сохранение. Начинаем с пустой комнаты.",
   "This ceiling is too low for the furniture or windows in another room.": "Потолок слишком низкий для мебели или окон в другой комнате.",
@@ -485,8 +504,8 @@ export const ru: Record<string, string> = {
   "How quantities are calculated": "Как считаются объёмы",
   "Wall area excludes doors, windows and open edges. Paint covers walls and ceilings in two coats at 140 g/m² per coat. Laminate includes 10% extra, rounded to full 2.131 m² packs.":
     "Площадь стен — без дверей, окон и открытых проёмов. Краска — на стены и потолки в два слоя по 140 г/м². Ламинат — с запасом 10%, с округлением до целых упаковок по 2,131 м².",
-  "Rooms labelled as bathrooms, toilets or laundry skip laminate and skirting. Imported plans use detected room rectangles and may miss alcoves. Preparation, wet-area finishes, skirting materials, underlay, delivery, plumbing and electrical work are excluded.":
-    "В ванных, туалетах и прачечных ламинат и плинтус не учитываются. Импортированные планы используют найденные прямоугольники комнат и могут не учитывать ниши. Подготовка, отделка мокрых зон, материалы плинтуса, подложка, доставка, сантехника и электрика не входят.",
+  "Laminate is counted for wood floors only. Rooms labelled as bathrooms, toilets or laundry skip skirting. Imported plans use detected room rectangles and may miss alcoves. Preparation, wet-area finishes, skirting materials, underlay, delivery, plumbing and electrical work are excluded.":
+    "Ламинат считается только для деревянных полов. В ванных, туалетах и прачечных плинтус не учитывается. Импортированные планы используют найденные прямоугольники комнат и могут не учитывать ниши. Подготовка, отделка мокрых зон, материалы плинтуса, подложка, доставка, сантехника и электрика не входят.",
   "Enter whole rates from 0 to 10 000 000 ₸.": "Введите целые расценки от 0 до 10 000 000 ₸.",
   "Reset prices": "Сбросить цены",
   "Apply prices": "Применить цены",

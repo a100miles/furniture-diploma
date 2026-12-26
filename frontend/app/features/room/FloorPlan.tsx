@@ -5,6 +5,7 @@ import { footprintSize } from "../../../src/lib/geometry";
 import { structure } from "../../services/structure";
 import { cm, focusable, type ApartmentState, type Box, type FlatRoom } from "../../services/apartment";
 import { doorSwing, edgeSpan, wallLength, WALLS, type PlannerRoom } from "../../services/openings";
+import { floorOf, floors, type Floor } from "../../services/floors";
 import { THICKNESS, wallRect, wallSolids } from "../../services/walls";
 import type { Editor } from "../../state/useProject";
 import type { Grip, Walls } from "../../state/useWalls";
@@ -108,8 +109,20 @@ function Flat({ apartment, editor }: { apartment: ApartmentState; editor: Editor
   </svg>;
 }
 
-export function FloorPlan({ editor, walls, frame, pick, grab, isolate }: {
-  editor: Editor; walls: Walls; frame: Frame; pick: (item: PlacedItem) => boolean; grab: (grip: Grip) => void; isolate: boolean;
+/** The covering at its real scale, turned like in the 3D view and pale enough to draw on. */
+function Covering({ room, floor, long }: { room: PlannerRoom; floor: Floor; long: "u" | "v" }) {
+  const { size: [w, l], grain } = floors[floor];
+  const turned = grain !== "" && grain !== long;
+  return <svg className="covering" viewBox={`0 0 ${room.width} ${room.length}`} aria-hidden="true">
+    <pattern id="covering" width={w} height={l} patternUnits="userSpaceOnUse" patternTransform={turned ? "rotate(90)" : undefined}>
+      <image href={`${import.meta.env.BASE_URL}textures/${floor}.webp`} width={w * 1.002} height={l * 1.002} preserveAspectRatio="none" />
+    </pattern>
+    <rect width={room.width} height={room.length} fill="url(#covering)" />
+  </svg>;
+}
+
+export function FloorPlan({ editor, trying, walls, frame, pick, grab, isolate }: {
+  editor: Editor; trying: Floor | null; walls: Walls; frame: Frame; pick: (item: PlacedItem) => boolean; grab: (grip: Grip) => void; isolate: boolean;
 }) {
   const { t } = useI18n();
   const { room, items } = editor.project;
@@ -117,6 +130,7 @@ export function FloorPlan({ editor, walls, frame, pick, grab, isolate }: {
   const transform = `translate(${frame.x}px, ${frame.y}px) scale(${frame.zoom})`;
   const plan = apartment?.plan;
   const target = plan?.rooms.find(r => r.id === apartment!.focus);
+  const own = editor.project.apartment?.plan.rooms.find(r => r.id === editor.project.apartment?.focus)?.name;
   const rim = walls.editing && !walls.fixed ? OUTER : 0;
   const floor = (
       <div className="floor" data-walls={walls.editing} style={plan && target ? {
@@ -129,6 +143,7 @@ export function FloorPlan({ editor, walls, frame, pick, grab, isolate }: {
           <span className="width-label" style={{ marginTop: `${rim / room.width * 100}%` }}>{room.width} {t("m")}</span>
           <span className="length-label" style={{ marginLeft: `${-rim / room.width * 100}%` }}>{room.length} {t("m")}</span>
         </>}
+        <Covering room={room} floor={trying ?? floorOf(room, own)} long={(plan ?? room).width >= (plan ?? room).length ? "u" : "v"} />
         <Openings room={room} />
         {items.map((item, i) => {
           const product = editor.products[item.item_id];

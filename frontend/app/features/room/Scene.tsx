@@ -1,8 +1,9 @@
 import { Line } from "@react-three/drei/core/Line";
 import { Canvas, createPortal, useThree } from "@react-three/fiber";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MeshBasicMaterial, NeutralToneMapping, OrthographicCamera, Scene as Overlay, Vector3 } from "three";
 import type { PlacedItem } from "../../../src/lib/types";
+import { floorOf, type Floor } from "../../services/floors";
 import type { PlannerRoom } from "../../services/openings";
 import type { Editor } from "../../state/useProject";
 import type { Grip, Walls } from "../../state/useWalls";
@@ -12,7 +13,7 @@ import { BuildingModel } from "./BuildingModel";
 import { projectedSize, type View, type WallMode } from "./camera";
 import { Furniture } from "./Furniture";
 import { loadIndex, type GenericIndex } from "./generic";
-import { estimate } from "./materials";
+import { covering, estimate } from "./materials";
 import { Neighbours } from "./Neighbours";
 import { StageView, useStage } from "./Stage";
 import { contactShadow } from "./textures";
@@ -128,9 +129,22 @@ function HoldIndex() {
   return null;
 }
 
-export default function Scene({ editor, walls, frame, pick, grab, onOver, models = {}, detailed, onFail = () => {}, onDrawn, watercolor, angles, view, mode, labels, isolate }: {
+/** The floor to draw: the wanted one as soon as its pictures are here, and until then the last one. */
+function useLaid(wanted: Floor) {
+  const [laid, setLaid] = useState(wanted);
+  useEffect(() => {
+    let live = true;
+    void covering(wanted).catch(() => {}).then(() => { if (live) setLaid(wanted); });
+    return () => { live = false; };
+  }, [wanted]);
+  return laid;
+}
+
+export default function Scene({ editor, trying, walls, frame, pick, grab, onOver, models = {}, detailed, onFail = () => {}, onDrawn, watercolor, angles, view, mode, labels, isolate }: {
   view: View; pick: (item: PlacedItem) => boolean; mode: WallMode; labels: boolean; isolate: boolean;
   walls: Walls; grab: (grip: Grip) => void; onOver: (on: boolean) => void;
+  /** A floor that is only being looked at. */
+  trying: Floor | null;
   editor: Editor; frame: Frame; models?: GenericIndex; detailed: boolean; onFail?: (asset: string) => void;
   onDrawn: () => void; watercolor: boolean; angles: LightAngles;
 }) {
@@ -147,7 +161,11 @@ export default function Scene({ editor, walls, frame, pick, grab, onOver, models
   const bounds = useMemo(() => apartment && flatRoom
     ? { x: -flatRoom.x, z: -flatRoom.z, width: apartment.plan.width, length: apartment.plan.length, height: room.height }
     : { x: 0, z: 0, ...room }, [apartment, flatRoom, room]);
-  const building = useMemo(() => apartment ? apartmentBuilding(apartment, room) : roomBuilding(room), [apartment, room]);
+  const floor = useLaid(trying ?? floorOf(room, editor.project.apartment?.plan.rooms.find(r => r.id === editor.project.apartment?.focus)?.name));
+  const building = useMemo(() => {
+    const shown = { ...room, floor };
+    return apartment ? apartmentBuilding(apartment, shown) : roomBuilding(shown);
+  }, [apartment, room, floor]);
   const overlay = useMemo(() => new Overlay(), []);
   return (
     <Canvas orthographic shadows="percentage" frameloop="demand" dpr={[1, 1.5]} camera={{ far: 250 }}

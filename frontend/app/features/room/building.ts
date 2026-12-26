@@ -1,6 +1,6 @@
 import type { Wall } from "../../../src/lib/types";
 import type { ApartmentState, Box } from "../../services/apartment";
-import { defaultFloor, type Floor } from "../../services/floors";
+import { defaultFloor, floorOf, type Floor } from "../../services/floors";
 import { DOOR_HEIGHT, wallLength, wallPieces, WALLS, type PlannerRoom, type Span } from "../../services/openings";
 import { apertureFrame, skirting, structure } from "../../services/structure";
 import { THICKNESS, wallRect, wallSolids, type InnerWall } from "../../services/walls";
@@ -112,7 +112,7 @@ export function roomBuilding(room: PlannerRoom): Building {
         facing: [a ? facings[side][0] : 0, b ? facings[end][1] : 0] });
     }
   }
-  const floor = defaultFloor(), inside = partitions(room);
+  const floor = floorOf(room), inside = partitions(room);
   return {
     height, solids: [...solids, ...inside.solids], skirting: [...strips, ...inside.skirting],
     slab: { x0: -OUTER, z0: -OUTER, x1: width + OUTER, z1: length + OUTER },
@@ -142,7 +142,7 @@ export function apartmentBuilding(apartment: ApartmentState, room: PlannerRoom):
     skirting: skirting(walls, openings, plan.rooms).map(shift),
     floors: [{ ...shift({ x0: 0, z0: 0, x1: plan.width, z1: plan.length }), y: 0, floor: defaultFloor() },
       ...plan.rooms.map(r => ({ ...shift({ x0: r.x, z0: r.z, x1: r.x + r.width, z1: r.z + r.length }), y: .002,
-        floor: defaultFloor(r.name) }))],
+        floor: floorOf(r.id === focus ? room : apartment.visited[r.id]?.room, r.name) }))],
   };
   for (const o of openings) {
     const { width, depth, rotation, x, z, side } = apertureFrame(o, target);

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { label } from "../../src/lib/format";
 import { STYLES } from "../../src/lib/types";
 import { categories, products } from "../services/catalog";
+import { floors } from "../services/floors";
 import { WALLS } from "../services/openings";
 import { translate, translatePlural } from ".";
 import { ru } from "./ru";
@@ -27,6 +28,7 @@ const dynamic = [
   ...categories, ...STYLES.map(label), ...WALLS.map(label),
   ...["width", "length", "height"].map(label), ...["closet", "bathroom", "living", "bedroom", "hall", "balcony", "kitchen"].map(label),
   ...Object.values(products).flatMap(p => [p.name, p.finish]),
+  ...Object.values(floors).flatMap(f => [f.label, f.group]),
   "Paint walls", "Paint ceilings", "Lay laminate", "Fit skirting", "Белоснежка · 15 kg",
   "Floorpan Indigo LM-024 · {n} packs", "m²", "m", "tins", ...WALLS,
 ];

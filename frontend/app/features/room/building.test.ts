@@ -56,6 +56,19 @@ describe("room as a building", () => {
   });
 });
 
+describe("floors", () => {
+  it("use what was chosen for the room, or what suits its name", () => {
+    expect(roomBuilding(room).floors.every(f => f.floor === "oak")).toBe(true);
+    expect(roomBuilding({ ...room, floor: "terrazzo" }).floors.every(f => f.floor === "terrazzo")).toBe(true);
+    const [living, bedroom, closet] = flat.rooms;
+    const plan = { ...flat, rooms: [living, bedroom, { ...closet, name: "Bathroom" }] };
+    const visited = { room2: { room: { ...plannerRoom(bedroom, 2.7), floor: "carpet-grey" as const }, items: [] } };
+    const own = { ...plannerRoom(living, 2.7), floor: "walnut" as const };
+    expect(apartmentBuilding({ plan, focus: "room1", visited }, own).floors.slice(1).map(f => f.floor))
+      .toEqual(["walnut", "carpet-grey", "tile-white"]);
+  });
+});
+
 describe("interior walls as a building", () => {
   const inside: PlannerRoom = { ...room, walls: [{ id: "w", along: "x", at: 2.5, from: 0, to: 3, doors: [{ offset: 1, width: .8 }] }] };
 

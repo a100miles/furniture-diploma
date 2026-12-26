@@ -31,3 +31,7 @@ export const isWet = (name: string) => wet.test(name);
 export function defaultFloor(name = ""): Floor {
   return isWet(name) ? "tile-white" : /kitchen|кух/i.test(name) ? "tile-grey" : "oak";
 }
+
+/** The covering of a room: the chosen one, or what a room with this name starts with. */
+export const floorOf = (room: { floor?: Floor } | undefined, name = "") => room?.floor ?? defaultFloor(name);
+export const isFloor = (id: unknown): id is Floor => typeof id === "string" && Object.prototype.hasOwnProperty.call(floors, id);
