@@ -68,7 +68,7 @@
   stroke-dashoffset: calc(1px - 1px * clamp(0, var(--drawn), 1));
   opacity: calc(clamp(0, var(--drawn) * 40, .8 - var(--at) * .36) * (1 - var(--painted) * 10));
 }
-.measures { fill: var(--ink); font: italic 400 66px var(--serif); text-anchor: middle; }
+.measures { fill: var(--ink); font: 400 56px "Space Mono", Consolas, monospace; text-anchor: middle; }
 .measures path { opacity: 0; transition: stroke-dashoffset 900ms ease-in-out, opacity 300ms; }
 .measures text { opacity: 0; transition: opacity 400ms; }
 .measures[data-shown=true] path { stroke-dashoffset: 0; opacity: .8; }
