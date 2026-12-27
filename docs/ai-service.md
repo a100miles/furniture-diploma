@@ -583,7 +583,7 @@ By default inference runs locally and needs no API key. The service also reads t
 | AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fake segmenter and OCR, fixture files | 334 passed |
 | AI service, live | `.venv\Scripts\python -m pytest ai\tests -m live` | Qwen server, E5 files, real index with Mebel.kz | 6 passed |
 | Go core | `cd core; go vet ./...; go test ./...` | — | 659 passed, counting subtests |
-| Frontend | `cd frontend; npm test` | — | 149 passed (3 live tests skipped) |
+| Frontend | `cd frontend; npm test` | — | 150 passed (3 live tests skipped) |
 | Frontend ↔ service, live | `cd frontend; $env:AULA_LIVE_AI_URL="http://127.0.0.1:8080"; npx vitest run app/services/ai.live.test.ts` | Running Go core and AI service | 3 passed |
 | Production build | `cd frontend; npm run build` | — | Passes |
 
