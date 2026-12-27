@@ -7,6 +7,7 @@ import { NavBar } from "../ui/NavBar";
 import { TeamPlan } from "./TeamPlan";
 import "./about.css";
 
+/** Off the site for now: Application.tsx has no address for it, and NavBar.tsx no icon. */
 export function About({ open }: { open: MouseEventHandler<HTMLAnchorElement> }) {
   const { t } = useI18n();
   // The numbers come from docs/ai-service.md (sections 7 and 9) and docs/relevance-evidence.md.

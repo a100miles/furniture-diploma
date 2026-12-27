@@ -16,9 +16,8 @@ export function NavBar({ here, open, children }: {
   };
   return <header className="navbar">
     <nav aria-label={t("Main navigation")}>
-      {([["home", "/", t("Home")], ["about", "/about", t("About us")]] as const).map(([page, href, label]) =>
-        <a key={page} href={href} aria-current={here === page ? "page" : undefined} onClick={here === page ? stay : open}
-          aria-label={label} title={label}><Icon name={page} size={23} /></a>)}
+      <a href="/" aria-current={here === "home" ? "page" : undefined} onClick={here === "home" ? stay : open}
+        aria-label={t("Home")} title={t("Home")}><Icon name="home" size={23} /></a>
       <div className="navbar-tools">{children}</div>
       {here !== "studio" && <>
         <a href="/planner#projects" aria-label={t("My projects")} title={t("My projects")}><Icon name="folder" size={23} /></a>

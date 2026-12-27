@@ -1,13 +1,12 @@
 import { lazy, Suspense, useEffect, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
-import { About } from "./pages/About";
 import { Landing } from "./pages/Landing";
 import { Sketch } from "./pages/Sketch";
 import { useI18n } from "./i18n";
 import { Painting, preparePainting } from "./ui/Painting";
 
 const Planner = lazy(() => import("./pages/Planner"));
-const here = () => /^\/planner\/?$/.test(location.pathname) ? "studio" : /^\/about\/?$/.test(location.pathname) ? "about" : "home";
+const here = () => /^\/planner\/?$/.test(location.pathname) ? "studio" : "home";
 
 /** Most visits never see it: the painting only starts if the planner takes a moment to arrive. */
 function Opening() {
@@ -25,7 +24,7 @@ export function Application() {
   const [page, setPage] = useState(here);
   const [drawing, setDrawing] = useState(false);
   useEffect(() => {
-    document.title = page === "home" ? "aula" : (page === "studio" ? t("Room Planner") : t("About us")) + " · aula";
+    document.title = page === "home" ? "aula" : t("Room Planner") + " · aula";
   }, [page, t]);
   useEffect(() => { if (page !== "studio") void preparePainting().catch(() => {}); }, [page]);
   useEffect(() => {
@@ -50,7 +49,6 @@ export function Application() {
     else (document as Document & { startViewTransition(change: () => void): void }).startViewTransition(() => flushSync(change));
   };
   if (page === "home") return <Landing open={open} />;
-  if (page === "about") return <About open={open} />;
 
   return <>
     <Suspense fallback={drawing ? null : <Opening />}>

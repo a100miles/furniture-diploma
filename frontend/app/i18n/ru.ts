@@ -20,7 +20,6 @@ export const ru: Record<string, string> = {
   "{width} × {depth} cm": "{width} × {depth} см",
   "{n} piece like this at Mebel.kz, price of 23 October 2026|{n} pieces like these at Mebel.kz, prices of 23 October 2026":
     "{n} такой предмет на Mebel.kz, цена на 23 октября 2026 года|{n} таких предмета на Mebel.kz, цены на 23 октября 2026 года|{n} таких предметов на Mebel.kz, цены на 23 октября 2026 года",
-  "About us": "О нас",
   "Three students,": "Три студента,",
   "one floor plan.": "один план.",
   "aula is our diploma project. It finds furniture that fits your room and your budget, and arranges it for you. Step into a room to see who builds what.": "aula — наш дипломный проект. Она подбирает мебель под вашу комнату и бюджет и сама её расставляет. Зайдите в комнату, чтобы узнать, кто что делает.",
