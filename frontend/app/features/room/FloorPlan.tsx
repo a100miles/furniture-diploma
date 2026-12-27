@@ -5,6 +5,7 @@ import { footprintSize } from "../../../src/lib/geometry";
 import { structure } from "../../services/structure";
 import { cm, focusable, type ApartmentState, type Box, type FlatRoom } from "../../services/apartment";
 import { doorSwing, edgeSpan, wallLength, WALLS, type PlannerRoom } from "../../services/openings";
+import { decorKinds, decorRect, type Decor } from "../../services/decor";
 import { floorOf, floors, type Floor } from "../../services/floors";
 import { THICKNESS, wallRect, wallSolids } from "../../services/walls";
 import type { Editor } from "../../state/useProject";
@@ -121,8 +122,41 @@ function Covering({ room, floor, long }: { room: PlannerRoom; floor: Floor; long
   </svg>;
 }
 
+/** Decor as plans draw it, in its own directions with its front at the bottom. */
+function Symbol({ kind, w, d }: { kind: Decor["kind"]; w: number; d: number }) {
+  const r = Math.min(w, d) / 2;
+  switch (kind) {
+    case "rug": return <><rect x={-w / 2} y={-d / 2} width={w} height={d} /><rect x={-w / 2 + .09} y={-d / 2 + .09} width={w - .18} height={d - .18} className="thin" /></>;
+    case "floor_lamp": case "table_lamp": case "pendant":
+      return <><circle r={Math.max(r, .12)} strokeDasharray={kind === "pendant" ? ".05 .04" : undefined} /><path d={`M${-r * .7} ${-r * .7}L${r * .7} ${r * .7}M${r * .7} ${-r * .7}L${-r * .7} ${r * .7}`} className="thin" /></>;
+    case "plant": return <><circle r={r} />{[0, 1, 2, 3, 4, 5].map(i => <path key={i} d={`M0 0Q${r * .5} ${-r * .35} ${r * .92} 0Q${r * .5} ${r * .35} 0 0`} transform={`rotate(${i * 60})`} className="thin" />)}</>;
+    case "vase": return <><circle r={Math.max(r, .07)} /><circle r={Math.max(r, .07) * .5} className="thin" /></>;
+    case "ottoman": return <circle r={r} />;
+    case "dining_table": return Math.abs(w - d) < .02 ? <circle r={r} /> : <rect x={-w / 2} y={-d / 2} width={w} height={d} rx={.04} />;
+    case "dining_chair": return <><rect x={-w / 2} y={-d / 2} width={w} height={d} rx={.08} /><path d={`M${-w / 2 + .05} ${-d / 2 + .09}H${w / 2 - .05}`} className="thin" /></>;
+    default: return <rect x={-w / 2} y={-Math.max(d, .06) / 2} width={w} height={Math.max(d, .06)} />;
+  }
+}
+
+/** Lamps, plants and other samples. Rugs lie under the furniture, the rest is drawn above it. */
+function DecorPlan({ editor, under, pick }: { editor: Editor; under: boolean; pick: (item: Decor) => boolean }) {
+  const { t } = useI18n();
+  const { room } = editor.project;
+  return <>{(room.decor ?? []).filter(d => (d.kind === "rug") === under).map(d => {
+    const { x0, x1, z0, z1 } = decorRect(d), [w, , l] = d.size;
+    // Small things are easier to take hold of with some room around them.
+    const pad = Math.max(0, .16 - Math.min(x1 - x0, z1 - z0) / 2);
+    const box = { x: x0 - pad, z: z0 - pad, w: x1 - x0 + 2 * pad, l: z1 - z0 + 2 * pad };
+    return <button key={d.id} className="decor" data-kind={d.kind} aria-label={t("Select: {name}", { name: t(decorKinds[d.kind].label).toLowerCase() })}
+      aria-pressed={editor.decor?.id === d.id} onClick={() => editor.select(d.id)} onPointerDown={() => pick(d)}
+      style={{ left: `${box.x / room.width * 100}%`, top: `${box.z / room.length * 100}%`, width: `${box.w / room.width * 100}%`, height: `${box.l / room.length * 100}%` }}>
+      <svg viewBox={`${-box.w / 2} ${-box.l / 2} ${box.w} ${box.l}`} aria-hidden="true"><g transform={`rotate(${d.rotation})`}><Symbol kind={d.kind} w={w} d={l} /></g></svg>
+    </button>;
+  })}</>;
+}
+
 export function FloorPlan({ editor, trying, walls, frame, pick, grab, isolate }: {
-  editor: Editor; trying: Floor | null; walls: Walls; frame: Frame; pick: (item: PlacedItem) => boolean; grab: (grip: Grip) => void; isolate: boolean;
+  editor: Editor; trying: Floor | null; walls: Walls; frame: Frame; pick: (item: PlacedItem | Decor) => boolean; grab: (grip: Grip) => void; isolate: boolean;
 }) {
   const { t } = useI18n();
   const { room, items } = editor.project;
@@ -144,6 +178,7 @@ export function FloorPlan({ editor, trying, walls, frame, pick, grab, isolate }:
           <span className="length-label" style={{ marginLeft: `${-rim / room.width * 100}%` }}>{room.length} {t("m")}</span>
         </>}
         <Covering room={room} floor={trying ?? floorOf(room, own)} long={(plan ?? room).width >= (plan ?? room).length ? "u" : "v"} />
+        <DecorPlan editor={editor} under pick={pick} />
         <Openings room={room} />
         {items.map((item, i) => {
           const product = editor.products[item.item_id];
@@ -162,6 +197,7 @@ export function FloorPlan({ editor, trying, walls, frame, pick, grab, isolate }:
             <i data-angle={item.rotation} />
           </button>;
         })}
+        <DecorPlan editor={editor} under={false} pick={pick} />
         {walls.editing && <WallGrips room={room} walls={walls} grab={grab} />}
       </div>);
   return (

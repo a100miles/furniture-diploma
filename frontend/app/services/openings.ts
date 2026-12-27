@@ -2,6 +2,7 @@ import { doorZone, footprint, intersects, invalidIndices, type Rect } from "../.
 import { tr } from "../i18n";
 import type { Door, PlacedItem, Room, Wall } from "../../src/lib/types";
 import type { Product } from "./catalog";
+import type { Decor } from "./decor";
 import type { Floor } from "./floors";
 import { refitWalls, wallsProblem, wallZones, type InnerWall } from "./walls";
 
@@ -23,6 +24,8 @@ export type PlannerRoom = Room & {
   walls?: InnerWall[];
   /** The chosen floor covering. Without one the room's name decides. */
   floor?: Floor;
+  /** Lamps, rugs, plants and other samples that no shop sells here. */
+  decor?: Decor[];
 };
 
 export const WALLS: Wall[] = ["back", "left", "front", "right"];

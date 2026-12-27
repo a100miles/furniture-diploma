@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Mesh, type Group } from "three";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Style } from "../../../src/lib/types";
 import type { Product } from "../../services/catalog";
@@ -8,13 +9,13 @@ import { createModel, genericModel } from "./model";
 import { useStage } from "./Stage";
 
 const files = new Map<string, Promise<Group>>();
-const loaded = new Map<string, Group>();
+export const loaded = new Map<string, Group>();
 
 /** Downloads a generic model once. Geometry and materials are shared by every copy in the room. */
 export function loadModel(model: GenericModel) {
   let file = files.get(model.id);
   if (!file) {
-    file = fetchModel(model).then(data => new GLTFLoader().parseAsync(data, "")).then(({ scene }) => {
+    file = fetchModel(model).then(data => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data, "")).then(({ scene }) => {
       loaded.set(model.id, scene);
       return scene;
     });

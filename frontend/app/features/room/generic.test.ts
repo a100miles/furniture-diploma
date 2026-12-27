@@ -3,7 +3,8 @@ import { Box3, BoxGeometry, Group, Mesh } from "three";
 import { footprint } from "../../../src/lib/geometry";
 import { samples } from "../../services/catalog";
 import { createModel, genericModel } from "./model";
-import { distortion, fit, genericFor, modelUrl, readIndex, type GenericModel } from "./generic";
+import { NEUTRAL } from "../../services/listing";
+import { colorGap, distortion, fit, genericFor, modelUrl, readDecor, readIndex, type GenericModel } from "./generic";
 
 const entry = (id: string, size: [number, number, number] = [1, 1, 1]): GenericModel => ({
   id, name: "Model", size, file: `${id}.glb`,
@@ -11,13 +12,34 @@ const entry = (id: string, size: [number, number, number] = [1, 1, 1]): GenericM
 });
 
 describe("generic model index", () => {
-  it("uses preferred styles when present and keeps size matching within a style", () => {
-    const loft = { ...entry("B07J2JGT7Y"), styles: ["loft"] };
+  it("prefers the room's style among models of a similar size, but not at any price", () => {
+    const loft = { ...entry("B07J2JGT7Y", [2.04, .94, .98]), styles: ["loft"] };
     const modern = { ...entry("B07B4M6CN1", [2.1, .82, .9]), styles: ["modern"] };
-    const index = readIndex({ models: { sofa: [loft, modern] } });
+    const corner = { ...entry("B07B4MYQM6", [3, .86, 2]), styles: ["loft"] };
+    const index = readIndex({ models: { sofa: [corner, loft, modern] } });
     expect(genericFor(samples[0], index, "loft")).toBe(loft);
     expect(genericFor(samples[0], index, "modern")).toBe(modern);
     expect(genericFor(samples[0], index, "minimalist")).toBe(modern);
+    // A corner sofa stays a corner sofa in every style.
+    expect(genericFor({ ...samples[0], width: 2.9, depth: 1.9 }, index, "modern")).toBe(corner);
+  });
+
+  it("takes the model in the listed colour when the sizes are alike", () => {
+    const green = { ...entry("B075X4F3PF", [1.9, .8, .9]), color: "#2f4433" };
+    const beige = { ...entry("B071SLGYB3", [1.9, .82, .9]), color: "#c9bda8" };
+    const index = readIndex({ models: { sofa: [green, beige] } });
+    const sofa = { ...samples[0], width: 1.9, height: .8, depth: .9 };
+    expect(genericFor({ ...sofa, color: "#d8c7a9" }, index)).toBe(beige);
+    expect(genericFor({ ...sofa, color: "#8d9b78" }, index)).toBe(green);
+    expect(genericFor({ ...sofa, color: NEUTRAL }, index)).toBe(green);  // colour not listed: size alone
+    expect(colorGap("#a3a39c", "#a3a39c")).toBe(0);
+    expect(colorGap("#ece9e0", "#45453f")).toBeGreaterThan(colorGap("#ece9e0", "#a3a39c"));
+  });
+
+  it("reads decor apart from furniture, so that neither can stand in for the other", () => {
+    const data = { models: { rug: [entry("B07HSM29ST", [2.4, .015, 1.5])] }, decor: { rug: [entry("B07HSM29ST", [2.4, .015, 1.5])], sofa: [entry("B07B4M6CN1")] } };
+    expect(readIndex(data)).toEqual({});
+    expect(Object.keys(readDecor(data))).toEqual(["rug"]);
   });
 
   it("keeps well-formed entries and drops the rest", () => {

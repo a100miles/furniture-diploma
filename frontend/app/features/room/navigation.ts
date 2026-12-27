@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as Pointer, type MouseEvent } from "react";
 import type { PlacedItem } from "../../../src/lib/types";
+import type { Decor } from "../../services/decor";
 import type { Editor } from "../../state/useProject";
 import type { Grip, Walls } from "../../state/useWalls";
 import { homeView, orbitFrom, projectedSize, type View } from "./camera";
@@ -30,7 +31,7 @@ export function groundDelta(view: View, dx: number, dy: number, scale: number) {
 }
 
 type Gesture = {
-  first: Point; second?: Point; pan: boolean; item?: PlacedItem; grip?: Grip;
+  first: Point; second?: Point; pan: boolean; item?: PlacedItem | Decor; grip?: Grip;
   view: View; frame: Frame; rect: DOMRect; moved: boolean;
 };
 
@@ -87,11 +88,11 @@ export function useNavigation(editor: Editor, three: boolean, isolated: boolean,
   }
   // Only hit-test on press. Later movement is independent of the complexity of the mesh.
   /** Whether the press was on something to take. Furniture stays put while walls are edited. */
-  function pick(item: PlacedItem) {
+  function pick(item: PlacedItem | Decor) {
     const drag = gesture.current;
     if (walls.editing || !drag || drag.second || drag.pan) return false;
     drag.item = item;
-    editor.select(item.uid);
+    editor.select("uid" in item ? item.uid : item.id);
     return true;
   }
   function grab(grip: Grip) {
@@ -117,7 +118,8 @@ export function useNavigation(editor: Editor, three: boolean, isolated: boolean,
       if (!scale) return;
       const delta = three ? groundDelta(view, dx, dy, scale) : { x: dx / scale, z: dy / scale };
       if (drag.grip) walls.drag(drag.grip, delta.x, delta.z, done);
-      else if (item) editor.move(item, item.x + delta.x, item.z + delta.z);
+      else if (item && "uid" in item) editor.move(item, item.x + delta.x, item.z + delta.z);
+      else if (item) editor.moveDecor(item, item.x + delta.x, item.z + delta.z);
     } else if (drag.pan || !three) {
       setFrame({ ...base, x: base.x + dx, y: base.y + dy });
     } else setCamera(orbitFrom(view, dx, dy));

@@ -3,6 +3,7 @@ import { Canvas, createPortal, useThree } from "@react-three/fiber";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MeshBasicMaterial, NeutralToneMapping, OrthographicCamera, Scene as Overlay, Vector3 } from "three";
 import type { PlacedItem } from "../../../src/lib/types";
+import { decorHeight, decorRect, type Decor } from "../../services/decor";
 import { floorOf, type Floor } from "../../services/floors";
 import type { PlannerRoom } from "../../services/openings";
 import type { Editor } from "../../state/useProject";
@@ -11,8 +12,9 @@ import type { Frame } from "./navigation";
 import { apartmentBuilding, roomBuilding, type Building } from "./building";
 import { BuildingModel } from "./BuildingModel";
 import { projectedSize, type View, type WallMode } from "./camera";
+import { DecorPieces } from "./Decor";
 import { Furniture } from "./Furniture";
-import { loadIndex, type GenericIndex } from "./generic";
+import { loadIndex, type DecorIndex, type GenericIndex } from "./generic";
 import { covering, estimate } from "./materials";
 import { Neighbours } from "./Neighbours";
 import { StageView, useStage } from "./Stage";
@@ -86,7 +88,15 @@ const Piece = memo(function Piece({ item, product, style, selected, invalid, mod
 
 /** Keep catalogue footprints sharp and legible on top of both render styles. */
 function Outlines({ editor, overlay }: { editor: Editor; overlay: Overlay }) {
+  const { decor, project: { room, items } } = editor;
+  const box = decor && decorRect(decor), y = decor ? decorHeight(decor, room, items, editor.products) + .01 : 0;
+  // Around the base, or around something flat on a wall.
+  const flat = decor && (decor.kind === "picture" || decor.kind === "mirror"), top = decor && flat ? decor.size[1] : 0;
+  const [ax, az] = decor && flat && decor.rotation % 180 ? [0, 1] : [1, 0];
   return createPortal(<>
+    {decor && box && <Outline invalid={false} points={flat ? ([[-1, 0], [1, 0], [1, 1], [-1, 1], [-1, 0]].map(([s, up]) =>
+      [decor.x + ax * s * decor.size[0] / 2, y + up * top, decor.z + az * s * decor.size[0] / 2]) as Point[])
+      : [[box.x0, y, box.z0], [box.x1, y, box.z0], [box.x1, y, box.z1], [box.x0, y, box.z1], [box.x0, y, box.z0]]} />}
     {editor.project.items.map((item, i) => {
       const invalid = editor.conflicts.has(i);
       if (!invalid && editor.selected?.uid !== item.uid) return null;
@@ -94,12 +104,17 @@ function Outlines({ editor, overlay }: { editor: Editor; overlay: Overlay }) {
       const x = product.width / 2, z = product.depth / 2;
       const points: Point[] = [[-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z], [-x, 0, -z]];
       return <group key={item.uid} position={[item.x, .01, item.z]} rotation-y={-item.rotation * Math.PI / 180}>
-        <Line points={points} color="#fffdf3" lineWidth={4} depthTest={false} toneMapped={false} />
-        <Line points={points} color={invalid ? "#c62d1f" : "#15608c"} lineWidth={2.3}
-          depthTest={false} toneMapped={false} renderOrder={1} />
+        <Outline points={points} invalid={invalid} />
       </group>;
     })}
   </>, overlay);
+}
+
+function Outline({ points, invalid }: { points: Point[]; invalid: boolean }) {
+  return <>
+    <Line points={points} color="#fffdf3" lineWidth={4} depthTest={false} toneMapped={false} />
+    <Line points={points} color={invalid ? "#c62d1f" : "#15608c"} lineWidth={2.3} depthTest={false} toneMapped={false} renderOrder={1} />
+  </>;
 }
 
 function Light({ building, room, angles }: { building: Building; room: PlannerRoom; angles: LightAngles }) {
@@ -129,6 +144,18 @@ function HoldIndex() {
   return null;
 }
 
+/** The outer walls that the cutaway view leaves standing, by the rule in the wall shader. */
+function standingWalls(mode: WallMode, azimuth: number) {
+  if (mode !== "cut") return mode === "full" ? "all" : "";
+  const x = Math.sin(azimuth), z = Math.cos(azimuth);
+  return Object.entries({ back: -z, front: z, left: -x, right: x }).filter(([, towards]) => towards < .07).map(([wall]) => wall).join();
+}
+
+/** The room without its decor, which changes far more often than the walls. */
+function useShell({ width, length, height, doors, windows, open, walls, floor }: PlannerRoom): PlannerRoom {
+  return useMemo(() => ({ width, length, height, doors, windows, open, walls, floor }), [width, length, height, doors, windows, open, walls, floor]);
+}
+
 /** The floor to draw: the wanted one as soon as its pictures are here, and until then the last one. */
 function useLaid(wanted: Floor) {
   const [laid, setLaid] = useState(wanted);
@@ -140,21 +167,21 @@ function useLaid(wanted: Floor) {
   return laid;
 }
 
-export default function Scene({ editor, trying, walls, frame, pick, grab, onOver, models = {}, detailed, onFail = () => {}, onDrawn, watercolor, angles, view, mode, labels, isolate }: {
-  view: View; pick: (item: PlacedItem) => boolean; mode: WallMode; labels: boolean; isolate: boolean;
+export default function Scene({ editor, trying, walls, frame, pick, grab, onOver, models = {}, decor, detailed, onFail = () => {}, onDrawn, watercolor, angles, view, mode, labels, isolate }: {
+  view: View; pick: (item: PlacedItem | Decor) => boolean; mode: WallMode; labels: boolean; isolate: boolean;
   walls: Walls; grab: (grip: Grip) => void; onOver: (on: boolean) => void;
   /** A floor that is only being looked at. */
   trying: Floor | null;
-  editor: Editor; frame: Frame; models?: GenericIndex; detailed: boolean; onFail?: (asset: string) => void;
+  editor: Editor; frame: Frame; models?: GenericIndex; decor: DecorIndex; detailed: boolean; onFail?: (asset: string) => void;
   onDrawn: () => void; watercolor: boolean; angles: LightAngles;
 }) {
-  const { room, items, style } = editor.project;
-  const { products } = editor;
+  const { items, style } = editor.project;
+  const { products } = editor, room = useShell(editor.project.room);
   // A drag only changes the focused room's pieces. Keep the rest of the apartment mounted
   // and route the next pick or room switch to the current editor, including the latest items.
   const handlers = useRef({ pick, focusRoom: editor.focusRoom });
   useLayoutEffect(() => { handlers.current = { pick, focusRoom: editor.focusRoom }; });
-  const selectPiece = useMemo(() => (item: PlacedItem) => handlers.current.pick(item), []);
+  const selectPiece = useMemo(() => (item: PlacedItem | Decor) => handlers.current.pick(item), []);
   const openRoom = useMemo(() => (id: string) => handlers.current.focusRoom(id), []);
   const apartment = isolate ? undefined : editor.project.apartment;
   const flatRoom = apartment?.plan.rooms.find(r => r.id === apartment.focus);
@@ -167,6 +194,7 @@ export default function Scene({ editor, trying, walls, frame, pick, grab, onOver
     return apartment ? apartmentBuilding(apartment, shown) : roomBuilding(shown);
   }, [apartment, room, floor]);
   const overlay = useMemo(() => new Overlay(), []);
+  const shown = walls.editing ? "low" : mode;
   return (
     <Canvas orthographic shadows="percentage" frameloop="demand" dpr={[1, 1.5]} camera={{ far: 250 }}
       gl={{ antialias: false, toneMapping: NeutralToneMapping, powerPreference: "high-performance" }}>
@@ -177,9 +205,10 @@ export default function Scene({ editor, trying, walls, frame, pick, grab, onOver
         {walls.editing && <WallGrips room={room} walls={walls} grab={grab} overlay={overlay} onOver={onOver} />}
         {detailed && <HoldIndex />}
         <Ground building={building} />
-        <BuildingModel building={building} angle={view.azimuth} mode={walls.editing ? "low" : mode} />
-        {apartment && <Neighbours apartment={apartment} products={products} style={style} models={models}
+        <BuildingModel building={building} angle={view.azimuth} mode={shown} />
+        {apartment && <Neighbours apartment={apartment} products={products} style={style} models={models} decor={decor} full={shown === "full"}
           onFail={onFail} labels={labels} open={openRoom} />}
+        <DecorPieces room={editor.project.room} products={products} items={items} decor={decor} standing={standingWalls(shown, view.azimuth)} pick={selectPiece} />
         {items.map((item, i) => <Piece key={item.uid} pick={selectPiece} item={item} product={products[item.item_id]}
           style={style} selected={editor.selected?.uid === item.uid} invalid={editor.conflicts.has(i)}
           models={models} onFail={onFail} />)}

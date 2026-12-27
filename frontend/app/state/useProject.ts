@@ -4,6 +4,7 @@ import type { Door, PlacedItem, Placement, Room, Style, Wall } from "../../src/l
 import { footprint } from "../../src/lib/geometry";
 import type { Product } from "../services/catalog";
 import { conflicts as findConflicts, openingProblem, refit, wallLength, type PlannerRoom, type Window } from "../services/openings";
+import { carry, DECOR_LIMIT, newDecor, placeDecor, settleDecor, type Decor, type DecorKind } from "../services/decor";
 import type { Floor } from "../services/floors";
 import { freeWall, WALL_LIMITS, wallsProblem, type InnerWall } from "../services/walls";
 import { focusable, plannerRoom, type Flat } from "../services/apartment";
@@ -40,6 +41,7 @@ export function useProject(initial: SavedProject | null, error: string) {
   // Every product the room can show: the samples plus saved marketplace snapshots.
   const products = useMemo(() => catalogFor({ listings }), [listings]);
   const selected = items.find(i => i.uid === selectedId);
+  const decor = room.decor?.find(d => d.id === selectedId);
   // In an apartment the budget covers every room.
   const total = useMemo(() => allItems(project).reduce((sum, i) => sum + products[i.item_id].price, 0), [items, project.apartment, products]);
   const conflicts = useMemo(() => findConflicts(room, items, products), [room, items, products]);
@@ -92,7 +94,7 @@ export function useProject(initial: SavedProject | null, error: string) {
     }
     const openings = refit(room, size, shift);
     if (typeof openings === "string") return openings;
-    const next = { ...room, ...size, ...openings };
+    const next = settleDecor({ ...room, ...size, ...openings }, shift);
     const adjusted: PlacedItem[] = [];
     for (const item of items) {
       const placed = position(item, next, item.x + shift.x, item.z + shift.z, item.rotation, products);
@@ -174,14 +176,14 @@ export function useProject(initial: SavedProject | null, error: string) {
       return tr("Move furniture out of the door swing first.");
     }
     if (wallsProblem({ ...room, doors, windows })) return tr("An interior wall is in the way.");
-    update({ room: { ...room, doors, windows } });
+    update({ room: settleDecor({ ...room, doors, windows }) });
     return "";
   }
 
   /** Replaces the interior walls. Returns why not, or "" when applied. Pieces in the way are marked. */
   function setWalls(walls: InnerWall[], name = "") {
     const problem = wallsProblem({ ...room, walls });
-    if (!problem) update({ room: { ...room, walls } }, name);
+    if (!problem) update({ room: settleDecor({ ...room, walls }) }, name);
     return problem;
   }
 
@@ -212,13 +214,40 @@ export function useProject(initial: SavedProject | null, error: string) {
         const visit = visited[next.id] ?? { room: plannerRoom(next, room.height), items: [] };
         visited[next.id] = { ...visit, room: withGaps(visit.room, next, [theirs], !gone) };
       }
-      return update({ room: withGaps(room, target, sides.map(s => s.mine), !gone), apartment: { ...apartment, visited } });
+      return update({ room: settleDecor(withGaps(room, target, sides.map(s => s.mine), !gone)), apartment: { ...apartment, visited } });
     }
     const elsewhere = <T extends { wall: Wall }>(list: T[] = []) => list.filter(o => o.wall !== wall);
     const length = wallLength(room, wall);
     const next: PlannerRoom = { ...room, open: gone ? elsewhere(room.open) : [...elsewhere(room.open), { wall, offset: length / 2, width: length }],
       ...(!gone && { doors: elsewhere(room.doors), windows: elsewhere(room.windows) }) };
-    update({ room: next });
+    update({ room: settleDecor(next) });
+  }
+
+  /** Puts a sample lamp, rug, plant or picture where such a thing usually goes. */
+  function addDecor(kind: DecorKind, model: { id: string; size: Decor["size"] }) {
+    const list = room.decor ?? [];
+    if (list.length >= DECOR_LIMIT) return setMessage(tr("This room has enough decor. Remove something first."));
+    const item = newDecor(kind, model, room, items, products, newUid());
+    update({ room: { ...room, decor: [...list, item] } });
+    select(item.id);
+  }
+
+  function moveDecor(item: Decor, x: number, z: number, rotation = item.rotation) {
+    const list = room.decor ?? [];
+    const now = list.find(d => d.id === item.id), next = now && placeDecor({ ...now, rotation }, room, x, z);
+    if (!next || (now.x === next.x && now.z === next.z && now.rotation === next.rotation)) return;
+    update({ room: { ...room, decor: list.map(d => d.id === item.id ? next : d) } }, `move ${item.id}`);
+  }
+
+  /** The room with the lamps and vases of moved pieces still standing on them. */
+  function carried(moved: PlacedItem[]): PlannerRoom {
+    const before = room.decor;
+    if (!before?.length) return room;
+    const after = moved.reduce((list, to) => {
+      const from = items.find(i => i.uid === to.uid);
+      return from ? carry(list, products[to.item_id], from, to) : list;
+    }, before);
+    return after === before ? room : { ...room, decor: after };
   }
 
   /**
@@ -237,7 +266,7 @@ export function useProject(initial: SavedProject | null, error: string) {
       return false;
     }
     const next = result.items;
-    update({ items: next });
+    update({ items: next, room: carried(next) });
     offerUndo(true);
     setMessage(note || trn(next.length, "Arranged {n} piece.", "Arranged {n} pieces."));
     return true;
@@ -297,11 +326,11 @@ export function useProject(initial: SavedProject | null, error: string) {
     }
     const current = items.find(entry => entry.uid === item.uid);
     if (!current || (current.x === next.x && current.z === next.z && current.rotation === rotation)) return;
-    update({ items: items.map(entry => entry.uid === item.uid ? next : entry) }, `move ${item.uid}`);
+    update({ items: items.map(entry => entry.uid === item.uid ? next : entry), room: carried([next]) }, `move ${item.uid}`);
   }
 
   function remove() {
-    update({ items: items.filter(i => i.uid !== selectedId) });
+    update(decor ? { room: { ...room, decor: room.decor!.filter(d => d !== decor) } } : { items: items.filter(i => i.uid !== selectedId) });
     select(null);
   }
 
@@ -362,7 +391,12 @@ export function useProject(initial: SavedProject | null, error: string) {
     setRates: (rates: Project["rates"]) => update({ rates }),
     setBudget: (budget: number) => update({ budget }),
     setStyle: (style: Style | "") => update({ style }),
-    rotate: (direction = 1) => selected && move(selected, selected.x, selected.z, (selected.rotation + 360 + 90 * direction) % 360),
+    decor, addDecor, moveDecor,
+    rotate: (direction = 1) => {
+      const turn = (rotation: number) => (rotation + 360 + 90 * direction) % 360;
+      if (selected) move(selected, selected.x, selected.z, turn(selected.rotation));
+      else if (decor) moveDecor(decor, decor.x, decor.z, turn(decor.rotation));
+    },
   };
 }
 

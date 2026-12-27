@@ -10,7 +10,9 @@ import { Icon, IconButton } from "../../ui/Icon";
 import { Painting } from "../../ui/Painting";
 import { FloorPlan } from "./FloorPlan";
 import { WallTools } from "./WallTools";
+import { DecorTools } from "./DecorTools";
 import { FloorTools } from "./FloorTools";
+import { decorKinds } from "../../services/decor";
 import type { Floor } from "../../services/floors";
 import { ATTRIBUTION, LICENSE_URL, fetchModel, genericFor, useGenericModels } from "./generic";
 import { defaultLight, type LightAngles } from "./windowLight";
@@ -47,7 +49,7 @@ function LightControls({ angles, change }: { angles: LightAngles; change: (next:
 
 function useEditingKeys(editor: Editor, walls: Walls) {
   useEffect(() => {
-    const selected = editor.selected;
+    const { selected, decor } = editor;
     function handle(event: KeyboardEvent) {
       if (document.querySelector("dialog[open]") || event.altKey ||
           event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
@@ -70,13 +72,15 @@ function useEditingKeys(editor: Editor, walls: Walls) {
         event.preventDefault();
         return;
       }
-      if (!selected) return;
-      const { x, z } = selected;
+      const piece = selected ?? decor;
+      if (!piece) return;
+      const move = (dx: number, dz: number) => selected ? editor.move(selected, piece.x + dx, piece.z + dz)
+        : editor.moveDecor(decor!, piece.x + dx, piece.z + dz);
       switch (key) {
-        case "arrowleft": editor.move(selected, x - step, z); break;
-        case "arrowright": editor.move(selected, x + step, z); break;
-        case "arrowup": editor.move(selected, x, z - step); break;
-        case "arrowdown": editor.move(selected, x, z + step); break;
+        case "arrowleft": move(-step, 0); break;
+        case "arrowright": move(step, 0); break;
+        case "arrowup": move(0, -step); break;
+        case "arrowdown": move(0, step); break;
         case "r": editor.rotate(event.shiftKey ? -1 : 1); break;
         case "delete": editor.remove(); break;
         case "escape": editor.select(null); break;
@@ -98,14 +102,14 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
   const [view, setView] = useState(supports3D ? "3D" : "2D");
   const [wallMode, setWallMode] = useState<WallMode>("cut");
   const [over, setOver] = useState(false);
-  const [flooring, setFlooring] = useState(false);
+  const [tray, setTray] = useState<"floor" | "decor" | "">("");
   const [trying, setTrying] = useState<Floor | null>(null);
-  function chooseFloor(on: boolean) {
-    setFlooring(on);
+  function open(next: typeof tray) {
+    setTray(next);
     setTrying(null);
-    if (on && walls.editing) walls.toggle(false);
+    if (next && walls.editing) walls.toggle(false);
   }
-  useEffect(() => { if (walls.editing) chooseFloor(false); }, [walls.editing]);
+  useEffect(() => { if (walls.editing) open(""); }, [walls.editing]);
   const [isolate, setIsolate] = useState(false);
   const [labels, setLabels] = useState(true);
   const [options, setOptions] = useState(false);
@@ -158,7 +162,7 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
     return () => clearTimeout(timer);
   }, [editor.message, editor.canUndoArrangement, editor.say]);
   const generic = selected ? genericFor(editor.products[selected.item_id], models.index, editor.project.style) : undefined;
-  const credited = options && three && allItems(editor.project).some(entry => genericFor(editor.products[entry.item_id], models.index));
+  const credited = options && three && (!!room.decor?.length || allItems(editor.project).some(entry => genericFor(editor.products[entry.item_id], models.index)));
   const warning = editor.conflicts.size ? t("Marked pieces overlap each other or a wall, or block a door or window. Move them.")
     : editor.total > editor.project.budget ? t("The room is over budget.") : "";
   return (
@@ -199,10 +203,10 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
             {!supports3D && <p>{t("3D needs WebGL 2. Editing in 2D.")}</p>}
             {three && <p className="model-credit">
               {credited && <>
-                {t("Some pieces use generic models at their listed sizes.")}{" "}
+                {t("Pieces are drawn with generic models at their listed sizes. Decor is a sample at its own size.")}{" "}
                 <a title={ATTRIBUTION} href={generic?.page ?? "https://amazon-berkeley-objects.s3.amazonaws.com/index.html"}
                   target="_blank" rel="noreferrer">ABO</a> © Amazon.com,{" "}
-                <a href={LICENSE_URL} target="_blank" rel="noreferrer">CC BY 4.0</a>, {t("scaled")} · </>}
+                <a href={LICENSE_URL} target="_blank" rel="noreferrer">CC BY 4.0</a>, {t("simplified and scaled")} · </>}
               <a href="/textures/credits.txt" target="_blank" rel="noreferrer">{t("Surfaces")}: Poly Haven, ambientCG · CC0</a>
             </p>}
           </div>}
@@ -214,9 +218,13 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
         <button className="tool-label glass" aria-pressed={walls.editing} onClick={() => walls.toggle()} aria-label={t("Edit walls")} title={t("Edit walls")}>
           <Icon name="walls" size={19} /><span>{t("Walls")}</span>
         </button>
-        <button className="tool-label glass" aria-pressed={flooring} onClick={() => chooseFloor(!flooring)} aria-label={t("Choose a floor")} title={t("Choose a floor")}>
+        <button className="tool-label glass" aria-pressed={tray === "floor"} onClick={() => open(tray === "floor" ? "" : "floor")} aria-label={t("Choose a floor")} title={t("Choose a floor")}>
           <Icon name="floor" size={20} /><span>{t("Floor")}</span>
         </button>
+        {!!Object.keys(models.decor).length && <button className="tool-label glass" aria-pressed={tray === "decor"} onClick={() => open(tray === "decor" ? "" : "decor")}
+          aria-label={t("Add decor")} title={t("Add decor")}>
+          <Icon name="lamp" size={20} /><span>{t("Decor")}</span>
+        </button>}
         {aiUrl && items.length > 0 && <button className="tool-label glass" onClick={() => arranging.arrange()} disabled={arranging.busy}
           aria-label={arranging.busy ? t("Arranging…") : t("Arrange")} title={t("Arrange all pieces automatically")}>
           <Icon name="arrange" size={18} /><span>{arranging.busy ? t("Arranging…") : t("Arrange")}</span>
@@ -230,7 +238,7 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
           role="group" aria-label={t("{view} room, {w} by {l} metres", { view, w: room.width, l: room.length }) + ", " + tn(items.length, "{n} piece", "{n} pieces")}>
           {three ? <>
             <Refusal refused={() => { setSupports3D(false); setView("2D"); }}><Suspense fallback={null}>
-              {begun && <Scene view={camera} mode={wallMode} isolate={isolate} labels={labels} frame={frame} pick={nav.pick} editor={editor} models={models.index}
+              {begun && <Scene view={camera} mode={wallMode} isolate={isolate} labels={labels} frame={frame} pick={nav.pick} editor={editor} models={models.index} decor={models.decor}
                 walls={walls} grab={nav.grab} onOver={setOver} trying={trying}
                 detailed={detailed} onFail={models.fail} watercolor={watercolor} angles={angles} onDrawn={showScene} />}
             </Suspense></Refusal>
@@ -261,8 +269,18 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
           <IconButton icon={expanded ? "shrink" : "expand"} label={expanded ? t("Show panels") : t("Expand room")} onClick={expand} />
         </div>
         {walls.editing && <WallTools editor={editor} walls={walls} />}
-        {flooring && <FloorTools editor={editor} preview={setTrying} close={() => chooseFloor(false)} />}
-        {items.length > 0 && !walls.editing && !flooring && <div className="selection glass">
+        {tray === "floor" && <FloorTools editor={editor} preview={setTrying} close={() => open("")} />}
+        {tray === "decor" && <DecorTools editor={editor} decor={models.decor} close={() => open("")} />}
+        {editor.decor && !walls.editing && <div className="selection glass">
+          <p>{t(decorKinds[editor.decor.kind].label)}<small>{t("{w} × {d} × {h} cm", { w: Math.round(editor.decor.size[0] * 100), d: Math.round(editor.decor.size[2] * 100), h: Math.round(editor.decor.size[1] * 100) })} · {t("sample, not for sale")}</small></p>
+          {!["picture", "mirror"].includes(editor.decor.kind) && <>
+            <IconButton icon="rotate" className="reverse" label={t("Rotate left 90°")} onClick={() => editor.rotate(-1)} />
+            <IconButton icon="rotate" label={t("Rotate 90° (R)")} onClick={() => editor.rotate()} />
+          </>}
+          <IconButton icon="remove" label={t("Remove (Delete)")} onClick={editor.remove} />
+          <IconButton icon="close" label={t("Deselect")} onClick={() => editor.select(null)} />
+        </div>}
+        {items.length > 0 && !walls.editing && !tray && !editor.decor && <div className="selection glass">
           <select aria-label={t("Select furniture in the room")} value={selected?.uid ?? ""}
             onChange={event => { nav.setHand(false); editor.select(event.target.value || null); }}>
             <option value="">{t("In room ({n})", { n: items.length })}</option>
