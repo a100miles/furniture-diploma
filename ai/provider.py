@@ -4,7 +4,7 @@ import json
 import os
 
 import httpx
-from pydantic import Field
+from pydantic import Field, create_model
 
 from .config import Settings
 from .index import Unavailable
@@ -50,6 +50,12 @@ Reason = Literal["space","budget","color","material","style","category"]
 class Explanation(Schema):
     choices: list[list[Reason]] = Field(min_length=1,max_length=12)
     advice: str | None = Field(max_length=300)
+
+
+def explanation(offers: int) -> type[Explanation]:
+    """One list of reasons per offer. Without a fixed length the model writes a single one when the facts are the same."""
+    return create_model("Explanation", __base__=Explanation,
+                        choices=(list[list[Reason]], Field(min_length=offers, max_length=offers)))
 
 
 T = TypeVar("T",bound=Schema)

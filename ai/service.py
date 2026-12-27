@@ -17,7 +17,7 @@ from .geometry import arrange, as_placed, order, place, problems
 from .index import Index, Unavailable
 from .lexicon import RUSSIAN
 from .preferences import INTERPRET, Preferences
-from .provider import EXPLAIN, Explanation, Provider, extract
+from .provider import EXPLAIN, Provider, explanation, extract
 from .ranking import GROUPS, Candidate, rank
 from .schemas import Category, Document, Intent, Need, Product, Reference, Request, Response, Result, Room, Store
 from .wording import price, read
@@ -257,9 +257,7 @@ def explain(provider: Provider, request: Request, intent: Intent, knowledge, sel
     choices = [list(c.facts) for _, c, _ in selected]
     try:
         generated = provider.generate(EXPLAIN, dict(query=request.query, language=intent.language,
-                                                    knowledge=context, offers=offers), Explanation)
-        if len(generated.choices) != len(offers):
-            raise Unavailable("Qwen returned explanations for the wrong number of offers.")
+                                                    knowledge=context, offers=offers), explanation(len(offers)))
         narrowed = [[code for code in codes if code in c.facts] for codes, (_, c, _) in zip(generated.choices, selected)]
         choices = [kept or default for kept, default in zip(narrowed, choices)]
         response.advice = safe_advice(generated.advice)

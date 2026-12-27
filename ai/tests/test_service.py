@@ -3,6 +3,7 @@ import pytest
 from ai.config import Settings
 from ai.geometry import problems
 from ai.index import Unavailable
+from ai.provider import explanation
 from ai.schemas import Placed
 from ai.service import recommend, safe_advice
 
@@ -207,6 +208,11 @@ def test_codes_outside_an_offers_facts_are_dropped(index, settings):
     sofa, table = run(index, settings, provider, "beige sofa and a coffee table").results
     assert "Color · Бежевый" in sofa.reasons
     assert not any(r.startswith("Color") or r.startswith("Material") for r in table.reasons)
+
+
+def test_the_model_must_explain_every_offer():
+    shape = explanation(3).model_json_schema()["properties"]["choices"]
+    assert (shape["minItems"], shape["maxItems"]) == (3, 3)
 
 
 def test_wrong_number_of_explanations_is_rejected(index, settings):
