@@ -1,4 +1,5 @@
 import type { MouseEventHandler } from "react";
+import { CookiePrompt } from "../ui/CookiePrompt";
 import { GlassLink } from "../ui/GlassLink";
 import { Icon } from "../ui/Icon";
 import { useI18n } from "../i18n";
@@ -12,6 +13,7 @@ export function Landing({ open }: { open: MouseEventHandler<HTMLAnchorElement> }
   return (
     <div className="landing">
       <NavBar here="home" open={open} />
+      <CookiePrompt />
       <main>
         <div className="hero">
           <div className="invitation">
