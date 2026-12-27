@@ -82,11 +82,27 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
     watch.observe(canvas.current);
     made.resize();
     setScene(made);
-    // The first screen comes first: the pictures of the room wait until the browser has nothing better to do.
-    // Without them the pencil drawing stays.
-    const load = () => { made.load().catch(() => {}); };
-    const later = "requestIdleCallback" in window ? requestIdleCallback(load, { timeout: 1500 }) : void setTimeout(load, 300);
-    return () => { if (later) cancelIdleCallback(later); watch.disconnect(); made.end(); };
+    // The first screen comes first. To draw the room the page has to wait for the graphics card, and would stand still
+    // while that is busy with the first screen. So the room comes once the page has run smoothly for a moment, or when
+    // the visitor gets near. Without it the pencil drawing stays.
+    let frame = 0, last = 0, since = 0;
+    const load = () => {
+      if (!frame) return;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      near.disconnect();
+      made.load().catch(() => {});
+    };
+    const settle = (now: number) => {
+      if (now - last > 50) since = now;
+      last = now;
+      if (now - since > 300) load();
+      else frame = requestAnimationFrame(settle);
+    };
+    const near = new IntersectionObserver(seen => { if (seen.some(entry => entry.isIntersecting)) load(); }, { rootMargin: "0px 0px 25%" });
+    frame = requestAnimationFrame(settle);
+    near.observe(canvas.current);
+    return () => { cancelAnimationFrame(frame); near.disconnect(); watch.disconnect(); made.end(); };
   }, [still, place]);
 
   // Scrolling draws the room on the sheet while it comes in, and paints it once it fills the screen. Then it tells the

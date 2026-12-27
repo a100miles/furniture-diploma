@@ -2,13 +2,15 @@
 
     ..\\.venv\\Scripts\\python.exe scripts\\paint-edge.py        # needs numpy, scipy, pillow; run in frontend/
 
-Writes masks for app/pages/possibilities.css, black with alpha:
+Writes masks for the styles of the main page, black with alpha:
 
     app/assets/shore.webp       how much of the sky covers the meadow. Repeats from left to right
     app/assets/shore-rim.webp   the pigment that gathered along the edge
     app/assets/grain.webp       the tooth of the paper, on which a pencil line breaks up. Repeats both ways
+    app/assets/feather.webp     a soft border all around, for the picture of the house and the paint behind the words.
+                                Gradients in CSS would do the same, but the first ones keep Chrome busy for a moment
 
-and prints the outline of a sheet of handmade paper, --deckle in the same stylesheet.
+and prints the outline of a sheet of handmade paper, --deckle in app/pages/possibilities.css.
 """
 from pathlib import Path
 
@@ -47,11 +49,15 @@ gathered = smooth(-.6, 1.2, noise(H, W, 40, 2) - .4 * field) * (1 - soft) * smoo
 rim = sum(much * np.exp(np.minimum(level, 0) * 10) * (level < 0) for much, level in zip((.55, .8), levels)) * gathered
 
 tooth = .65 * noise(256, 256, .8, ends="wrap") + .45 * noise(256, 256, 1.9, ends="wrap")
-for name, alpha, quality in ("shore", shore, 45), ("shore-rim", rim, 30), ("grain", np.clip(.86 + .2 * tooth / tooth.std(), .3, 1), 20):
+across = (np.arange(200) + .5) / 200
+border = np.clip(np.minimum(across, 1 - across) / .06, 0, 1)
+for name, alpha, how in (("shore", shore, {"quality": 20, "alpha_quality": 45}), ("shore-rim", rim, {"quality": 20, "alpha_quality": 30}),
+                         ("grain", np.clip(.86 + .2 * tooth / tooth.std(), .3, 1), {"quality": 20, "alpha_quality": 20}),
+                         ("feather", np.outer(border, border), {"lossless": True})):
     alpha = (np.clip(alpha, 0, 1) * 255).round().astype(np.uint8)
     file = ASSETS / f"{name}.webp"
-    Image.fromarray(np.dstack([np.zeros((*alpha.shape, 3), np.uint8), alpha])).save(file, quality=20, alpha_quality=quality, method=6)
-    print(name, file.stat().st_size // 1024, "KB")
+    Image.fromarray(np.dstack([np.zeros((*alpha.shape, 3), np.uint8), alpha])).save(file, method=6, **how)
+    print(name, f"{file.stat().st_size / 1024:.1f}", "KB")
 
 
 def side(points):

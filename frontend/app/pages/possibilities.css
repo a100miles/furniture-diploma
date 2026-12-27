@@ -149,12 +149,12 @@
   inset: -.02em -.34em -.1em -.26em;
   background: var(--paint);
   opacity: var(--pigment, .72);
-  mask: var(--stroke) center / 100% 100% no-repeat, linear-gradient(90deg, #000 45%, #0000 55%) 100% 0 / 220% 100% no-repeat;
+  mask: var(--stroke) center / 100% 100% no-repeat, url("../assets/feather.webp") 137.5% 50% / 367% 400% no-repeat;
   mask-composite: intersect;
   transition: mask-position 750ms cubic-bezier(.4, 0, .3, 1);
 }
 :root[data-theme=dark] .telling { --pigment: .5; }
-.story button[aria-pressed=true]::before { mask-position: center, 0 0; }
+.story button[aria-pressed=true]::before { mask-position: center, 91.8% 50%; }
 /* A pencil line under a word that can still be chosen. */
 .story button::after {
   content: "";

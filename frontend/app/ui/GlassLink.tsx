@@ -7,7 +7,8 @@ const BEND = 34;                                          // how far the rim shi
  * it alone. Only the rounded rim bends; the flat middle is clear. */
 function lens(width: number, height: number, corner: number) {
   const canvas = Object.assign(document.createElement("canvas"), { width, height });
-  const context = canvas.getContext("2d");
+  // Not drawn on the graphics card: fetching it from there would hold up the page while it loads.
+  const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) return "";
   const image = context.createImageData(width, height);
   const radius = Math.min(corner, height / 2), rim = radius * .8;
