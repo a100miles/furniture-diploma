@@ -20,7 +20,7 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | Frontend integration | ✅ Implemented | AI panel, real products in 3D, 2D, editor and saves |
 | Doors and windows in the planner | ✅ Implemented | Edited per wall, drawn in 3D and 2D, enforced by the planner and the service (§9) |
 | Automatic arrangement | ✅ Implemented | **Arrange** lays out every piece through `/v1/layout`, with optional Qwen instructions and Undo (§9) |
-| Catalogue without AI | ✅ Implemented | Browse the marketplace snapshot by semantic search, no Qwen call (§9) |
+| Catalogue without AI | ✅ Implemented | Search the marketplace snapshot by the words of the request and by meaning, no Qwen call (§5) |
 | Market.kz catalogue | ⛔ Blocked | Adapter ready. No authorized export yet (see §6) |
 | Mebel.kz catalogue | Default store | 4,084 products collected on 23 October 2026 |
 | LifeDeco.kz catalogue | Selectable store | 16 listings with dimensions and prices collected on 22 December 2026 |
@@ -106,9 +106,11 @@ Qwen **may not** create products, prices, dimensions, links, availability or pla
 - "Not white" is something to avoid (`intent.avoid`), not a wish for white. Such products are left out when their listing shows it.
 - Furniture aula does not have, such as a dining table or a rug, never turns into a similar piece. The planner is told that it is not in the catalogue. For a plain "table" the service asks which one.
 - The language comes from the script of the request (`lexicon.detect_language`). The earlier build let Qwen classify the language and labelled a Russian request as Kazakh.
-- Dimensions and budgets are kept only if the request contains digits, and dimensions only within 1–50 m. An amount written in the request, such as `300,000 tenge` or `550 000 тенге`, is parsed by a regular expression and takes precedence over the model's number.
+- When the words name exactly one piece and the model returns another one, the named piece wins. Without a name ("somewhere to put my books") the model decides alone.
+- Dimensions and budgets are kept only if the request contains digits, and dimensions only within 1–50 m. An amount written in the request, such as `300,000 tenge`, `до 550 тысяч` or `1,2 млн ₸`, is parsed by a regular expression and takes precedence over the model's number.
 - Explanations are reason **codes** (`space`, `budget`, `category`, `color`, `material`, `style`). Codes that an offer's facts do not support are dropped. The visible text comes from fixed templates filled with catalogue values.
 - The design tip is discarded if it contains digits, links, currency words or more than 240 characters. The interface labels it "based on retrieved examples, not a verified rule".
+- The reply format asks for exactly one list of reasons per offer. Without that, the model wrote a single list when several offers had the same facts, and its reasons and tip were lost in 28 of 42 answers to tuning requests. Now they are lost in none of the 42.
 - If an explanation fails, the service shows all verified facts and adds a warning. If extraction fails or times out, the request returns HTTP 503 with an actionable message. Recommendations are never invented as a fallback.
 
 ## 5. Retrieval-augmented generation
@@ -142,7 +144,10 @@ Each import replaces one source in a single transaction. A failed or empty impor
 2. Similarity: cosine similarity between the E5 vector of the request and the product text. English requests are expanded with Russian category and attribute words, such as `sofa beige диван бежевый`, because listings are in Russian.
 3. Preferences: +0.2 for each colour, material or style that the catalogue confirms. The listing's own field counts first. A word in the listing title counts when the field is empty, and the reason says so ("Material · velour (from the listing title)").
 4. Style estimate: Mebel.kz lists no styles. A colour or material in the title that suggests the requested style adds +0.1. The words are those of the planner's style filter (`STYLE_HINTS`; a test compares the two tables), and the reason calls it an estimate: "Its colour or material suits the loft style. The listing does not name a style."
-5. Unknown attributes are never treated as matches. Without any hint, a requested style appears as "Not confirmed by the listing: style". Such a product is not excluded. Excluding it would have emptied most styled searches.
+5. Misfiled listings: Mebel.kz files consoles and office drawer units under desks (82 of 299), and some display cabinets under wardrobes. A listing whose own title names another piece comes after all others and no longer claims to match the requested type (`STRAY`), unless the shopper names that piece.
+6. Unknown attributes are never treated as matches. Without any hint, a requested style appears as "Not confirmed by the listing: style". Such a product is not excluded. Excluding it would have emptied most styled searches.
+
+**Catalogue search without the language model.** `GET /v1/catalog` uses the same rules (`service.browse`). A named piece limits the list to its kind, a price in the text caps it, colours, materials and styles move listings up, and "not white" leaves white ones out. Two pieces in one sentence take turns. A request for furniture aula does not have, such as a dining table, returns an empty list instead of the nearest thing in meaning. When the words say nothing, meaning alone decides, as before.
 
 [`ai/lexicon.py`](../ai/lexicon.py) maps English, Russian and Kazakh words to canonical keys, so `beige`, `бежевый`, `бежевого` and the catalogue's `Бежевый` compare equal. A stem matches only with an ordinary ending. For example, `сер*` matches `серый` but not the model name `Серена`, and `мех*` matches `меховой` but not `механизм`.
 
@@ -243,7 +248,7 @@ Base URL: `http://127.0.0.1:8080`, the Go core. It answers `POST /v1/layout` its
 | `GET /v1/health` | Service status, model availability, index counts per source, `ready` flag |
 | `GET /v1/health/model` | Qwen availability and check time |
 | `POST /v1/recommendations` | Natural-language recommendation (below) |
-| `GET /v1/catalog?q=&category=&max_price=&limit=&source=` | Semantic search of one store. The optional `source` also works in the recommendations JSON body. |
+| `GET /v1/catalog?q=&category=&max_price=&limit=&source=` | Search of one store without the language model (§5). The optional `source` also works in the recommendations JSON body. |
 | `GET /v1/products/{source}:{external_id}` | Exact product lookup, for example to refresh a saved project |
 | `POST /v1/layout` | Place catalogue products, or pieces given by size and kind, in the current room. Optional `instructions` invoke Qwen for soft preferences |
 | `POST /v1/plan` | Recommend and lay out supplied demo options for a confirmed room, budget and text brief |
@@ -575,7 +580,7 @@ By default inference runs locally and needs no API key. The service also reads t
 
 | Suite | Command | Needs | Result |
 |-------|---------|-------|--------|
-| AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fake segmenter and OCR, fixture files | 325 passed |
+| AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fake segmenter and OCR, fixture files | 334 passed |
 | AI service, live | `.venv\Scripts\python -m pytest ai\tests -m live` | Qwen server, E5 files, real index with Mebel.kz | 6 passed |
 | Go core | `cd core; go vet ./...; go test ./...` | — | 659 passed, counting subtests |
 | Frontend | `cd frontend; npm test` | — | 149 passed (3 live tests skipped) |
@@ -588,35 +593,42 @@ The live tests send the English and Russian example requests through the real mo
 
 ### Evaluation of the models
 
-Measured on 27 December 2026 with [`ai/evaluation/`](../ai/evaluation). Prompts, rules and weights were changed after looking at training and tuning data only. Each test set was read once, when the changes were finished. Square brackets hold 95% intervals from resampling the test requests.
+Measured on 27 December 2026 with [`ai/evaluation/`](../ai/evaluation). Prompts, rules and weights were changed after looking at training and tuning data only. Test sets 1 and 2 were read with the earlier version, once during the work and once at the end. Only their totals were looked at, and no change was chosen by them. Test set 3 was read once. Square brackets hold 95% intervals from resampling the test requests.
 
-**1. Is a request understood?** `python -m ai.evaluation.parsing test` with 300 requests. A request counts only when every piece, quantity, colour, material, style, the budget and the room size are right and nothing was made up.
+**1. Is a request understood?** `python -m ai.evaluation.parsing test` with 324 requests. A request counts only when every piece, quantity, colour, material, style, the budget and the room size are right and nothing was made up.
 
-| Test requests | Word list, no model | Qwen alone | Service before | Service now |
-|---|---|---|---|---|
-| SIMMC 1.0 and 2.0: other people's sentences and labels (120) | 82.5% | 77.5% | 79.2% | **90.8%** |
-| Composed, English (60) | 66.7% | 85.0% | 85.0% | **96.7%** |
-| Composed, Russian (60) | 55.0% | 70.0% | 76.7% | **98.3%** |
-| Composed, Kazakh (60) | 50.0% | 71.7% | 70.0% | **91.7%** |
-| All (300) | 67.3% | 76.3% | 78.0% | **93.7%** |
+| Test requests | Word list | Rules of §4, no model | Qwen alone | Service before | Service now |
+|---|---|---|---|---|---|
+| SIMMC 1.0 and 2.0: other people's sentences and labels (120) | 82.5% | 92.5% | 76.7% | 79.2% | **92.5%** |
+| Composed, English (60) | 66.7% | 100% | 83.3% | 85.0% | **96.7%** |
+| Composed, Russian (60) | 55.0% | 100% | 68.3% | 76.7% | **98.3%** |
+| Composed, Kazakh (60) | 50.0% | 85.0% | 73.3% | 70.0% | **91.7%** |
+| All that name furniture (300) | 67.3% | 94.0% | 75.7% | 78.0% | **94.3%** |
+| A need without a piece named, such as "Where can I hang my coats?" (24) | 0% | 0% | 75.0% | 58.3% | **75.0%** |
 
-The service gained 15.7 points [11.3, 20.0]. Reading the words (§4) brought all of it. The longer prompt brought nothing measurable on top (+0.3 [−0.7, +1.3]).
+- **When furniture is named**, the service gained 16.3 points [12.3, 20.7]. The word rules brought this. Without any model they read these requests as well as the whole service (difference 0.3 points [−1.7, +2.3]).
+- **When only a need is described**, the rules find nothing and the model does all the work. The changed prompt took it from 14 to 18 right of 24 (+16.7 points [0, +37.5]). That is too few sentences to be sure.
 
-SIMMC is the independent check. The composed requests are built from an answer drawn at random, so their labels are right by construction, but one author wrote both the sentences and the rules. Treat those rows as an upper bound. A few test wordings differ from the tuning ones; none come from real users of aula, and no native speaker has checked the Kazakh ones.
+SIMMC is the independent check: people wrote those sentences and labels. An AI assistant wrote the patterns of the composed requests and the sentences about a need, and also the rules and the prompt. Composed requests start from an answer drawn at random, so their labels are right by construction, but both kinds are likely to look better than real messages would. None come from real users of aula, and no native speaker has checked the Kazakh ones.
 
-**2. Do the offers meet the request?** `python -m ai.evaluation.offers test`: 180 pieces from the composed test requests, looked for in the 4,084 Mebel.kz products. The filters are the baselines B1 and B1s of the [evaluation plan](evaluation-plan.md), set without a mistake. The search gets the sentence only.
+**2. Do the offers meet the request?** `python -m ai.evaluation.offers test`: 180 pieces from the composed test requests, looked for in the 4,084 Mebel.kz products. The filters are the baselines B1 and B1s of the [evaluation plan](evaluation-plan.md), set without a mistake. The searches get the sentence only.
 
 | System | nDCG@5 | Offers among the first five that meet every wish |
 |---|---|---|
 | B1: category and price, cheapest first | 0.857 | 57.9% |
 | B1s: the same with the planner's style filter | 0.876 | 61.4% |
 | AI search before | 0.878 | 62.6% |
-| **AI search now** | **0.984** | **75.1%** (at best 77.1%) |
+| **AI search now** | **0.982** | **74.7%** (at best 77.1%) |
+| Catalogue search before, meaning only | 0.247 | 16.8% |
+| **Catalogue search now, no model** | **0.986** | **75.0%** |
 
-Before, the search was no better than the filter with a style (−0.013 [−0.062, +0.035] per request). Now it is: +0.091 [+0.053, +0.130]. The gain over the filter comes almost only from colours, which the planner has no filter for. The gain over the earlier search comes from requests such as "not white" (0.607 → 1.000), from two pieces in one sentence (0.876 → 1.000) and from styles (0.704 → 0.899).
+Before, the AI search was no better than the filter with a style (−0.013 [−0.063, +0.036] per request). Now it is: +0.090 [+0.051, +0.128]. The gain over the filter comes almost only from colours, which the planner has no filter for. The gain over the earlier search comes from requests such as "not white" (0.607 → 1.000), from two pieces in one sentence (0.876 → 0.991) and from styles (0.704 → 0.899).
+
+The catalogue search, which the planner opens with, ignored the price and often the kind of furniture: only 29% of what it showed first was a usable offer. It now reads the words and does as well here as the AI search (difference 0.004 [−0.005, +0.019]). All these requests name furniture. For a need without a piece named, use the AI search.
 
 - An offer counts as met when its listing confirms the wish. The search reads listings with the same word lists, so this shows that requests are met, not that people like the offers. That needs the human grades of §3.4 in the evaluation plan.
-- Where a style is asked for, the filter is right by construction: Mebel.kz names no styles, and both the filter and the measure estimate them from the same words. The search reaches 40.0% there against 44.4% for the filter (at best 54.4%).
+- The table takes the store's own sorting for granted, so a drawer unit filed under desks counts as a desk. By their titles, all 65 first offers of the price filter for a desk are consoles or drawer units. For the searches it is 2 of 65, and 28 of 65 without the rule for misfiled listings (§5).
+- Where a style is asked for, the filter is right by construction: Mebel.kz names no styles, and both the filter and the measure estimate them from the same words. Both searches reach 40.0% there against 44.4% for the filter (at best 54.4%).
 
 **3. Does the ranking agree with people?** `python -m ai.evaluation.graded test`: 101 furniture searches on Amazon, whose products were graded by people (ESCI, Apache-2.0).
 

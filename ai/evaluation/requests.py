@@ -1,10 +1,15 @@
-"""Test requests with a known right answer. No label here was made up by a person or a model.
+"""Test requests with a known right answer.
 
 simmc    What shoppers wrote in SIMMC 1.0 and what its annotators marked: the kind of furniture,
          colour, material and style (Moon et al., 2020, human wizard-of-oz dialogues).
 simmc2   The same from SIMMC 2.0 (Kottur et al., 2021, simulated dialogues reworded by people).
 composed English, Russian and Kazakh requests put together from an answer drawn at random, so
-         the answer is right by construction. They are not messages of real users.
+         the answer is right by construction.
+indirect Sentences that describe a need without naming the furniture ("nowhere to put my books"),
+         with the answer they were written for. Word rules cannot know these.
+
+An AI assistant wrote the patterns of "composed" and the sentences of "indirect". They are neither
+messages of real users nor human labels. Only the two SIMMC sets were labelled by people.
 
 Every set has a dev and a test half. Prompts and rules may be changed after looking at dev only.
 SIMMC is split by dialogue. The composed test half uses sentences that dev never shows.
@@ -288,9 +293,54 @@ def composed(split: str, each: int, seed: int = 7) -> list[Case]:
     return [case for lang in ("en", "ru", "kk") for case in map(Composer(lang, split, seed).case, range(each))]
 
 
+# ---------- indirect ----------
+
+INDIRECT = {
+    "en": {
+        "bed": "I need somewhere to sleep; We have been sleeping on the floor since we moved; My guests have nowhere to sleep",
+        "bookshelf": "Something to keep my novels on; I have nowhere to put my books",
+        "wardrobe": "Where can I hang my coats and dresses?; I need a place to store clothes",
+        "desk": "I work from home and need a place for my laptop; My son has nowhere to do his homework",
+        "tv_stand": "What can I put the television on?",
+        "office_chair": "My back hurts after long hours at the computer, I need something better to sit on",
+        "armchair": "A cosy seat for one person to read in",
+        "nightstand": "Somewhere to leave a glass of water and my phone at night",
+        "sofa": "Seating for three people in the living room; Something soft for the whole family to watch films on",
+        "coffee_table": "A low surface for tea cups in the living room"},
+    "ru": {
+        "bed": "Мне не на чем спать; Нужно удобное спальное место для двоих",
+        "bookshelf": "Куда сложить книги?; Книги лежат на полу, нужно их куда-то расставить",
+        "wardrobe": "Негде хранить одежду; Нужно куда-то повесить пальто и рубашки",
+        "desk": "Нужно место, где работать за ноутбуком; Ребёнку негде делать уроки",
+        "tv_stand": "На что поставить телевизор?",
+        "office_chair": "Болит спина от работы за компьютером, нужно сидеть удобнее",
+        "armchair": "Уютное место, чтобы читать в одиночку",
+        "nightstand": "Куда ночью класть телефон и очки?",
+        "sofa": "Где усадить троих гостей в гостиной?; Хочу валяться всей семьёй перед телевизором",
+        "coffee_table": "Некуда поставить чашки, когда пьём чай в гостиной"},
+    "kk": {
+        "bed": "Ұйықтайтын орын керек", "bookshelf": "Кітаптарымды қоятын жер жоқ", "wardrobe": "Киім сақтайтын жер керек",
+        "desk": "Ноутбукпен жұмыс істейтін орын керек", "tv_stand": "Теледидарды неменің үстіне қоямын?",
+        "sofa": "Қонақ бөлмеде үш адам отыратын жұмсақ орын керек"},
+}
+# Where a sentence leaves two of our kinds open, both are right.
+OPEN = {"desk": ("desk", "office_chair"), "sofa": ("sofa", "armchair"), "armchair": ("armchair", "sofa"), "bed": ("bed", "sofa")}
+
+
+def indirect(split: str) -> list[Case]:
+    out = []
+    for lang, kinds in INDIRECT.items():
+        rows = [(kind, text.strip()) for kind, texts in kinds.items() for text in texts.split(";")]
+        for n, (kind, text) in enumerate(rows):
+            if (n % 3 == 0) == (split == "dev"):
+                want = Want(OPEN.get(kind, (kind,)))
+                out.append(Case(f"indirect:{lang}:{n}", text, (want,), traits=("indirect", lang), unknown=("quantity", "limits")))
+    return out
+
+
 def load(data: Path, split: str, each: int = 60) -> list[Case]:
     """each: how many per source and per language."""
-    out = composed(split, each)
+    out = composed(split, each) + indirect(split)
     known = seen_by_index(data / "aula.sqlite")
     for reader, name in ((simmc, "simmc.json"), (simmc2, "simmc2-devtest.json")):
         if not (data / name).is_file():

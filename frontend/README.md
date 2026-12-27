@@ -13,7 +13,7 @@ The original proof of concept still runs at `/prototype.html` in development wit
 
 ## Trying the planner
 
-The initial room is 5 × 4 m. Dimensions accept 1–50 metres. In **Find furniture**, choose **Catalogue** for direct search or **AI search** for natural language requests. The store menu shows indexed catalogues. Mebel.kz is the default. LifeDeco.kz is a smaller second snapshot. Each listing has its own collection date and seller link. Confirm the current price and stock before buying. **Demo** uses illustrative products and prices.
+The initial room is 5 × 4 m. Dimensions accept 1–50 metres. In **Find furniture**, choose **Catalogue** for a quick search by name, kind, colour, material and price, or **AI search** for whole sentences, including needs without a furniture name ("somewhere to put my books"). The store menu shows indexed catalogues. Mebel.kz is the default. LifeDeco.kz is a smaller second snapshot. Each listing has its own collection date and seller link. Confirm the current price and stock before buying. **Demo** uses illustrative products and prices.
 
 Select a product for details or use its plus button. Drag a piece in 3D or 2D, or select it in the room list and use the arrow keys. Each step moves 5 cm, or 25 cm while holding Shift. R rotates right and Shift+R rotates left by a quarter turn. Delete removes the piece and Escape clears selection. Overlapping pieces are flagged. WebGL 2 enables the 3D view. The floor plan works without it.
 

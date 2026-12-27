@@ -7,8 +7,8 @@ import re
 
 from ..lexicon import COLORS, MATERIALS, STYLES, clean, find
 from ..schemas import Extracted
-from ..service import MONEY
 
+MONEY = re.compile(r"(?<![\d.,])(\d+(?:[ ,\u00a0\u202f]\d{3})*)\s*(тыс\.?|k|млн)?\s*(?:₸|тенге|теңге|тг\b|tenge\b|kzt\b)", re.I)
 PIECES = [  # specific names first; each match is cut out, so "coffee table" is not also a table
     ("coffee_table", r"(coffee|cocktail) tables?|(журнальн|кофейн)\w+ стол\w*|(журнал|кофе) үстел\w*"),
     ("office_chair", r"(office|computer|desk) chairs?|(офисн|компьютерн)\w+ кресл\w+|кресл\w+ для работы|(кеңсе|компьютер) кресло\w*"),

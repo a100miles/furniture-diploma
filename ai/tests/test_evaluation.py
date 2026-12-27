@@ -45,18 +45,19 @@ def test_every_wording_list_has_words_kept_for_the_test():
 
 def test_a_wrong_or_invented_detail_counts_as_a_mistake():
     case = Case("x:1", "a grey sofa up to 300,000 tenge", (Want(("sofa",), 1, ("grey",)),), budget=300000)
-    assert score(case, intent(need("sofa", ["grey"]), budget_kzt=300000))["all"]
-    assert not score(case, intent(need("sofa"), budget_kzt=300000))["color"]
-    assert not score(case, intent(need("sofa", ["grey", "white"]), budget_kzt=300000))["color"]
-    assert not score(case, intent(need("sofa", ["grey"], ["velour"]), budget_kzt=300000))["material"]
-    assert not score(case, intent(need("sofa", ["grey"]), need("bed"), budget_kzt=300000))["pieces"]
-    assert not score(case, intent(need("sofa", ["grey"], quantity=2), budget_kzt=300000))["quantity"]
+    assert score(case, intent(need("sofa", ["grey"])), 300000)["all"]
+    assert not score(case, intent(need("sofa", ["grey"])), 30000)["budget"]
+    assert not score(case, intent(need("sofa")), 300000)["color"]
+    assert not score(case, intent(need("sofa", ["grey", "white"])), 300000)["color"]
+    assert not score(case, intent(need("sofa", ["grey"], ["velour"])), 300000)["material"]
+    assert not score(case, intent(need("sofa", ["grey"]), need("bed")), 300000)["pieces"]
+    assert not score(case, intent(need("sofa", ["grey"], quantity=2)), 300000)["quantity"]
 
 
 def test_a_plain_table_may_be_asked_about_but_not_turned_into_a_sofa():
     case = Case("x:2", "a table", (Want(("coffee_table", "desk", "nightstand")),), unknown=("quantity", "limits"))
-    assert score(case, intent())["all"] and score(case, intent(need("desk")))["all"]
-    assert not score(case, intent(need("sofa")))["all"]
+    assert score(case, intent(), None)["all"] and score(case, intent(need("desk")), None)["all"]
+    assert not score(case, intent(need("sofa")), None)["all"]
 
 
 def test_answers_can_be_replayed_without_the_model():

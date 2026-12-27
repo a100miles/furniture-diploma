@@ -5,10 +5,11 @@
 
 price        category and highest price, cheapest first (baseline B1 of docs/evaluation-plan.md)
 price+style  the same with the planner's style filter (baseline B1s)
-search       the planner's search: understands the text, then ranks the catalogue
+catalogue    the planner's catalogue search: word rules and meaning, no language model
+search       the planner's AI search: understands the text, then ranks the catalogue
 
-The filters get the right category, price and style, as if they were set without a mistake. The search
-gets the sentence only. Products are judged by their listing: price, size, colour, material. The style
+The filters get the right category, price and style, as if they were set without a mistake. Both searches
+get the sentence only. Products are judged by their listing: price, size, colour, material. The style
 is the planner's own estimate from words in the title, so on style the filter is right by definition.
 Nobody graded these products: the figures say whether a request is met, not whether people like the offers.
 """
@@ -28,6 +29,7 @@ from ..index import E5, Index
 from ..lexicon import hinted_styles
 from ..ranking import evidence, rank, ruled_out
 from ..schemas import Intent, Product, Room
+from ..service import browse
 from ..wording import read
 from .parsing import PLENTY, ROOM, ask, pair
 from .requests import Case, Want, composed
@@ -63,6 +65,7 @@ def compare(cases: list[Case], told: dict[str, dict], index: Index, items: list[
         intent = Intent(**told[case.id])
         read_as = {id(w): n for w, n in pair(case, intent) or []}
         avoid = read(case.text).avoid  # composed requests say this in one fixed way
+        shown = browse(index, store, case.text, None, None, TOP * len(case.wants))
         for want in case.wants:
             fits = [i for i in items if i.category in want.kinds and i.price_kzt <= (case.budget or PLENTY)]
             fits.sort(key=lambda i: (i.price_kzt, i.id))
@@ -72,6 +75,8 @@ def compare(cases: list[Case], told: dict[str, dict], index: Index, items: list[
                      "search": [c.product for c in rank(index, store, ask(case.text), need, cap, len(items), intent.avoid)] if need else []}
             best = sorted((grade(i, case, want, avoid) for i in fits), reverse=True)
             row = dict(id=case.id, kind=case.traits[2], lang=case.traits[1], possible=min(best.count(2), TOP))
+            # One list for the whole sentence: with two pieces, only those of this kind can be right for this one.
+            lists["catalogue"] = [p for p in shown if len(case.wants) == 1 or p.category in want.kinds]
             for name, found in lists.items():
                 grades = [grade(i, case, want, avoid) for i in found[:TOP]]
                 row[name] = dict(right=grades.count(2) / TOP, ndcg=gain(grades) / gain(best) if gain(best) else None,
@@ -105,7 +110,7 @@ def main():
     with sqlite3.connect(cfg.data / "aula.sqlite") as db:
         items = [Product.model_validate_json(m) for (m,) in db.execute("SELECT metadata FROM docs WHERE source=?", (STORE,))]
     rows = compare(cases, told, index, items)
-    systems = ("price", "price+style", "search")
+    systems = ("price", "price+style", "catalogue", "search")
     kinds = {"everything": lambda r: True, "colour, material or style asked": lambda r: r["kind"] in ("color", "material", "style", "two"),
              "style asked": lambda r: r["kind"] == "style", "a colour ruled out": lambda r: r["kind"] == "not",
              **{lang: (lambda r, l=lang: r["lang"] == l) for lang in ("en", "ru", "kk")}}
@@ -116,7 +121,7 @@ def main():
         print(f"{name} ({len(part)} pieces), at best right@5 {np.mean([r['possible'] for r in part]) / TOP:.3f}")
         for s in systems:
             print(f"  {s:12} nDCG@5 {out[name][s]['ndcg']:.3f}  right@5 {out[name][s]['right']:.3f}  usable {out[name][s]['usable']:.3f}")
-    for other in systems[:2]:
+    for other in systems[:-1]:
         for metric in ("ndcg", "right"):
             print(f"search - {other}, {metric}: {difference(rows, 'search', other, metric)}")
     if args.out:
