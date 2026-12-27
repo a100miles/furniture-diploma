@@ -10,7 +10,7 @@ import "./possibilities.css";
 /** Real items like the ones in the picture, with their sizes in centimetres. From pipeline/data/mebel_kz.json,
  * collected on 23 October 2026. flag: where the price tag points at in the picture. */
 const items: Partial<Record<Piece, { name: string; width: number; depth: number; price: number; flag: [number, number] }>> = {
-  sofa: { name: "Numo", width: 216, depth: 90, price: 321480, flag: [1010, 1085] },
+  sofa: { name: "Numo", width: 216, depth: 90, price: 321480, flag: [1190, 1064] },
   table: { name: "Jonas", width: 82, depth: 82, price: 176020, flag: [1905, 1205] },
   shelf: { name: "Torvall", width: 80, depth: 40, price: 160700, flag: [1690, 632] },
   side: { name: "Digars", width: 163, depth: 40, price: 214300, flag: [2010, 1030] },
@@ -63,6 +63,7 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
   const [told, setTold] = useState(still ? story.length : 0);
   const [choice, setChoice] = useState<Partial<Record<Piece | "size", boolean>>>({});
   const [pointed, setPointed] = useState<Piece | "size">();
+  const [arrived, setArrived] = useState<Piece>();
   const isOn = (key: Piece | "size") => choice[key] ?? story.findIndex(word => word.key === key) < told;
   const inRoom = pieces.filter(isOn), shown = inRoom.join();
   const bought = inRoom.flatMap(piece => items[piece] ?? []);
@@ -114,10 +115,19 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
     for (const piece of pieces) {
       const on = now.includes(piece);
       scene?.show(piece, on);
-      if (on && !before.current.includes(piece)) scene?.lookAt(piece);
+      if (on && !before.current.includes(piece)) {
+        scene?.lookAt(piece);
+        setArrived(piece);
+      }
     }
     before.current = now;
   }, [shown, scene]);
+  // Whatever comes into the room shows its price for a moment. It lasts as long as flag-visit in the styles.
+  useEffect(() => {
+    if (!arrived) return;
+    const timer = setTimeout(() => setArrived(undefined), 3400);
+    return () => clearTimeout(timer);
+  }, [arrived]);
   useEffect(() => {
     for (const piece of pieces) {
       const on = isOn(piece);
@@ -139,10 +149,11 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
     }
     if (event.pointerType === "mouse") setPointed(scene?.at(event.clientX - box.left, event.clientY - box.top));
   };
-  const item = pointed && pointed !== "size" ? items[pointed] : undefined;
+  const tagged = pointed && pointed !== "size" ? pointed : arrived, item = tagged && isOn(tagged) ? items[tagged] : undefined;
 
   return <section className="possibilities" id="possibilities" ref={section} aria-labelledby="possibilities-heading">
-    <div className="room-stage" ref={stage} style={{ "--open": +still, "--sketch": +still, "--dry": 0 } as CSSProperties}>
+    <div className="room-stage" ref={stage} onPointerLeave={() => scene?.look(0, 0)}
+      onPointerMove={event => { if (event.pointerType === "mouse") scene?.look(event.clientX / innerWidth * 2 - 1, event.clientY / innerHeight * 2 - 1); }} style={{ "--open": +still, "--sketch": +still, "--dry": 0 } as CSSProperties}>
       <div className="room">
         <canvas ref={canvas} role="img" aria-label={t("A living room that fills with the furniture you choose")} data-pointing={Boolean(pointed)}
           onPointerDown={event => { drag.current = { x: event.clientX, moved: false }; }}
@@ -163,7 +174,7 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
           <text transform="translate(2090 1318) rotate(2.3)">{t("4.1 m")}</text>
           <text transform="translate(1270 1420) rotate(-24.5)">{t("5.2 m")}</text>
         </svg>
-        {item && isOn(pointed as Piece) && <p className="flag" key={item.name} style={{ "--at-x": item.flag[0], "--at-y": item.flag[1] } as CSSProperties}>
+        {item && <p className="flag" key={item.name} data-visiting={tagged !== pointed} style={{ "--at-x": item.flag[0], "--at-y": item.flag[1] } as CSSProperties}>
           <em>{item.name}</em> {t("{width} × {depth} cm", { width: item.width, depth: item.depth })} <b>{kzt(item.price)}</b>
         </p>}
       </div>
@@ -178,13 +189,13 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
               onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setPointed(key); }} onBlur={() => setPointed(undefined)}>{text}</button>
             : text}{after}</span>];
         })} </span>)}</p>
-        <p className="sum" data-shown={bought.length > 0}>
-          <b>{kzt(total)}</b> {tn(bought.length, "for {n} piece like this from Mebel.kz", "for {n} pieces like these from Mebel.kz")}
-        </p>
         <p className="room-hint" data-over={told >= story.length} data-known={Object.keys(choice).length > 0}>{touch ? t("Tap a word, or a piece in the room, to take it out or put it back.") : t("Click a word, or a piece in the room, to take it out or put it back.")}</p>
+        <p className="sum" data-shown={bought.length > 0}>
+          <b>{kzt(total)}</b>{" "}
+          <span>{tn(bought.length, "{n} piece like this at Mebel.kz, price of 23 October 2026", "{n} pieces like these at Mebel.kz, prices of 23 October 2026")}</span>
+        </p>
+        <GlassLink className="own-room" href="/planner" onClick={start} data-shown={told >= story.length}>{t("Plan your own room")}<Icon name="arrow" /></GlassLink>
       </div>
-      <p className="source">{t("Example room. Prices from Mebel.kz, 23 October 2026.")}</p>
-      <GlassLink className="own-room" href="/planner" onClick={start} data-shown={told >= story.length}>{t("Plan your own room")}<Icon name="arrow" /></GlassLink>
     </div>
   </section>;
 }

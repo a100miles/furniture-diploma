@@ -65,30 +65,37 @@
 .flag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: 22px; background: var(--ink); }
 .flag em { font: italic 400 1.25rem/1 var(--serif); margin-right: 5px; }
 .flag b { font-weight: 600; margin-left: 5px; }
+/* When a piece comes into the room, its tag appears once the paint has dried a little, and leaves again. */
+.flag[data-visiting=true] { animation: flag-visit 3.4s both; }
 @keyframes flag { from { opacity: 0; transform: translateY(6px); } }
+@keyframes flag-visit { 0%, 16% { opacity: 0; transform: translateY(8px); } 25%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
-/* The sentence hangs on the bare wall above the sofa. */
+/* Everything to read hangs on the bare wall beside the sofa, in one column. */
 .telling {
   --column: calc((1440 - var(--vx)) * var(--vs) * 1px - var(--gutter));
   --wall: calc((985 - var(--vy)) * var(--vs) * 1px);
+  /* The size of the sentence. The rest follows it, so that nothing gets lost on a large screen. */
+  --u: min(var(--vs) * 92px, var(--column) / 11.5, var(--wall) * var(--row, .1));
+  --small: clamp(.8125rem, var(--u) * .3, 1.25rem);
   position: absolute;
   z-index: 1;
   left: var(--gutter);
-  top: 0;
+  top: calc(var(--wall) * .12);
   width: var(--column);
-  height: var(--wall);
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  align-items: flex-start;
   pointer-events: none;
   opacity: calc((var(--open) - .86) * 8);
 }
+/* In Russian the same words take a line more. */
+.telling:lang(ru) { --row: .087; }
 .telling h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .telling > * { flex: none; }
 .story {
   isolation: isolate;
   font-family: var(--serif);
-  font-size: min(var(--vs) * 92px, var(--column) / 11.5, var(--wall) * .104);
+  font-size: var(--u);
   line-height: 1.2;
   letter-spacing: -.02em;
 }
@@ -138,49 +145,56 @@
 .story button[data-piece=chair] { --paint: #d07c3f; }
 .story button[data-piece=home] { --paint: #8dae78; --stroke: url("../assets/wash-3.webp"); }
 
-.sum { margin-top: 1.1em; min-height: 1.7em; font-size: 1rem; color: var(--text); text-wrap: balance; opacity: 0; transition: opacity 400ms; }
-.sum[data-shown=true] { opacity: 1; }
-.sum b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
-.room-hint { font-size: .8125rem; color: var(--muted); opacity: calc((var(--open) - .97) * 40); transition: opacity 500ms; }
+.room-hint { margin-top: calc(var(--u) * .3); font-size: calc(var(--small) * .94); color: var(--muted); opacity: calc((var(--open) - .97) * 40); transition: opacity 500ms; }
 .room-hint[data-known=true] { opacity: 0; }
-.source { position: absolute; z-index: 1; left: var(--gutter); bottom: 14px; font-size: .6875rem; color: var(--ink); opacity: calc((var(--open) - .97) * 24); }
+.sum { display: flex; align-items: center; gap: calc(var(--small) * 1.15); margin-top: calc(var(--u) * .56); font-size: var(--small); line-height: 1.42; color: var(--text); opacity: 0; transition: opacity 400ms; }
+.sum[data-shown=true] { opacity: 1; }
+.sum span { max-width: 17em; text-wrap: balance; }
+.sum b { flex: none; font: 400 calc(var(--u) * 1.16)/1.12 var(--serif); letter-spacing: -.015em; color: var(--ink); }
 
-.room-stage .own-room {
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  bottom: max(26px, 4.4svh);
-  translate: -50% 0;
+/* The button grows like a drop: inside anything that fades, a browser cannot blur the page behind glass. */
+.telling .own-room {
+  margin-top: calc(var(--u) * .62);
   gap: 18px;
-  min-height: 54px;
-  padding-inline: 30px;
+  min-height: max(52px, var(--u) * 1.15);
+  padding-inline: calc(var(--small) * 1.9);
+  font-size: max(.9375rem, var(--small));
   font-weight: 600;
   letter-spacing: .05em;
   text-transform: uppercase;
   white-space: nowrap;
-  transition: translate 700ms cubic-bezier(.2, .9, .3, 1), transform 260ms, visibility 700ms;
+  pointer-events: auto;
+  transform-origin: 26px 50%;
+  scale: 1;
+  transition: scale 620ms cubic-bezier(.3, 1.35, .5, 1), transform 260ms cubic-bezier(.2, 1.4, .4, 1), visibility 0s;
 }
-.room-stage .own-room[data-shown=false] { translate: -50% 160px; visibility: hidden; }
+.telling .own-room[data-shown=false] { scale: 0; visibility: hidden; transition: scale 260ms ease-in, visibility 0s 260ms; }
 
 /* Narrow screens: the sentence stands on paper, and the room below it turns to each new piece. */
 @media (max-aspect-ratio: 142/100) {
   .room-stage { --eaves: calc(19vw * var(--shut)); --side: calc(22% * var(--shut)); }
   .room { top: auto; height: 63svh; --small: .6; translate: 0 calc(-37svh * var(--shut)); }
-  .telling { inset: 0 clamp(20px, 5.4vw, 60px) auto; width: auto; height: 40svh; opacity: calc((var(--open) - .6) * 4); }
-  .story { font-size: clamp(1.2rem, min(6.6vw, 3.7svh), 3.4rem); }
-  .sum { margin-top: .9em; font-size: clamp(.75rem, 3.45vw, 1rem); }
-  .source { inset-inline: 0; bottom: 8px; text-align: center; }
-  .room-stage .own-room { bottom: 40px; }
+  .telling {
+    --u: clamp(1.2rem, min(6.6vw, 3.7svh), 3.4rem);
+    --small: clamp(.75rem, 3.3vw, 1rem);
+    inset: 0 clamp(20px, 5.4vw, 60px) auto;
+    width: auto;
+    height: 40svh;
+    justify-content: center;
+    opacity: calc((var(--open) - .6) * 4);
+  }
 }
 @media (max-aspect-ratio: 142/100), (max-height: 480px) {
   /* The hint waits where the button will come. */
-  .room-hint { position: absolute; inset-inline: 0; top: calc(100svh - 86px); width: 27em; max-width: 100%; margin-inline: auto; text-align: center; text-wrap: balance; color: var(--ink); transition: opacity 500ms, visibility 0s 200ms; }
+  .room-hint { position: absolute; inset-inline: 0; top: calc(100svh - 82px); width: 27em; max-width: 100%; margin: 0 auto; text-align: center; text-wrap: balance; color: var(--ink); transition: opacity 500ms, visibility 0s 200ms; }
   .room-hint[data-over=true] { visibility: hidden; }
+  .telling .own-room { position: absolute; left: 50%; top: calc(100svh - 92px); margin: 0; translate: -50% 0; transform-origin: 50%; min-height: 54px; }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 142/100) {
-  .sum { margin-top: .7em; font-size: min(1rem, var(--column) / 27); }
-  .room-hint { left: calc(50vw - var(--gutter) - 13.5em); right: auto; top: calc(100svh - 54px); max-width: none; }
-  .source { max-width: 15em; }
-  .room-stage .own-room { min-height: 46px; bottom: 18px; }
+  .telling { top: 14px; --small: min(.875rem, var(--column) / 27); }
+  .sum { margin-top: 10px; }
+  .room-hint, .telling .own-room { left: calc(50vw - var(--gutter)); right: auto; translate: -50% 0; }
+  .room-hint { top: calc(100svh - 68px); max-width: none; }
+  .telling .own-room { min-height: 44px; top: calc(100svh - 74px); }
 }
 @media (prefers-reduced-motion: reduce) { .possibilities { height: 100svh; } .room-stage { position: relative; } }

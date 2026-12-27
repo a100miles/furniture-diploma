@@ -21,7 +21,8 @@ export const ru: Record<string, string> = {
   "4.1 m": "4,1 м",
   "5.2 m": "5,2 м",
   "{width} × {depth} cm": "{width} × {depth} см",
-  "for {n} piece like this from Mebel.kz|for {n} pieces like these from Mebel.kz": "за {n} такой предмет с Mebel.kz|за {n} таких предмета с Mebel.kz|за {n} таких предметов с Mebel.kz",
+  "{n} piece like this at Mebel.kz, price of 23 October 2026|{n} pieces like these at Mebel.kz, prices of 23 October 2026":
+    "{n} такой предмет на Mebel.kz, цена на 23 октября 2026 года|{n} таких предмета на Mebel.kz, цены на 23 октября 2026 года|{n} таких предметов на Mebel.kz, цены на 23 октября 2026 года",
   "About us": "О нас",
   "Three students,": "Три студента,",
   "one floor plan.": "один план.",
@@ -54,7 +55,6 @@ export const ru: Record<string, string> = {
   "your room.": "ваша комната.",
   "Trained on SpatialLM-Dataset (CC BY-NC 4.0), CubiCasa5K (CC BY-NC-SA 4.0) and ResPlan (CC BY 4.0). 3D models from Amazon Berkeley Objects (CC BY 4.0).": "Обучено на SpatialLM-Dataset (CC BY-NC 4.0), CubiCasa5K (CC BY-NC-SA 4.0) и ResPlan (CC BY 4.0). 3D-модели: Amazon Berkeley Objects (CC BY 4.0).",
   "Tap a word, or a piece in the room, to take it out or put it back.": "Нажмите на слово или предмет в комнате, чтобы убрать или вернуть его.",
-  "Example room. Prices from Mebel.kz, 23 October 2026.": "Пример комнаты. Цены Mebel.kz на 23 октября 2026 года.",
   "Click a word, or a piece in the room, to take it out or put it back.": "Нажмите на слово или на предмет в комнате, чтобы убрать его или вернуть.",
   "Plan your own room": "Обставить свою комнату",
   "Home": "Главная",

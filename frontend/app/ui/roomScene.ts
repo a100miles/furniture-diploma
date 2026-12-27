@@ -14,6 +14,10 @@ const BOXES = {
   chair: [2207, 1054, 853, 620], sofa: [509, 934, 1231, 794], table: [1488, 1177, 554, 331],
 } as const;
 export type Piece = keyof typeof BOXES;
+/** How near a piece stands. Near ones move more when you look around, which gives the flat pictures depth. */
+const NEAR: Record<Piece, number> = { home: .08, shelf: .3, side: .34, chair: .85, sofa: .8, table: 1 };
+/** How far the nearest piece moves, in pixels of the picture. */
+const LEAN = 20;
 export const pieces = Object.keys(BOXES) as Piece[];
 /** The empty room as an architect would pencil it: walls and ceiling, then windows, then floor boards. */
 export const pencilled = ("M739 -14Q1068 171 1536 430M1516 425Q2232 377 2713 341M2703 346Q2838 142 2935 -10M2707 333Q2702 393 2694 475M1525 417Q1528 848 1527 1222"
@@ -120,6 +124,8 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
   const view: View = { x: WALL, y: 0, scale: 1, width: 0, height: 0, close: false, dry: 0 };
   let gone = false, frame = 0, last = 0, focus = ROOM.width, dried = +still, onPaper = false, night = false;
   const uniforms: Record<string, WebGLUniformLocation | null> = {};
+  /** Where the visitor looks from, -1 to 1 across and down, and where they are heading. */
+  const eye = { x: 0, y: 0, toX: 0, toY: 0 };
 
   async function prepare(gl: WebGL2RenderingContext) {
     const program = gl.createProgram()!;
@@ -219,7 +225,8 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
     gl.uniform1f(uniforms.lamp, on * on * (3 - 2 * on));
     for (const [name, layer] of order) {
       if (!layer?.texture || name !== "room" && !layer.state.paint && !layer.state.pencil) continue;
-      const [x, y, width, height] = layer.box, room = name === "room";
+      const room = name === "room", near = room ? 0 : NEAR[name as Piece] * LEAN, [left, top, width, height] = layer.box;
+      const x = left - eye.x * near, y = top - eye.y * near * .4;
       gl.bindTexture(gl.TEXTURE_2D, layer.texture);
       gl.uniform4f(uniforms.box, x, y, width, height);
       gl.uniform2f(uniforms.start, room ? 1900 : x + width * .5, room ? 1250 : y + height * .7);
@@ -246,6 +253,12 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
     const wet = layers.has("room") ? dried - view.dry : 0, far = view.close ? goalX() - view.x : 0;
     if (wet) { view.dry = still || Math.abs(wet) < .002 ? dried : view.dry + wet * (1 - Math.exp(-passed / 110)); busy ||= view.dry !== dried; }
     if (Math.abs(far) > .5) { view.x += still ? far : far * (1 - Math.exp(-passed / 320)); busy = true; }
+    if (eye.x !== eye.toX || eye.y !== eye.toY) {
+      const part = 1 - Math.exp(-passed / 240), there = Math.hypot(eye.toX - eye.x, eye.toY - eye.y) < .004;
+      eye.x = there ? eye.toX : eye.x + (eye.toX - eye.x) * part;
+      eye.y = there ? eye.toY : eye.y + (eye.toY - eye.y) * part;
+      busy ||= !there;
+    }
     if (wet || far) moved(view);
     draw();
     frame = busy ? requestAnimationFrame(tick) : 0;
@@ -297,6 +310,8 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
     glow(piece: Piece, on: boolean) { set(piece, { glow: +on }); },
     /** On a narrow screen, turn to this piece. */
     lookAt(piece: Piece) { focus = piece === "home" ? 1980 : BOXES[piece][0] + BOXES[piece][2] / 2; wake(); },
+    /** Look around a little: -1 to 1 across and down. */
+    look(x: number, y: number) { if (!still) { eye.toX = x; eye.toY = y; wake(); } },
     turn(by: number) { focus = view.x + view.width / view.scale / 2 - by / view.scale; view.x = goalX(); wake(); },
     /** The piece at a point of the canvas; those already in the room come first. */
     at(x: number, y: number) {
