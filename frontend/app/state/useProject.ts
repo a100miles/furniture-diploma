@@ -22,7 +22,7 @@ export function useProject(initial: SavedProject | null, error: string) {
     if (source.design) return source;
     const design = { watercolor: false, detailed: true, light: defaultLight };
     try {
-      design.watercolor = localStorage.getItem("aula.watercolor") === "on";
+      design.watercolor = localStorage.getItem("aula.watercolor") !== "off";
       design.detailed = localStorage.getItem("aula.model-detail") !== "simple";
     } catch { /* Browser storage is optional. */ }
     return { ...source, design };
