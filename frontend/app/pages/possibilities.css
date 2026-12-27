@@ -1,42 +1,43 @@
-/* One long sheet of paper. The meadow of the first screen runs out on it, and the room is drawn below, first in
-   pencil. Then the sheet stays in place while scrolling paints the room and tells the story. The scroll positions in
+/* The meadow of the first screen runs out in the blue of its sky. There lies a white sheet with the room on it, first
+   in pencil. It stays in place while scrolling paints the room and tells the story. The scroll positions in
    Possibilities.tsx count on this height. */
-.possibilities { --shore: 46svh; position: relative; z-index: 2; height: 480svh; margin-top: var(--shore); }
-/* Where the paint of the meadow ends and white paper begins. */
+.possibilities { --shore: 46svh; --air: #cedade; position: relative; z-index: 2; height: 480svh; margin-top: var(--shore); background: var(--air); }
+/* One picture of the sky, 6 by 5, reaches from the meadow down behind the whole stage. */
+.possibilities::before, .room-stage { background: url("../assets/sky.webp") 50% 0 / max(100vw, 1.2 * (100svh + var(--shore))) auto no-repeat var(--air); }
+/* Where the paint of the meadow ends and the sky begins. A few pixels of it lie under the stage: on screens that are
+   scaled by 125 % there would be a line between the two. */
 .possibilities::before, .possibilities::after {
   content: "";
   position: absolute;
-  inset: calc(var(--shore) * -1) 0 100%;
-  background: var(--sheet);
+  inset: calc(var(--shore) * -1) 0 calc(100% - 3px);
   mask: url("../assets/shore.webp") 50% 0 / auto 100% repeat-x;
   pointer-events: none;
 }
-/* Pigment that gathered along its edge while it dried. */
+/* Pigment of the meadow that gathered along its edge while it dried. */
 .possibilities::after { background: #77824a; mask-image: url("../assets/shore-rim.webp"); opacity: .55; }
 .room-stage {
   --ink-soft: color-mix(in srgb, var(--ink) 27%, transparent);
   /* The pen of the drawing, INK in scripts/paint-example.py. On dark paper it is chalk. */
   --pen: #32261e;
-  /* The white paper around the picture, and how round its corners are. */
+  /* The sky around the sheet, and how round the corners of the sheet are. */
   --around: clamp(12px, 1.6vw, 28px);
   --round: clamp(20px, 2.2vw, 36px);
   position: sticky;
   top: 0;
   height: 100svh;
-  background: var(--sheet);
+  background-position-y: calc(-1 * var(--shore));
 }
 :root[data-theme=dark] .room-stage { --pen: var(--ink); }
-.room { position: absolute; inset: var(--around); }
+/* There is no sky for the night. The sheet simply goes on. */
+:root[data-theme=dark] .possibilities { --air: var(--sheet); }
+:root[data-theme=dark] .possibilities::before, :root[data-theme=dark] .room-stage { background-image: none; }
+.room { position: absolute; inset: var(--around); background: var(--sheet); border-radius: var(--round); }
 .room canvas, .marks, .edge { position: absolute; inset: 0; width: 100%; height: 100%; }
 .room canvas { border-radius: var(--round); touch-action: pan-y; }
 .room canvas[data-pointing=true] { cursor: pointer; }
 
-/* The lines of the drawing start where the meadow ends. By the time the sheet is in place they end at the blue edge. */
-.marks {
-  pointer-events: none;
-  clip-path: inset(calc(-1 * min(var(--shore) * .54 + var(--around), (1 - var(--sketch)) * (100svh + 4 * var(--around)))) 0 0 round var(--round));
-}
-/* The blue edge is drawn along with them, from the upper left corner both ways at once. */
+.marks { pointer-events: none; clip-path: inset(0 round var(--round)); }
+/* The blue edge is drawn along with the lines, from the upper left corner both ways at once. */
 .edge { overflow: visible; pointer-events: none; }
 .edge rect {
   width: 100%;
@@ -58,8 +59,8 @@
   pointer-events: none;
 }
 .on-room path { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
-/* The drawing reaches 460 pixels above the picture. Graphite only catches on the tooth of the paper. */
-.pencilled { top: calc((-460 - var(--vy)) * var(--vs) * 1px); height: calc(2188px * var(--vs)); opacity: calc(1 - var(--painted) * 10); mask: url("../assets/grain.webp") 0 0 / 170px; }
+/* Graphite only catches on the tooth of the paper. */
+.pencilled { opacity: calc(1 - var(--painted) * 10); mask: url("../assets/grain.webp") 0 0 / 170px; }
 .room-stage[data-painted=true] .pencilled { display: none; }
 .pencilled path {
   --drawn: calc(var(--sketch) * 2.4 - var(--at) * 1.4);

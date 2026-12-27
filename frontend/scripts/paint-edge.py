@@ -1,10 +1,10 @@
-"""Paint the edge between the first and the second part of the main page, where the meadow runs out on white paper.
+"""Paint the edge between the first and the second part of the main page, where the meadow runs out in the sky.
 
     ..\\.venv\\Scripts\\python.exe scripts\\paint-edge.py        # needs numpy, scipy, pillow; run in frontend/
 
 Writes masks for app/pages/possibilities.css, black with alpha:
 
-    app/assets/shore.webp       how much white paper covers the meadow. Repeats from left to right
+    app/assets/shore.webp       how much of the sky covers the meadow. Repeats from left to right
     app/assets/shore-rim.webp   the pigment that gathered along the edge
     app/assets/grain.webp       the tooth of the paper, on which a pencil line breaks up. Repeats both ways
 

@@ -20,7 +20,7 @@ const NEAR: Record<Piece, number> = { home: .08, shelf: .3, side: .34, chair: .8
 const LEAN = 20;
 export const pieces = Object.keys(BOXES) as Piece[];
 /** The empty room as an architect would pencil it: walls and ceiling, then windows, then floor boards. The two edges
- * of the ceiling start far above the picture, where the meadow of the first screen runs out. */
+ * of the ceiling start far above the picture and come in over its edge. */
 export const pencilled = ("M-14 -438Q770 6 1536 430M1516 425Q2232 377 2713 341M3130 -308Q2912 22 2699 352M2707 333Q2702 393 2694 475M1525 417Q1528 848 1527 1222"
   + "M305 1731Q808 1512 1548 1197M1519 1204Q2155 1232 2700 1255M134 1730Q703 1507 1151 1330M1555 1182Q2191 1208 2642 1227M2690 1250Q2872 1460 3113 1730"
   + "M2693 1228Q2895 1441 3109 1667M3056 65Q3057 610 3057 1299M3032 270Q3029 711 3033 1189M2960 300Q2953 764 2961 1169M2983 1151Q2985 786 2983 321"

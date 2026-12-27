@@ -176,7 +176,7 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
             if (piece) toggle(piece);
           }} />
         <div className="marks" aria-hidden="true">
-          <svg className="on-room pencilled" viewBox="0 -460 3104 2188">
+          <svg className="on-room pencilled" viewBox="0 0 3104 1728">
             {pencilled.map((line, i) => <path key={line} pathLength="1" d={line} style={{ "--at": i / pencilled.length } as CSSProperties} />)}
           </svg>
           <svg className="on-room measures" viewBox="0 0 3104 1728" data-shown={isOn("size") && (!inRoom.length || pointed === "size")}>
