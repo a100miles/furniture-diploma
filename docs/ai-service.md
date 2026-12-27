@@ -32,7 +32,8 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | Generic 3D models in the planner | ✅ Implemented, opt-out | 130 Amazon Berkeley Objects models (CC BY 4.0) for all 10 categories, scaled to catalogue sizes, and 41 pieces of decor that are not for sale, labelled and credited (§9) |
 | Spatial wishes ("next to the window") | ✅ Implemented | Soft preferences during placement |
 | Floor plan recognition (CNN + OCR) | 🧪 Experimental | Our own network finds walls, doors, windows, rooms and the scale. Printed sizes read by OCR refine it. On real test drawings the typical size error without any text is 4%, against 93% for the ready-made network used before. Rooms, doors and windows prefill the analyzer for the user to confirm (§9a) |
-| LoRA/QLoRA fine-tuning, model evaluation | 📋 Planned | See §11 |
+| Evaluation of request reading, offers, ranking and plan recognition | ✅ Implemented | Measured against simple baselines on unseen test data (§11) |
+| LoRA/QLoRA fine-tuning of the language model | 📋 Not done | §13 |
 
 ## 2. Architecture
 
@@ -574,10 +575,10 @@ By default inference runs locally and needs no API key. The service also reads t
 
 | Suite | Command | Needs | Result |
 |-------|---------|-------|--------|
-| AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fake segmenter and OCR, fixture files | 252 passed |
-| AI service, live | `.venv\Scripts\python -m pytest ai\tests -m live` | Qwen server, E5 files, real index with Mebel.kz | 4 passed |
-| Go core | `cd core; go vet ./...; go test ./...` | — | 381 passed |
-| Frontend | `cd frontend; npm test` | — | 110 passed (3 live tests skipped) |
+| AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fake segmenter and OCR, fixture files | 325 passed |
+| AI service, live | `.venv\Scripts\python -m pytest ai\tests -m live` | Qwen server, E5 files, real index with Mebel.kz | 6 passed |
+| Go core | `cd core; go vet ./...; go test ./...` | — | 659 passed, counting subtests |
+| Frontend | `cd frontend; npm test` | — | 149 passed (3 live tests skipped) |
 | Frontend ↔ service, live | `cd frontend; $env:AULA_LIVE_AI_URL="http://127.0.0.1:8080"; npx vitest run app/services/ai.live.test.ts` | Running Go core and AI service | 3 passed |
 | Production build | `cd frontend; npm run build` | — | Passes |
 
@@ -585,7 +586,52 @@ The isolated suite covers ingestion and rejection reasons, cm → m conversion, 
 
 The live tests send the English and Russian example requests through the real model, embeddings and catalogue. They check that every returned product equals its indexed record. The frontend live test adds the returned set through the planner's own checks and saves it.
 
-No formal model evaluation was carried out, as agreed for this stage: no nDCG, precision, recall or MRR is reported.
+### Evaluation of the models
+
+Measured on 27 December 2026 with [`ai/evaluation/`](../ai/evaluation). Prompts, rules and weights were changed after looking at training and tuning data only. Each test set was read once, when the changes were finished. Square brackets hold 95% intervals from resampling the test requests.
+
+**1. Is a request understood?** `python -m ai.evaluation.parsing test` with 300 requests. A request counts only when every piece, quantity, colour, material, style, the budget and the room size are right and nothing was made up.
+
+| Test requests | Word list, no model | Qwen alone | Service before | Service now |
+|---|---|---|---|---|
+| SIMMC 1.0 and 2.0: other people's sentences and labels (120) | 82.5% | 77.5% | 79.2% | **90.8%** |
+| Composed, English (60) | 66.7% | 85.0% | 85.0% | **96.7%** |
+| Composed, Russian (60) | 55.0% | 70.0% | 76.7% | **98.3%** |
+| Composed, Kazakh (60) | 50.0% | 71.7% | 70.0% | **91.7%** |
+| All (300) | 67.3% | 76.3% | 78.0% | **93.7%** |
+
+The service gained 15.7 points [11.3, 20.0]. Reading the words (§4) brought all of it. The longer prompt brought nothing measurable on top (+0.3 [−0.7, +1.3]).
+
+SIMMC is the independent check. The composed requests are built from an answer drawn at random, so their labels are right by construction, but one author wrote both the sentences and the rules. Treat those rows as an upper bound. A few test wordings differ from the tuning ones; none come from real users of aula, and no native speaker has checked the Kazakh ones.
+
+**2. Do the offers meet the request?** `python -m ai.evaluation.offers test`: 180 pieces from the composed test requests, looked for in the 4,084 Mebel.kz products. The filters are the baselines B1 and B1s of the [evaluation plan](evaluation-plan.md), set without a mistake. The search gets the sentence only.
+
+| System | nDCG@5 | Offers among the first five that meet every wish |
+|---|---|---|
+| B1: category and price, cheapest first | 0.857 | 57.9% |
+| B1s: the same with the planner's style filter | 0.876 | 61.4% |
+| AI search before | 0.878 | 62.6% |
+| **AI search now** | **0.984** | **75.1%** (at best 77.1%) |
+
+Before, the search was no better than the filter with a style (−0.013 [−0.062, +0.035] per request). Now it is: +0.091 [+0.053, +0.130]. The gain over the filter comes almost only from colours, which the planner has no filter for. The gain over the earlier search comes from requests such as "not white" (0.607 → 1.000), from two pieces in one sentence (0.876 → 1.000) and from styles (0.704 → 0.899).
+
+- An offer counts as met when its listing confirms the wish. The search reads listings with the same word lists, so this shows that requests are met, not that people like the offers. That needs the human grades of §3.4 in the evaluation plan.
+- Where a style is asked for, the filter is right by construction: Mebel.kz names no styles, and both the filter and the measure estimate them from the same words. The search reaches 40.0% there against 44.4% for the filter (at best 54.4%).
+
+**3. Does the ranking agree with people?** `python -m ai.evaluation.graded test`: 101 furniture searches on Amazon, whose products were graded by people (ESCI, Apache-2.0).
+
+| Order of the products | nDCG@5 | Exact matches among the first five |
+|---|---|---|
+| Chance | 0.682 | 63.4% |
+| Word matching (BM25) | 0.792 | 72.5% |
+| E5 | 0.812 | 75.2% |
+| E5 with +0.2 per confirmed attribute, as in the service | 0.813 | 75.6% |
+
+The formula is better than chance (+0.131 [+0.092, +0.171]). It is not provably better than word matching (+0.021 [−0.012, +0.056]), and on these searches the bonus changes nothing measurable (+0.001 [−0.008, +0.008]). On the 314 training searches any bonus from 0.05 to 0.3 does the same, and adding word matching to E5 brings at most +0.005, which could be chance. So neither was changed.
+
+**4. Floor plans:** §9a.
+
+To repeat the first two, start Qwen, then run `parsing test --out read.json` and `offers test --read read.json`. The second needs no model. For the third, download two files as described in [`pick_esci.py`](../ai/evaluation/pick_esci.py). SIMMC files go to `.aula/simmc.json` and `.aula/simmc2-devtest.json`.
 
 ## 12. Known limitations
 
@@ -596,7 +642,8 @@ No formal model evaluation was carried out, as agreed for this stage: no nDCG, p
 - Floor plan recognition is still an estimate. The network learned from rendered flats and Finnish drawings and has not been measured on Kazakhstan plans. Without printed sizes most plans are within 10%, but some are up to 28% off, so measure one wall. Room types are wrong for about a quarter of the floor area on real drawings; a printed room name replaces the guess. Russian and Kazakh room names are not read, because the OCR models cover Latin text and digits. Only rectangular rooms are planned.
 - The bounded layout search may miss a valid solution. Recommendations try a limited number of substitute products.
 - Spelled-out numbers ("four by five metres") are ignored by the digit guard and planner values are used.
-- Mebel.kz lists no styles and rarely materials, so these preferences are often "not confirmed".
+- Mebel.kz lists no styles and rarely materials, so these preferences are often "not confirmed" or only estimated from the title.
+- Reading the words of a request rests on word lists. A furniture name or colour missing from them is left to Qwen alone, and a brand such as "Modern Arts" can be taken for a style.
 - Colours in listings can disagree with product titles. The listing field is shown as given.
 - Real products use generic ABO or parametric stand-in models, never their own. Product-specific models remain open.
 - Arrange replaces every position; it does not keep pieces the user placed by hand. Undo is one step.
@@ -612,4 +659,4 @@ No formal model evaluation was carried out, as agreed for this stage: no nDCG, p
 3. **Storage:** move `Index` to PostgreSQL and pgvector (`item_embeddings`) using the same four methods.
 4. **Floor plans:** collect and annotate Kazakhstan plans, measure the network on them and fine-tune it. Recognise non-rectangular rooms.
 5. **Planner:** a "place set" preview, keeping hand-placed pieces fixed during Arrange, Kazakh interface strings.
-6. **Model work:** build an evaluation set from SIMMC and team-written requests, then compare retrieval and extraction quality. Consider LoRA/QLoRA fine-tuning of the extraction step only after that baseline exists. Keep deterministic validation regardless.
+6. **Model work:** two team members grade offers for real requests (§3.4 of the evaluation plan); this is the only way to show that people prefer them. A native speaker checks the Kazakh texts. Fine-tuning the extraction step has little left to gain on the present test requests, so collect real ones first. Keep deterministic validation regardless.

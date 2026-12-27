@@ -73,6 +73,8 @@ Requirement IDs (FR-xx, NFR-xx) refer to `requirements.md`.
 | Latency | Server time per request | Recommendations p95 < 2 s; catalogue search p95 < 300 ms; first layout ≤ 10 s for 15 items |
 | Rendering | Frame rate with 30+ objects | ≥ 30 FPS on a mid-range laptop |
 
+**Status, December 2026.** The AI search is compared with B1 and with B1s (B1 plus the planner's style filter) in [ai-service.md §11](ai-service.md#evaluation-of-the-models). B1s needs care: Mebel.kz names no styles, so the filter estimates them from words in the title. Any measure that uses the same estimate, including the one in [`assets/eval`](assets/eval/README.md), finds the filter right by construction. Only the human grades of §3.4 can compare them fairly, and these have not been collected yet.
+
 ### 3.4 Recommendation evaluation protocol
 
 - **Evaluation set:** 50–100 queries built from realistic scenarios (room type, room size, style, budget, already chosen items, optional free-text request), each with a pool of candidate items from the real catalogue.
