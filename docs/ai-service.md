@@ -30,7 +30,7 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | 3D-FRONT, 3D-FUTURE, InstructScene | ⛔ Not used | Team decision: replaced by ProcTHOR-10K (layouts) and ABO (3D models). Adapters removed (§6) |
 | Generic 3D models in the planner | ✅ Implemented, opt-out | 130 Amazon Berkeley Objects models (CC BY 4.0) for all 10 categories, scaled to catalogue sizes, and 41 pieces of decor that are not for sale, labelled and credited (§9) |
 | Spatial wishes ("next to the window") | ✅ Implemented | Soft preferences during placement |
-| Floor plan recognition (CNN + OCR) | 🧪 Experimental | Our own network finds walls, doors, windows, rooms and the scale. Printed sizes read by OCR refine it. On real test drawings the typical size error without any text is 5%, against 93% before. Rooms, doors and windows prefill the analyzer for the user to confirm (§9a) |
+| Floor plan recognition (CNN + OCR) | 🧪 Experimental | Our own network finds walls, doors, windows, rooms and the scale. Printed sizes read by OCR refine it. On real test drawings the typical size error without any text is 4%, against 93% for the ready-made network used before. Rooms, doors and windows prefill the analyzer for the user to confirm (§9a) |
 | LoRA/QLoRA fine-tuning, model evaluation | 📋 Planned | See §11 |
 
 ## 2. Architecture
@@ -378,9 +378,9 @@ It replaces DeepFloorplan (VGG16, R3D plans), which could not tell doors from wi
 | Rendered plans from 20,871 real flats (ResPlan and SpatialLM-Dataset) | 58,382 | Exact labels and exact scale. [`render.py`](../ai/training/render.py) draws each flat in random styles: wall fills, door and window symbols, furniture, names in English or Russian, printed sizes, noise and compression |
 | CubiCasa5K | 4,200 | Real drawings with hand-made labels |
 
-ResPlan geometry is normalised, so the listed floor area restores its scale. CubiCasa5K annotations use 1 cm per pixel. A check on 393 plans supports that: the median door of a plan is 63 to 89 cm wide in 90% of them. Training took one hour on the development laptop's RTX 4070 (8 GB).
+ResPlan geometry is normalised, so the listed floor area restores its scale. CubiCasa5K annotations use 1 cm per pixel. A check on 393 plans supports that: the median door of a plan is 63 to 89 cm wide in 90% of them. The first training took one hour on the development laptop's RTX 4070 (8 GB). A second one of about three hours went on from there, with 60% real drawings, half of them shown as a worse scan (`--rough`: faded ink, tinted paper, blur, noise, compression).
 
-**Result on test drawings neither model has seen**, through the same production code and without OCR, so only the drawing itself is measured:
+**Result on test drawings neither model has seen**, through the same production code and without OCR, so only the drawing itself is measured (PlanNet after the first training):
 
 | Test drawings | Model | Wall IoU | Door and window IoU | Median size error | Within 10% | Within 25% |
 |---|---|---|---|---|---|---|
@@ -389,7 +389,20 @@ ResPlan geometry is normalised, so the listed floor area restores its scale. Cub
 | Rendered flats (47) | DeepFloorplan | 0.50 | 0.10 | 38% | 12% | 37% |
 | | **PlanNet** | **0.88** | **0.81** | **4.0%** | **89%** | **100%** |
 
-"Size error" is how far every length in the flat is off. DeepFloorplan gave no scale at all for 10 of the 93 drawings, and its size figures leave those out. On all 80 + 80 drawings measured for PlanNet alone, the median error is 3.9% and 3.7%, and 86% are within 10% in both sets. CubiCasa5K drawings are Finnish; no Kazakhstan plans have been measured.
+"Size error" is how far every length in the flat is off. DeepFloorplan gave no scale at all for 10 of the 93 drawings, and its size figures leave those out. CubiCasa5K drawings are Finnish; no Kazakhstan plans have been measured.
+
+**What the second training brought**, on 240 test drawings that were measured once, after all choices had been made on validation drawings:
+
+| Test drawings | Training | Wall IoU | Door and window IoU | Median size error | 90% are below | Within 10% | Within 25% |
+|---|---|---|---|---|---|---|---|
+| CubiCasa5K, real (150) | first | 0.740 | 0.691 | 4.5% | 10.7% | 85.2% | 99.3% |
+| | **second** | **0.755** | **0.718** | **4.1%** | **10.3%** | **87.9%** | **100%** |
+| Rendered flats (90) | first | 0.880 | 0.808 | 3.9% | 11.1% | 84.4% | 98.9% |
+| | **second** | **0.888** | **0.828** | **3.2%** | **10.7%** | **87.8%** | **100%** |
+
+Over all 240 drawings, walls (+0.013) and openings (+0.025) are better beyond doubt: the 95% intervals are 0.010 to 0.016 and 0.019 to 0.031. The mean size error fell by 0.5 points (0.1 to 0.9). The gain within 10% (+2.9 points, −1.3 to +7.1) could still be chance. On 400 real validation drawings the room types are right for 76% of the floor area, against 68% before.
+
+**Tried and left out:** averaging the answers for four mirrored and turned views. On 400 real validation drawings it adds 0.6 to 1.4 points of IoU, but on rendered plans it loses up to 2.3, sizes get no better, and it takes four times as long.
 
 **From labels to rooms.** Everything after the network is deterministic code:
 
@@ -414,16 +427,18 @@ ResPlan geometry is normalised, so the listed floor area restores its scale. Cub
 
 **Checked on sample plans** that are in no training set. Overall size of the flat, compared with the size that follows from the printed measurements:
 
-| Plan | Scale from the text on it | PlanNet without reading text | DeepFloorplan without reading text |
+| Plan | Scale from the text on it | PlanNet without reading text (after the first training) | DeepFloorplan without reading text |
 |---|---|---|---|
-| `flat1` | 8.22 × 7.01 m | 0% off | 1.6× too large |
-| `example5` | 11.19 × 13.65 m | 16% too large | 1.75× too large |
-| `30939153` | 7.97 × 10.11 m | 27% too large | 2.7× too large |
-| `123` (two storeys) | 9.64 × 9.88 m, from the printed floor areas | 12% too large | not measured |
+| `flat1` | 8.22 × 7.01 m | 3% too large (0%) | 1.6× too large |
+| `example5` | 11.19 × 13.65 m | 14% too large (16%) | 1.75× too large |
+| `30939153` | 7.97 × 10.11 m | 28% too large (27%) | 2.7× too large |
+| `123` (two storeys) | 9.64 × 9.88 m, from the printed floor areas | 8% too large (12%) | not measured |
+
+The second training did not help on these four: they look different from every drawing it has seen.
 
 On `30939153` two independent cues agree within 3%: the printed room sizes and the printed total floor area. With text, the rooms take their printed sizes. Without it, a plan can still be a quarter off, so the planner asks for one measured wall. A very small or heavily stylised image can fail: one 419 × 600 px colour-coded drawing gave no walls.
 
-**Reproducing the network.** Copy `plan_net.onnx` from a teammate into `.aula/plan/`, or train it (about 8 GB of downloads, an NVIDIA GPU and roughly two hours):
+**Reproducing the network.** Copy `plan_net.onnx` from a teammate into `.aula/plan/`, or train it (about 8 GB of downloads, an NVIDIA GPU and roughly five hours; the first training alone gives most of the quality after two):
 
 ```powershell
 uv venv -p 3.12 .aula\train\.venv
@@ -435,9 +450,12 @@ $py = ".aula\train\.venv\Scripts\python.exe"
 & $py -m ai.training.prepare --out .aula/train/plans
 & $py -m ai.training.cubicasa .aula/cubicasa/cubicasa5k.zip --out .aula/train/cubicasa
 & $py -m ai.training.train_plans --minutes 60 --real .aula/train/cubicasa --out .aula/train/plan_net.pt
-& $py -m ai.training.export_plans .aula/train/plan_net.pt .aula/plan/plan_net.onnx
-& $py -m ai.training.compare_plans .aula/train/cubicasa --model .aula/plan/plan_net.onnx   # the table above
+& $py -m ai.training.train_plans --minutes 180 --real .aula/train/cubicasa --real-share .6 --rough .5 --lr 2.5e-4 --seed 53 --init .aula/train/plan_net.pt --out .aula/train/plan_net2.pt
+& $py -m ai.training.export_plans .aula/train/plan_net2.pt .aula/plan/plan_net.onnx
+& $py -m ai.training.compare_plans .aula/train/cubicasa --model .aula/plan/plan_net.onnx --limit 150   # the table above; .aula/train/plans for the rendered flats
 ```
+
+`--memory .78` keeps part of the GPU's memory free for other programs, and `--pause FILE` stops the training while that file exists. The published weights came from three runs of the second command after each other (60, 72 and 48 minutes, the last at `--lr 1.25e-4`), because the laptop was in use.
 
 The placement model of §7 is trained with `ai.training.rooms` and `ai.training.train_layout`; the exact commands are at the top of [`train_layout.py`](../ai/training/train_layout.py). The DeepFloorplan fallback is converted with [`ai/convert_floorplan.py`](../ai/convert_floorplan.py).
 
@@ -570,7 +588,7 @@ No formal model evaluation was carried out, as agreed for this stage: no nDCG, p
 - Only 40 turns from each SIMMC set are indexed. Retrieval quality from the dialogue collection is illustrative.
 - The placement model learned from one design platform's rooms, mostly bedrooms and living rooms, not from measured Kazakhstan apartments. It copies designers' habits; it knows no ergonomic standard. Coffee tables (44%) and armchairs (46%) agree with designers least.
 - Placement preferences are approximate. The solver enforces bounds, openings and collisions.
-- Floor plan recognition is still an estimate. The network learned from rendered flats and Finnish drawings and has not been measured on Kazakhstan plans. Without printed sizes most plans are within 10%, but some are up to 27% off, so measure one wall. Room types are wrong for about a third of the floor area on real drawings; a printed room name replaces the guess. Russian and Kazakh room names are not read, because the OCR models cover Latin text and digits. Only rectangular rooms are planned.
+- Floor plan recognition is still an estimate. The network learned from rendered flats and Finnish drawings and has not been measured on Kazakhstan plans. Without printed sizes most plans are within 10%, but some are up to 28% off, so measure one wall. Room types are wrong for about a quarter of the floor area on real drawings; a printed room name replaces the guess. Russian and Kazakh room names are not read, because the OCR models cover Latin text and digits. Only rectangular rooms are planned.
 - The bounded layout search may miss a valid solution. Recommendations try a limited number of substitute products.
 - Spelled-out numbers ("four by five metres") are ignored by the digit guard and planner values are used.
 - Mebel.kz lists no styles and rarely materials, so these preferences are often "not confirmed".
