@@ -11,6 +11,8 @@
   inset: 0 0 auto;
   z-index: 3;
 }
+/* All icons stand on the right: the empty place for a page's own controls comes first. */
+.landing .navbar-tools { order: -1; }
 .hero {
   min-height: max(100svh, 540px);
   display: flex;
