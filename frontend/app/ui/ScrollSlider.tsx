@@ -18,7 +18,8 @@ export function ScrollSlider() {
   /** Where the slider was taken: the pointer, and how far the page was scrolled. */
   const held = useRef<{ y: number; top: number }>();
   const page = document.documentElement;
-  const long = () => Math.max(44, innerHeight ** 2 / page.scrollHeight);
+  // Short on purpose, and the same on every page.
+  const long = () => 60;
 
   useLayoutEffect(() => {
     // With forced colours the visitor's own scrollbar is easier to see.
