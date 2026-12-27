@@ -81,9 +81,12 @@ const swatches: [RegExp, string][] = [
   [/горчичн|mustard/, "#c49a3a"], [/фиолет|purple|violet/, "#7d6a96"],
 ];
 
+/** Drawn when a listing names no colour that is known. */
+export const NEUTRAL = "#b6a996";
+
 export function swatch(color: string | null) {
   const name = (color ?? "").toLowerCase();
-  return swatches.find(([pattern]) => pattern.test(name))?.[1] ?? "#b6a996";
+  return swatches.find(([pattern]) => pattern.test(name))?.[1] ?? NEUTRAL;
 }
 
 /** A planner product for a real listing, drawn with a parametric stand-in model. */

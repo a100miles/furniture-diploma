@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent as Pointer, type MouseEvent } from "react";
 import type { PlacedItem } from "../../../src/lib/types";
+import type { Decor } from "../../services/decor";
 import type { Editor } from "../../state/useProject";
+import type { Grip, Walls } from "../../state/useWalls";
 import { homeView, orbitFrom, projectedSize, type View } from "./camera";
 
 type Point = { x: number; y: number };
@@ -29,11 +31,11 @@ export function groundDelta(view: View, dx: number, dy: number, scale: number) {
 }
 
 type Gesture = {
-  first: Point; second?: Point; pan: boolean; item?: PlacedItem;
+  first: Point; second?: Point; pan: boolean; item?: PlacedItem | Decor; grip?: Grip;
   view: View; frame: Frame; rect: DOMRect; moved: boolean;
 };
 
-export function useNavigation(editor: Editor, three: boolean, isolated: boolean) {
+export function useNavigation(editor: Editor, three: boolean, isolated: boolean, walls: Walls) {
   const viewport = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<Gesture>();
@@ -85,13 +87,21 @@ export function useNavigation(editor: Editor, three: boolean, isolated: boolean)
     gesture.current = { first, second, view: camera, frame, pan, rect: event.currentTarget.getBoundingClientRect(), moved: false };
   }
   // Only hit-test on press. Later movement is independent of the complexity of the mesh.
-  function pick(item: PlacedItem) {
+  /** Whether the press was on something to take. Furniture stays put while walls are edited. */
+  function pick(item: PlacedItem | Decor) {
+    const drag = gesture.current;
+    if (walls.editing || !drag || drag.second || drag.pan) return false;
+    drag.item = item;
+    editor.select("uid" in item ? item.uid : item.id);
+    return true;
+  }
+  function grab(grip: Grip) {
     const drag = gesture.current;
     if (!drag || drag.second || drag.pan) return;
-    drag.item = item;
-    editor.select(item.uid);
+    drag.grip = grip;
+    walls.select("inner" in grip ? grip.inner.id : grip.outer);
   }
-  function apply(drag: Gesture) {
+  function apply(drag: Gesture, done = false) {
     const [a, b] = pointers.current.values();
     if (!a || !drag.moved) return;
     const { first, second, rect, view, frame: base, item } = drag;
@@ -101,13 +111,15 @@ export function useNavigation(editor: Editor, three: boolean, isolated: boolean)
       return;
     }
     const dx = a.x - first.x, dy = a.y - first.y;
-    if (item) {
+    if (item || drag.grip) {
       const [span, rise] = projectedSize(bounds.width, bounds.length, room.height, view);
       const scale = three ? base.zoom * Math.min(rect.width * .9 / span, rect.height * .9 / rise)
         : viewport.current!.querySelector(".floor")!.getBoundingClientRect().width / room.width;
       if (!scale) return;
       const delta = three ? groundDelta(view, dx, dy, scale) : { x: dx / scale, z: dy / scale };
-      editor.move(item, item.x + delta.x, item.z + delta.z);
+      if (drag.grip) walls.drag(drag.grip, delta.x, delta.z, done);
+      else if (item && "uid" in item) editor.move(item, item.x + delta.x, item.z + delta.z);
+      else if (item) editor.moveDecor(item, item.x + delta.x, item.z + delta.z);
     } else if (drag.pan || !three) {
       setFrame({ ...base, x: base.x + dx, y: base.y + dy });
     } else setCamera(orbitFrom(view, dx, dy));
@@ -128,16 +140,20 @@ export function useNavigation(editor: Editor, three: boolean, isolated: boolean)
     if (drag && e.type === "pointerup") {
       if (drag.moved) {
         pointers.current.set(e.pointerId, point(e));
-        apply(drag);
+        apply(drag, true);
       }
-      else if (!drag.item && !drag.second && !drag.pan) editor.select(null);
+      else if (!drag.item && !drag.grip && !drag.second && !drag.pan) {
+        editor.select(null);
+        walls.select(null);
+      }
     }
     pointers.current.delete(e.pointerId);
+    if (drag?.grip && e.type !== "pointerup") walls.release();
     // Don't let the remaining finger turn a pinch into an accidental furniture drag.
     gesture.current = undefined;
   }
   return {
-    viewport, camera, setCamera, frame, hand, setHand, reset, pick,
+    viewport, camera, setCamera, frame, hand, setHand, reset, pick, grab,
     zoom: (factor: number) => setFrame(f => reframe(f, factor)),
     events: {
       onPointerDownCapture: start, onPointerMoveCapture: move, onPointerUpCapture: finish,

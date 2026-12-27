@@ -9,9 +9,10 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | Area | Status | Notes |
 |------|--------|-------|
 | Qwen intent extraction (EN, RU) | ✅ Implemented, live-tested | Structured JSON through llama.cpp's JSON-schema mode |
-| Kazakh requests | 🧪 Experimental | Detected and answered with Kazakh templates. Not systematically tested |
+| Kazakh requests | 🧪 Experimental | Detected and answered with Kazakh templates. 92% of 60 composed test requests are read fully right (§11). No native speaker has checked the wording |
 | Multilingual retrieval (E5) | ✅ Implemented, live-tested | `intfloat/multilingual-e5-small`, ONNX Runtime, CPU |
 | Persistent vector index | ✅ Implemented | SQLite, exact cosine search, behind an interface for pgvector |
+| Reading the words of a request | ✅ Implemented, live-tested | Rules give each piece its own colour, material and style, and understand "not white" (§4) |
 | Catalogue grounding and ranking | ✅ Implemented, live-tested | Only indexed products are returned, unchanged |
 | Deterministic fit, budget and layout checks | ✅ Implemented | Go core, `core/internal/arrange` (§7) |
 | Grounded explanations | ✅ Implemented | Qwen selects verified facts. Code writes the text |
@@ -19,7 +20,7 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | Frontend integration | ✅ Implemented | AI panel, real products in 3D, 2D, editor and saves |
 | Doors and windows in the planner | ✅ Implemented | Edited per wall, drawn in 3D and 2D, enforced by the planner and the service (§9) |
 | Automatic arrangement | ✅ Implemented | **Arrange** lays out every piece through `/v1/layout`, with optional Qwen instructions and Undo (§9) |
-| Catalogue without AI | ✅ Implemented | Browse the marketplace snapshot by semantic search, no Qwen call (§9) |
+| Catalogue without AI | ✅ Implemented | Search the marketplace snapshot by the words of the request and by meaning, no Qwen call (§5) |
 | Market.kz catalogue | ⛔ Blocked | Adapter ready. No authorized export yet (see §6) |
 | Mebel.kz catalogue | Default store | 4,084 products collected on 23 October 2026 |
 | LifeDeco.kz catalogue | Selectable store | 16 listings with dimensions and prices collected on 22 December 2026 |
@@ -28,10 +29,11 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | ProcTHOR-10K layouts | ✅ Implemented | 10,000 procedurally generated houses: 104 aggregated pair patterns indexed for retrieval |
 | SIMMC Furniture, SIMMC 2.0 | ✅ Partial | 40 turns each indexed |
 | 3D-FRONT, 3D-FUTURE, InstructScene | ⛔ Not used | Team decision: replaced by ProcTHOR-10K (layouts) and ABO (3D models). Adapters removed (§6) |
-| Generic 3D models in the planner | ✅ Implemented, opt-out | 35 Amazon Berkeley Objects models (CC BY 4.0) for all 10 categories, scaled to catalogue sizes, labelled and credited (§9) |
+| Generic 3D models in the planner | ✅ Implemented, opt-out | 130 Amazon Berkeley Objects models (CC BY 4.0) for all 10 categories, scaled to catalogue sizes, and 41 pieces of decor that are not for sale, labelled and credited (§9) |
 | Spatial wishes ("next to the window") | ✅ Implemented | Soft preferences during placement |
-| Floor plan recognition (CNN + OCR) | 🧪 Experimental | Our own network finds walls, doors, windows, rooms and the scale. Printed sizes read by OCR refine it. On real test drawings the typical size error without any text is 5%, against 93% before. Rooms, doors and windows prefill the analyzer for the user to confirm (§9a) |
-| LoRA/QLoRA fine-tuning, model evaluation | 📋 Planned | See §11 |
+| Floor plan recognition (CNN + OCR) | 🧪 Experimental | Our own network finds walls, doors, windows, rooms and the scale. Printed sizes read by OCR refine it. On real test drawings the typical size error without any text is 4%, against 93% for the ready-made network used before. Rooms, doors and windows prefill the analyzer for the user to confirm (§9a) |
+| Evaluation of request reading, offers, ranking and plan recognition | ✅ Implemented | Measured against simple baselines on unseen test data (§11) |
+| LoRA/QLoRA fine-tuning of the language model | 📋 Not done | §13 |
 
 ## 2. Architecture
 
@@ -100,10 +102,15 @@ Qwen **may** extract requirements from text and choose which verified facts to s
 Qwen **may not** create products, prices, dimensions, links, availability or placements. The code enforces this:
 
 - Extraction returns the `Extracted` schema only. Unknown fields or categories fail validation.
+- The model decides which pieces are wanted. The words decide what they look like. [`ai/wording.py`](../ai/wording.py) finds the names of furniture, colours, materials and styles by their place in the sentence, in English, Russian and Kazakh, and gives each piece the look written next to it. A detail the model forgot is restored, and one it made up is dropped.
+- "Not white" is something to avoid (`intent.avoid`), not a wish for white. Such products are left out when their listing shows it.
+- Furniture aula does not have, such as a dining table or a rug, never turns into a similar piece. The planner is told that it is not in the catalogue. For a plain "table" the service asks which one.
 - The language comes from the script of the request (`lexicon.detect_language`). The earlier build let Qwen classify the language and labelled a Russian request as Kazakh.
-- Dimensions and budgets are kept only if the request contains digits, and dimensions only within 1–50 m. An amount written in the request, such as `300,000 tenge` or `550 000 тенге`, is parsed by a regular expression and takes precedence over the model's number.
+- When the words name exactly one piece and the model returns another one, the named piece wins. Without a name ("somewhere to put my books") the model decides alone.
+- Dimensions and budgets are kept only if the request contains digits, and dimensions only within 1–50 m. An amount written in the request, such as `300,000 tenge`, `до 550 тысяч` or `1,2 млн ₸`, is parsed by a regular expression and takes precedence over the model's number.
 - Explanations are reason **codes** (`space`, `budget`, `category`, `color`, `material`, `style`). Codes that an offer's facts do not support are dropped. The visible text comes from fixed templates filled with catalogue values.
 - The design tip is discarded if it contains digits, links, currency words or more than 240 characters. The interface labels it "based on retrieved examples, not a verified rule".
+- The reply format asks for exactly one list of reasons per offer. Without that, the model wrote a single list when several offers had the same facts, and its reasons and tip were lost in 28 of 42 answers to tuning requests. Now they are lost in none of the 42.
 - If an explanation fails, the service shows all verified facts and adds a warning. If extraction fails or times out, the request returns HTTP 503 with an actionable message. Recommendations are never invented as a fallback.
 
 ## 5. Retrieval-augmented generation
@@ -133,10 +140,14 @@ Each import replaces one source in a single transaction. A failed or empty impor
 
 ### Catalogue ranking
 
-1. Hard filters: the configured source, the requested category, not listed as unavailable, price within the remaining budget, and a footprint and height that fit the empty room in some orientation.
+1. Hard filters: the configured source, the requested category, not listed as unavailable, price within the remaining budget, a footprint and height that fit the empty room in some orientation, and nothing the shopper ruled out.
 2. Similarity: cosine similarity between the E5 vector of the request and the product text. English requests are expanded with Russian category and attribute words, such as `sofa beige диван бежевый`, because listings are in Russian.
 3. Preferences: +0.2 for each colour, material or style that the catalogue confirms. The listing's own field counts first. A word in the listing title counts when the field is empty, and the reason says so ("Material · velour (from the listing title)").
-4. Unknown attributes are never treated as matches. Mebel.kz lists no styles, so a requested style appears as "Not confirmed by the listing: style". Such a product is not excluded. Excluding it would have emptied every styled search.
+4. Style estimate: Mebel.kz lists no styles. A colour or material in the title that suggests the requested style adds +0.1. The words are those of the planner's style filter (`STYLE_HINTS`; a test compares the two tables), and the reason calls it an estimate: "Its colour or material suits the loft style. The listing does not name a style."
+5. Misfiled listings: Mebel.kz files consoles and office drawer units under desks (82 of 299), and some display cabinets under wardrobes. A listing whose own title names another piece comes after all others and no longer claims to match the requested type (`STRAY`), unless the shopper names that piece.
+6. Unknown attributes are never treated as matches. Without any hint, a requested style appears as "Not confirmed by the listing: style". Such a product is not excluded. Excluding it would have emptied most styled searches.
+
+**Catalogue search without the language model.** `GET /v1/catalog` uses the same rules (`service.browse`). A named piece limits the list to its kind, a price in the text caps it, colours, materials and styles move listings up, and "not white" leaves white ones out. Two pieces in one sentence take turns. A request for furniture aula does not have, such as a dining table, returns an empty list instead of the nearest thing in meaning. When the words say nothing, meaning alone decides, as before.
 
 [`ai/lexicon.py`](../ai/lexicon.py) maps English, Russian and Kazakh words to canonical keys, so `beige`, `бежевый`, `бежевого` and the catalogue's `Бежевый` compare equal. A stem matches only with an ordinary ending. For example, `сер*` matches `серый` but not the model name `Серена`, and `мех*` matches `меховой` but not `механизм`.
 
@@ -155,7 +166,7 @@ No dataset is called integrated unless its records were processed. Counts are re
 | **CubiCasa5K** | CC BY-NC-SA 4.0 | 5,000 real drawings with annotated walls, doors, windows and rooms | ✅ Floor plan training (§9a) |
 | **SIMMC Furniture** (SIMMC 1.0) | `CC-BY-NC-SA-4.0` | 40 turns indexed. The local dev file holds 4,827 usable furniture turns | ✅ Partial. Human-collected (Wizard-of-Oz) dialogues |
 | **SIMMC 2.0** | `CC-BY-NC-SA-4.0` | 40 turns indexed. The local devtest file holds 2,060 usable furniture turns | ✅ Partial. Simulated dialogues paraphrased by humans. Fashion dialogues are skipped |
-| **Amazon Berkeley Objects (ABO)** | CC BY 4.0, attribution "Amazon.com". Listings and 3D model metadata from the public S3 bucket | 35 GLB models (about 93 MB) picked from the 7,953 objects with 3D models | ✅ Generic 3D models in the planner (§9). Not indexed: ABO products are Amazon's, not Kazakhstan listings |
+| **Amazon Berkeley Objects (ABO)** | CC BY 4.0, attribution "Amazon.com". Listings and 3D model metadata from the public S3 bucket | 171 GLB models (44 MB after optimising) picked from the 7,953 objects with 3D models | ✅ Generic 3D models in the planner (§9). Not indexed: ABO products are Amazon's, not Kazakhstan listings |
 | **3D-FRONT, 3D-FUTURE, InstructScene** | 3D-FRONT and 3D-FUTURE need an approved application; InstructScene is derived from them | — | ⛔ Not used, by team decision. Replaced by SpatialLM-Dataset, ProcTHOR-10K and ABO. The adapters, fetch script and fixtures were removed; Git history keeps them |
 
 **Licence consequence.** SIMMC, SIMMC 2.0, SpatialLM-Dataset and CubiCasa5K are non-commercial. They suit this diploma research. A commercial launch would need other permission, or an index without SIMMC and both trained models (the placement model and the floor plan network) retrained on data that allows it. ResPlan's own licence (CC BY 4.0) would allow it, but its Kaggle page contradicts that, so ask the authors first. ProcTHOR-10K (Apache-2.0) and ABO (CC BY 4.0, with attribution) allow commercial use. The catalogue and project guidance are unaffected.
@@ -237,7 +248,7 @@ Base URL: `http://127.0.0.1:8080`, the Go core. It answers `POST /v1/layout` its
 | `GET /v1/health` | Service status, model availability, index counts per source, `ready` flag |
 | `GET /v1/health/model` | Qwen availability and check time |
 | `POST /v1/recommendations` | Natural-language recommendation (below) |
-| `GET /v1/catalog?q=&category=&max_price=&limit=&source=` | Semantic search of one store. The optional `source` also works in the recommendations JSON body. |
+| `GET /v1/catalog?q=&category=&max_price=&limit=&source=` | Search of one store without the language model (§5). The optional `source` also works in the recommendations JSON body. |
 | `GET /v1/products/{source}:{external_id}` | Exact product lookup, for example to refresh a saved project |
 | `POST /v1/layout` | Place catalogue products, or pieces given by size and kind, in the current room. Optional `instructions` invoke Qwen for soft preferences |
 | `POST /v1/plan` | Recommend and lay out supplied demo options for a confirmed room, budget and text brief |
@@ -262,7 +273,7 @@ Base URL: `http://127.0.0.1:8080`, the Go core. It answers `POST /v1/layout` its
 }
 ```
 
-`budget` is the planner's total room budget. `existing` lists every placed piece with its real size and price. `previous_query` carries the original request when the user answers a clarifying question. Doors use `{wall, offset, width}`. Windows add `sill` (metres above the floor) and `clearance`, the depth that must stay free of pieces taller than the sill.
+`budget` is the planner's total room budget. `existing` lists every placed piece with its real size and price. `previous_query` carries the original request when the user answers a clarifying question. Doors use `{wall, offset, width}`. Windows add `sill` (metres above the floor) and `clearance`, the depth that must stay free of pieces taller than the sill. Interior walls are optional: `walls` lists `{along: "x" or "z", at, from, to, doors: [{offset, width}]}`, where `at` is the middle of a 0.1 m partition. The solver treats them like any other wall: pieces stand against both faces, keep their doorways free, and a sofa and its table are not split by one. Whole-room designs assume one open floor, so in a room divided by walls the service asks which pieces are needed instead.
 
 Response (shortened from a live run):
 
@@ -327,13 +338,14 @@ Request: `{"room": {...}, "existing": [...], "product_ids": ["mebel_kz:296368"],
 | `app/services/projects.ts` | Saves real-product snapshots with the project. Old saves still load |
 | `app/features/room/generic.ts` | Index of installed generic models, scaling to catalogue size, Simple/ABO preference |
 | `app/services/openings.ts`, `app/features/Openings.tsx` | Doors and windows: validation, resize refit, window rule, wall holes, editor |
+| `app/services/walls.ts`, `app/state/useWalls.ts`, `app/features/InnerWalls.tsx` | Interior walls: rules, dragging, editor in numbers ([how it works](room-view.md#editing-walls)) |
 | `app/state/useCatalog.ts`, `app/features/CatalogDiscovery.tsx` | Catalogue mode: `/v1/catalog` per category, room-fit filter, details and add |
 
 **Modes.** In development the planner starts in **Find furniture → Catalogue**. E5 searches the selected snapshot without Qwen. **AI search** takes natural-language requests, supports clarifications and refinements, and includes other rooms in the remaining budget. The service checks inferred finishes against terms in the request and its follow-up. The store menu lists indexed catalogues. **Demo** uses sample products and keyword search.
 
-**Doors and windows.** Room settings list every door and window: wall, centre (from the left wall, or from the back wall on side walls), width, and for windows sill and height. **+ Door** and **+ Window** add one at the first free place. Each change is checked (0.6–1.6 m doors, 0.4–4 m windows, inside the wall, between floor and ceiling, no overlap) and refused with a message otherwise. Resizing the room keeps openings on their walls. The 3D view cuts real holes into the back and left walls and draws a casement window (frame, one or two sashes with handles, a fixed top light on tall windows, glass, sill board) and a door standing open into the room. Openings in the front and right walls, which the camera cuts away, are marked on the floor. The floor plan shows windows in the wall line and doors with their swing. The planner's checks and every request to the service use the same door squares and window rule. Saves from before this change get the window the planner always drew, on the left wall.
+**Doors and windows.** Room settings list every door and window: wall, centre (from the left wall, or from the back wall on side walls), width, and for windows sill and height. **+ Door** and **+ Window** add one at the first free place. Each change is checked (0.6–1.6 m doors, 0.4–4 m windows, inside the wall, between floor and ceiling, no overlap) and refused with a message otherwise. Resizing the room keeps openings on their walls. In the 3D view every opening is a real hole with a window or a door in it ([how the room is built](room-view.md)). The floor plan shows windows in the wall line and doors with their swing. The planner's checks and every request to the service use the same door squares and window rule. Saves from before this change get the window the planner always drew, on the left wall.
 
-**Arrange.** With the service configured, **Arrange** sends every piece in the room as `pieces` to `/v1/layout`, including demo samples. The result is applied only if every piece was placed and the planner's own checks pass; otherwise nothing moves and the message names the pieces that do not fit. **Undo** restores the previous positions until the next edit.
+**Arrange.** With the service configured, **Arrange** sends every piece in the room as `pieces` to `/v1/layout`, including demo samples. The result is applied only if every piece was placed and the planner's own checks pass; otherwise nothing moves and the message names the pieces that do not fit. **Undo** restores the previous positions.
 
 **Stale requests.** Each search aborts the previous one, and only the newest response updates the panel. Changing room size, budget, style or category clears results. Adding or moving pieces keeps them. A suggested spot is used only if it is still free (`fitsAt`); otherwise the piece goes to the nearest free spot and the planner says so. **Add set to room** is disabled once the room changes after the response.
 
@@ -343,11 +355,22 @@ Request: `{"room": {...}, "existing": [...], "product_ids": ["mebel_kz:296368"],
 
 **Floor plan analyzer.** `app/services/floorPlan.ts` detects enclosed rectangular regions and potential door gaps on a downsampled image in the browser. Review one room and supply its real width. For a selected store, the client sends the confirmed geometry, preferences and budget to `/v1/recommendations`. It previews a verified set or the first individual alternative with prices and seller links. For the demo catalogue, `/v1/plan` asks Qwen to pick sample IDs. The service checks prices, solves the layout and verifies it. The client rechecks the result before preview and supports Undo after import.
 
-**Generic 3D models.** `npm run models` ([`frontend/scripts/fetch-models.mjs`](../frontend/scripts/fetch-models.mjs)) downloads 35 GLB models from [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com/index.html) (about 93 MB) into `frontend/public/models/`, which Git ignores. Every file is checked against its size, the MD5 pinned in [`generic-models.json`](../frontend/scripts/generic-models.json) and the S3 ETag. The script then reads each model's bounds from the GLB and requires them to match the listed size (within 3 cm + 3%), standing on the floor. ABO models share one convention (+Y up, front towards +Z), so no per-model turn is needed.
+**Generic 3D models.** `npm run models` ([`frontend/scripts/fetch-models.mjs`](../frontend/scripts/fetch-models.mjs)) downloads 171 models from [Amazon Berkeley Objects](https://amazon-berkeley-objects.s3.amazonaws.com/index.html) (ABO): 130 pieces of furniture in the ten shop categories and 41 pieces of decor. Every original is checked against its size, the MD5 pinned in [`generic-models.json`](../frontend/scripts/generic-models.json) and the S3 ETag, and its bounds against the listed size (within 3 cm + 3%). ABO models share one convention (+Y up, front towards +Z), so no per-model turn is needed.
 
-The manifest covers sofas, armchairs, office chairs, coffee tables, desks, beds, bookshelves, wardrobes, TV stands and nightstands. Style tags are planner suggestions. The room style takes priority over the product style, and proportions determine the closest match among compatible models. Each model is fitted in its own coordinate system before positioning and rotation.
+[`optimize-model.mjs`](../frontend/scripts/optimize-model.mjs) then makes each model small: at most 14,000 triangles, WebP textures of at most 1024 px, and meshopt compression. The size in metres must stay the same to within a few millimetres, or the model is refused. All 171 take 44 MB in `frontend/public/models/`, which Git ignores. The 35 models used before took 93 MB. The originals are about 0.6 GB and are not kept, unless `--cache <dir>` names a folder for them.
 
-These models show the kind of piece at its real footprint and height, never the product itself. When a selected piece uses one, the 3D view says "Generic model at the listed size. The real product looks different." and credits "ABO © Amazon.com, CC BY 4.0, scaled", with links to the model's listing and the licence. **Simple / ABO** switches between generic models and the parametric shapes, which show the listed colour. The choice is remembered per browser. Loading shows the parametric shape, as does a failed load or a missing `models/index.json`; a model that fails stops being labelled as generic. Footprints, collisions and the floor plan always use catalogue dimensions, so validity never depends on the model.
+**Which model a product gets.** For a store product the planner compares the models of its category by the stretching they would need, by the listed colour and by the style of the room, or else of the product ([`generic.ts`](../frontend/app/features/room/generic.ts)). Measured on all 4,100 products of the catalogue without a chosen style:
+
+| | 35 models, closest size | 130 models, size and colour |
+| --- | --- | --- |
+| Products whose model is stretched by more than 25% on some side | 52% | 25% |
+| Median of the largest stretch | × 1.26 | × 1.16 |
+| Colour difference, 0 to 1 | 0.66 | 0.46 |
+| Different models used | 34 | 125 |
+
+These models show the kind of piece at its real footprint and height, never the product itself. **View settings** says so and credits "ABO © Amazon.com, CC BY 4.0, simplified and scaled", with links to the source and the licence. The same credit is written into every GLB. **Simple / ABO** switches between generic models and the parametric shapes, which show the listed colour. Loading shows the parametric shape, as does a failed load or a missing `models/index.json`. Footprints, collisions and the floor plan always use catalogue dimensions, so validity never depends on the model.
+
+**Decor.** Lamps, rugs, pictures, mirrors, plants, vases, ottomans and dining sets come from the same dataset and are drawn at their own real size. No connected store sells them, so they are kept apart from products ([`decor.ts`](../frontend/app/services/decor.ts)): they have no price or link, the tray and the selection call them samples, and they are left out of the budget, the estimate, the shop search and the automatic arrangement. A new item goes where such a thing usually is, for example a picture over the sofa. Lamps and vases stand on the furniture under them and move with it. The leaves of the plants are drawn by aula ([`foliage.ts`](../frontend/app/features/room/foliage.ts)), because ABO has pots but no plants.
 
 ## 9a. Floor plan recognition (CNN)
 
@@ -366,9 +389,9 @@ It replaces DeepFloorplan (VGG16, R3D plans), which could not tell doors from wi
 | Rendered plans from 20,871 real flats (ResPlan and SpatialLM-Dataset) | 58,382 | Exact labels and exact scale. [`render.py`](../ai/training/render.py) draws each flat in random styles: wall fills, door and window symbols, furniture, names in English or Russian, printed sizes, noise and compression |
 | CubiCasa5K | 4,200 | Real drawings with hand-made labels |
 
-ResPlan geometry is normalised, so the listed floor area restores its scale. CubiCasa5K annotations use 1 cm per pixel. A check on 393 plans supports that: the median door of a plan is 63 to 89 cm wide in 90% of them. Training took one hour on the development laptop's RTX 4070 (8 GB).
+ResPlan geometry is normalised, so the listed floor area restores its scale. CubiCasa5K annotations use 1 cm per pixel. A check on 393 plans supports that: the median door of a plan is 63 to 89 cm wide in 90% of them. The first training took one hour on the development laptop's RTX 4070 (8 GB). A second one of about three hours went on from there, with 60% real drawings, half of them shown as a worse scan (`--rough`: faded ink, tinted paper, blur, noise, compression).
 
-**Result on test drawings neither model has seen**, through the same production code and without OCR, so only the drawing itself is measured:
+**Result on test drawings neither model has seen**, through the same production code and without OCR, so only the drawing itself is measured (PlanNet after the first training):
 
 | Test drawings | Model | Wall IoU | Door and window IoU | Median size error | Within 10% | Within 25% |
 |---|---|---|---|---|---|---|
@@ -377,7 +400,20 @@ ResPlan geometry is normalised, so the listed floor area restores its scale. Cub
 | Rendered flats (47) | DeepFloorplan | 0.50 | 0.10 | 38% | 12% | 37% |
 | | **PlanNet** | **0.88** | **0.81** | **4.0%** | **89%** | **100%** |
 
-"Size error" is how far every length in the flat is off. DeepFloorplan gave no scale at all for 10 of the 93 drawings, and its size figures leave those out. On all 80 + 80 drawings measured for PlanNet alone, the median error is 3.9% and 3.7%, and 86% are within 10% in both sets. CubiCasa5K drawings are Finnish; no Kazakhstan plans have been measured.
+"Size error" is how far every length in the flat is off. DeepFloorplan gave no scale at all for 10 of the 93 drawings, and its size figures leave those out. CubiCasa5K drawings are Finnish; no Kazakhstan plans have been measured.
+
+**What the second training brought**, on 240 test drawings that were measured once, after all choices had been made on validation drawings:
+
+| Test drawings | Training | Wall IoU | Door and window IoU | Median size error | 90% are below | Within 10% | Within 25% |
+|---|---|---|---|---|---|---|---|
+| CubiCasa5K, real (150) | first | 0.740 | 0.691 | 4.5% | 10.7% | 85.2% | 99.3% |
+| | **second** | **0.755** | **0.718** | **4.1%** | **10.3%** | **87.9%** | **100%** |
+| Rendered flats (90) | first | 0.880 | 0.808 | 3.9% | 11.1% | 84.4% | 98.9% |
+| | **second** | **0.888** | **0.828** | **3.2%** | **10.7%** | **87.8%** | **100%** |
+
+Over all 240 drawings, walls (+0.013) and openings (+0.025) are better beyond doubt: the 95% intervals are 0.010 to 0.016 and 0.019 to 0.031. The mean size error fell by 0.5 points (0.1 to 0.9). The gain within 10% (+2.9 points, −1.3 to +7.1) could still be chance. On 400 real validation drawings the room types are right for 76% of the floor area, against 68% before.
+
+**Tried and left out:** averaging the answers for four mirrored and turned views. On 400 real validation drawings it adds 0.6 to 1.4 points of IoU, but on rendered plans it loses up to 2.3, sizes get no better, and it takes four times as long.
 
 **From labels to rooms.** Everything after the network is deterministic code:
 
@@ -402,16 +438,18 @@ ResPlan geometry is normalised, so the listed floor area restores its scale. Cub
 
 **Checked on sample plans** that are in no training set. Overall size of the flat, compared with the size that follows from the printed measurements:
 
-| Plan | Scale from the text on it | PlanNet without reading text | DeepFloorplan without reading text |
+| Plan | Scale from the text on it | PlanNet without reading text (after the first training) | DeepFloorplan without reading text |
 |---|---|---|---|
-| `flat1` | 8.22 × 7.01 m | 0% off | 1.6× too large |
-| `example5` | 11.19 × 13.65 m | 16% too large | 1.75× too large |
-| `30939153` | 7.97 × 10.11 m | 27% too large | 2.7× too large |
-| `123` (two storeys) | 9.64 × 9.88 m, from the printed floor areas | 12% too large | not measured |
+| `flat1` | 8.22 × 7.01 m | 3% too large (0%) | 1.6× too large |
+| `example5` | 11.19 × 13.65 m | 14% too large (16%) | 1.75× too large |
+| `30939153` | 7.97 × 10.11 m | 28% too large (27%) | 2.7× too large |
+| `123` (two storeys) | 9.64 × 9.88 m, from the printed floor areas | 8% too large (12%) | not measured |
+
+The second training did not help on these four: they look different from every drawing it has seen.
 
 On `30939153` two independent cues agree within 3%: the printed room sizes and the printed total floor area. With text, the rooms take their printed sizes. Without it, a plan can still be a quarter off, so the planner asks for one measured wall. A very small or heavily stylised image can fail: one 419 × 600 px colour-coded drawing gave no walls.
 
-**Reproducing the network.** Copy `plan_net.onnx` from a teammate into `.aula/plan/`, or train it (about 8 GB of downloads, an NVIDIA GPU and roughly two hours):
+**Reproducing the network.** Copy `plan_net.onnx` from a teammate into `.aula/plan/`, or train it (about 8 GB of downloads, an NVIDIA GPU and roughly five hours; the first training alone gives most of the quality after two):
 
 ```powershell
 uv venv -p 3.12 .aula\train\.venv
@@ -423,9 +461,12 @@ $py = ".aula\train\.venv\Scripts\python.exe"
 & $py -m ai.training.prepare --out .aula/train/plans
 & $py -m ai.training.cubicasa .aula/cubicasa/cubicasa5k.zip --out .aula/train/cubicasa
 & $py -m ai.training.train_plans --minutes 60 --real .aula/train/cubicasa --out .aula/train/plan_net.pt
-& $py -m ai.training.export_plans .aula/train/plan_net.pt .aula/plan/plan_net.onnx
-& $py -m ai.training.compare_plans .aula/train/cubicasa --model .aula/plan/plan_net.onnx   # the table above
+& $py -m ai.training.train_plans --minutes 180 --real .aula/train/cubicasa --real-share .6 --rough .5 --lr 2.5e-4 --seed 53 --init .aula/train/plan_net.pt --out .aula/train/plan_net2.pt
+& $py -m ai.training.export_plans .aula/train/plan_net2.pt .aula/plan/plan_net.onnx
+& $py -m ai.training.compare_plans .aula/train/cubicasa --model .aula/plan/plan_net.onnx --limit 150   # the table above; .aula/train/plans for the rendered flats
 ```
+
+`--memory .78` keeps part of the GPU's memory free for other programs, and `--pause FILE` stops the training while that file exists. The published weights came from three runs of the second command after each other (60, 72 and 48 minutes, the last at `--lr 1.25e-4`), because the laptop was in use.
 
 The placement model of §7 is trained with `ai.training.rooms` and `ai.training.train_layout`; the exact commands are at the top of [`train_layout.py`](../ai/training/train_layout.py). The DeepFloorplan fallback is converted with [`ai/convert_floorplan.py`](../ai/convert_floorplan.py).
 
@@ -539,10 +580,10 @@ By default inference runs locally and needs no API key. The service also reads t
 
 | Suite | Command | Needs | Result |
 |-------|---------|-------|--------|
-| AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fake segmenter and OCR, fixture files | 252 passed |
-| AI service, live | `.venv\Scripts\python -m pytest ai\tests -m live` | Qwen server, E5 files, real index with Mebel.kz | 4 passed |
-| Go core | `cd core; go vet ./...; go test ./...` | — | 381 passed |
-| Frontend | `cd frontend; npm test` | — | 110 passed (3 live tests skipped) |
+| AI service, isolated | `.venv\Scripts\python -m pytest ai\tests -q` | Nothing large: hashing encoder, scripted provider, fake segmenter and OCR, fixture files | 334 passed |
+| AI service, live | `.venv\Scripts\python -m pytest ai\tests -m live` | Qwen server, E5 files, real index with Mebel.kz | 6 passed |
+| Go core | `cd core; go vet ./...; go test ./...` | — | 659 passed, counting subtests |
+| Frontend | `cd frontend; npm test` | — | 150 passed (3 live tests skipped) |
 | Frontend ↔ service, live | `cd frontend; $env:AULA_LIVE_AI_URL="http://127.0.0.1:8080"; npx vitest run app/services/ai.live.test.ts` | Running Go core and AI service | 3 passed |
 | Production build | `cd frontend; npm run build` | — | Passes |
 
@@ -550,7 +591,59 @@ The isolated suite covers ingestion and rejection reasons, cm → m conversion, 
 
 The live tests send the English and Russian example requests through the real model, embeddings and catalogue. They check that every returned product equals its indexed record. The frontend live test adds the returned set through the planner's own checks and saves it.
 
-No formal model evaluation was carried out, as agreed for this stage: no nDCG, precision, recall or MRR is reported.
+### Evaluation of the models
+
+Measured on 27 December 2026 with [`ai/evaluation/`](../ai/evaluation). Prompts, rules and weights were changed after looking at training and tuning data only. Test sets 1 and 2 were read with the earlier version, once during the work and once at the end. Only their totals were looked at, and no change was chosen by them. Test set 3 was read once. Square brackets hold 95% intervals from resampling the test requests.
+
+**1. Is a request understood?** `python -m ai.evaluation.parsing test` with 324 requests. A request counts only when every piece, quantity, colour, material, style, the budget and the room size are right and nothing was made up.
+
+| Test requests | Word list | Rules of §4, no model | Qwen alone | Service before | Service now |
+|---|---|---|---|---|---|
+| SIMMC 1.0 and 2.0: other people's sentences and labels (120) | 82.5% | 92.5% | 76.7% | 79.2% | **92.5%** |
+| Composed, English (60) | 66.7% | 100% | 83.3% | 85.0% | **96.7%** |
+| Composed, Russian (60) | 55.0% | 100% | 68.3% | 76.7% | **98.3%** |
+| Composed, Kazakh (60) | 50.0% | 85.0% | 73.3% | 70.0% | **91.7%** |
+| All that name furniture (300) | 67.3% | 94.0% | 75.7% | 78.0% | **94.3%** |
+| A need without a piece named, such as "Where can I hang my coats?" (24) | 0% | 0% | 75.0% | 58.3% | **75.0%** |
+
+- **When furniture is named**, the service gained 16.3 points [12.3, 20.7]. The word rules brought this. Without any model they read these requests as well as the whole service (difference 0.3 points [−1.7, +2.3]).
+- **When only a need is described**, the rules find nothing and the model does all the work. The changed prompt took it from 14 to 18 right of 24 (+16.7 points [0, +37.5]). That is too few sentences to be sure.
+
+SIMMC is the independent check: people wrote those sentences and labels. An AI assistant wrote the patterns of the composed requests and the sentences about a need, and also the rules and the prompt. Composed requests start from an answer drawn at random, so their labels are right by construction, but both kinds are likely to look better than real messages would. None come from real users of aula, and no native speaker has checked the Kazakh ones.
+
+**2. Do the offers meet the request?** `python -m ai.evaluation.offers test`: 180 pieces from the composed test requests, looked for in the 4,084 Mebel.kz products. The filters are the baselines B1 and B1s of the [evaluation plan](evaluation-plan.md), set without a mistake. The searches get the sentence only.
+
+| System | nDCG@5 | Offers among the first five that meet every wish |
+|---|---|---|
+| B1: category and price, cheapest first | 0.857 | 57.9% |
+| B1s: the same with the planner's style filter | 0.876 | 61.4% |
+| AI search before | 0.878 | 62.6% |
+| **AI search now** | **0.982** | **74.7%** (at best 77.1%) |
+| Catalogue search before, meaning only | 0.247 | 16.8% |
+| **Catalogue search now, no model** | **0.986** | **75.0%** |
+
+Before, the AI search was no better than the filter with a style (−0.013 [−0.063, +0.036] per request). Now it is: +0.090 [+0.051, +0.128]. The gain over the filter comes almost only from colours, which the planner has no filter for. The gain over the earlier search comes from requests such as "not white" (0.607 → 1.000), from two pieces in one sentence (0.876 → 0.991) and from styles (0.704 → 0.899).
+
+The catalogue search, which the planner opens with, ignored the price and often the kind of furniture: only 29% of what it showed first was a usable offer. It now reads the words and does as well here as the AI search (difference 0.004 [−0.005, +0.019]). All these requests name furniture. For a need without a piece named, use the AI search.
+
+- An offer counts as met when its listing confirms the wish. The search reads listings with the same word lists, so this shows that requests are met, not that people like the offers. That needs the human grades of §3.4 in the evaluation plan.
+- The table takes the store's own sorting for granted, so a drawer unit filed under desks counts as a desk. By their titles, all 65 first offers of the price filter for a desk are consoles or drawer units. For the searches it is 2 of 65, and 28 of 65 without the rule for misfiled listings (§5).
+- Where a style is asked for, the filter is right by construction: Mebel.kz names no styles, and both the filter and the measure estimate them from the same words. Both searches reach 40.0% there against 44.4% for the filter (at best 54.4%).
+
+**3. Does the ranking agree with people?** `python -m ai.evaluation.graded test`: 101 furniture searches on Amazon, whose products were graded by people (ESCI, Apache-2.0).
+
+| Order of the products | nDCG@5 | Exact matches among the first five |
+|---|---|---|
+| Chance | 0.682 | 63.4% |
+| Word matching (BM25) | 0.792 | 72.5% |
+| E5 | 0.812 | 75.2% |
+| E5 with +0.2 per confirmed attribute, as in the service | 0.813 | 75.6% |
+
+The formula is better than chance (+0.131 [+0.092, +0.171]). It is not provably better than word matching (+0.021 [−0.012, +0.056]), and on these searches the bonus changes nothing measurable (+0.001 [−0.008, +0.008]). On the 314 training searches any bonus from 0.05 to 0.3 does the same, and adding word matching to E5 brings at most +0.005, which could be chance. So neither was changed.
+
+**4. Floor plans:** §9a.
+
+To repeat the first two, start Qwen, then run `parsing test --out read.json` and `offers test --read read.json`. The second needs no model. For the third, download two files as described in [`pick_esci.py`](../ai/evaluation/pick_esci.py). SIMMC files go to `.aula/simmc.json` and `.aula/simmc2-devtest.json`.
 
 ## 12. Known limitations
 
@@ -558,14 +651,15 @@ No formal model evaluation was carried out, as agreed for this stage: no nDCG, p
 - Only 40 turns from each SIMMC set are indexed. Retrieval quality from the dialogue collection is illustrative.
 - The placement model learned from one design platform's rooms, mostly bedrooms and living rooms, not from measured Kazakhstan apartments. It copies designers' habits; it knows no ergonomic standard. Coffee tables (44%) and armchairs (46%) agree with designers least.
 - Placement preferences are approximate. The solver enforces bounds, openings and collisions.
-- Floor plan recognition is still an estimate. The network learned from rendered flats and Finnish drawings and has not been measured on Kazakhstan plans. Without printed sizes most plans are within 10%, but some are up to 27% off, so measure one wall. Room types are wrong for about a third of the floor area on real drawings; a printed room name replaces the guess. Russian and Kazakh room names are not read, because the OCR models cover Latin text and digits. Only rectangular rooms are planned.
+- Floor plan recognition is still an estimate. The network learned from rendered flats and Finnish drawings and has not been measured on Kazakhstan plans. Without printed sizes most plans are within 10%, but some are up to 28% off, so measure one wall. Room types are wrong for about a quarter of the floor area on real drawings; a printed room name replaces the guess. Russian and Kazakh room names are not read, because the OCR models cover Latin text and digits. Only rectangular rooms are planned.
 - The bounded layout search may miss a valid solution. Recommendations try a limited number of substitute products.
 - Spelled-out numbers ("four by five metres") are ignored by the digit guard and planner values are used.
-- Mebel.kz lists no styles and rarely materials, so these preferences are often "not confirmed".
+- Mebel.kz lists no styles and rarely materials, so these preferences are often "not confirmed" or only estimated from the title.
+- Reading the words of a request rests on word lists. A furniture name or colour missing from them is left to Qwen alone, and a brand such as "Modern Arts" can be taken for a style.
 - Colours in listings can disagree with product titles. The listing field is shown as given.
 - Real products use generic ABO or parametric stand-in models, never their own. Product-specific models remain open.
 - Arrange replaces every position; it does not keep pieces the user placed by hand. Undo is one step.
-- Cutaway mode draws hidden openings as floor markers. Full walls show the complete frames.
+- Cutaway mode lowers the walls on the viewer's side. A window in one of them shows as a blue strip on the cut. Full walls show the complete frames.
 - Apartment reconstruction handles axis-aligned walls only. Rooms come from printed sizes; without them, room rectangles follow the drawn walls and the scale is an estimate. Openings with no wall on one side (a doorway into an open area) are not found. Partitions are found only when drawn as solid, axis-aligned lines. Rooms with an irregular floor are cut down to one rectangle, so part of an L-shaped hall can be left outside every room. Rooms smaller than 1 m are shown but cannot be furnished.
 - Warnings are in English. Reasons and questions follow the request's language.
 - Rotations are quarter turns. Clearance in front of pieces is a soft score, not a hard rule, as in the prototype solver.
@@ -577,4 +671,4 @@ No formal model evaluation was carried out, as agreed for this stage: no nDCG, p
 3. **Storage:** move `Index` to PostgreSQL and pgvector (`item_embeddings`) using the same four methods.
 4. **Floor plans:** collect and annotate Kazakhstan plans, measure the network on them and fine-tune it. Recognise non-rectangular rooms.
 5. **Planner:** a "place set" preview, keeping hand-placed pieces fixed during Arrange, Kazakh interface strings.
-6. **Model work:** build an evaluation set from SIMMC and team-written requests, then compare retrieval and extraction quality. Consider LoRA/QLoRA fine-tuning of the extraction step only after that baseline exists. Keep deterministic validation regardless.
+6. **Model work:** two team members grade offers for real requests (§3.4 of the evaluation plan); this is the only way to show that people prefer them. A native speaker checks the Kazakh texts. Fine-tuning the extraction step has little left to gain on the present test requests, so collect real ones first. Keep deterministic validation regardless.

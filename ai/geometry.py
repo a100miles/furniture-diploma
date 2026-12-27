@@ -73,7 +73,7 @@ def arrange(room: Room, existing: list[Placed], items: list[Product | Piece], ex
         return out
     wishes = preferences or Preferences(wishes=[], open_center=False)
     found = call("/v1/arrangements", dict(
-        room=room.model_dump(mode="json"), existing=[there(i) for i in existing],
+        room=room.model_dump(mode="json", by_alias=True), existing=[there(i) for i in existing],
         pieces=[dict(id=i.id, **i.model_dump(include=SIZE)) for i in items],
         examples=[e for e in map(example, examples) if e],
         preferences=dict(open_center=wishes.open_center,
@@ -97,7 +97,7 @@ def problems(room: Room, existing: list[Placed], new: list[Placed]) -> list[str]
     """Every hard rule that new pieces break: bounds, height, openings, overlaps."""
     if not new:
         return []
-    return call("/v1/checks", dict(room=room.model_dump(mode="json"), existing=[there(i) for i in existing],
+    return call("/v1/checks", dict(room=room.model_dump(mode="json", by_alias=True), existing=[there(i) for i in existing],
                                    pieces=[there(i) for i in new]))["problems"]
 
 

@@ -4,10 +4,10 @@ import { GlassLink } from "./GlassLink";
 import { Icon } from "./Icon";
 import "./navbar.css";
 
-/** The bar across the top of both pages. children: the page's own controls.
- * The studio link is left out in the studio itself. */
-export function NavBar({ here, openStudio, children }: {
-  here: "home" | "studio"; openStudio?: MouseEventHandler<HTMLAnchorElement>; children?: ReactNode;
+/** The bar across the top of every page. open: follows a link without loading the site again; the studio leaves
+ * it out, so that unsaved changes are written first. children: the page's own controls. */
+export function NavBar({ here, open, children }: {
+  here: "home" | "about" | "studio"; open?: MouseEventHandler<HTMLAnchorElement>; children?: ReactNode;
 }) {
   const { t } = useI18n();
   // The link to the page you are on must not reload it.
@@ -16,10 +16,13 @@ export function NavBar({ here, openStudio, children }: {
   };
   return <header className="navbar">
     <nav aria-label={t("Main navigation")}>
-      <a href="/" aria-current={here === "home" ? "page" : undefined} onClick={here === "home" ? stay : undefined}
+      <a href="/" aria-current={here === "home" ? "page" : undefined} onClick={here === "home" ? stay : open}
         aria-label={t("Home")} title={t("Home")}><Icon name="home" size={23} /></a>
       <div className="navbar-tools">{children}</div>
-      {here === "home" && <GlassLink className="studio" href="/planner" onClick={openStudio}>{t("Open studio")}</GlassLink>}
+      {here !== "studio" && <>
+        <a href="/planner#projects" aria-label={t("My projects")} title={t("My projects")}><Icon name="folder" size={23} /></a>
+        <GlassLink className="studio" href="/planner" onClick={open}>{t("Open studio")}</GlassLink>
+      </>}
     </nav>
   </header>;
 }

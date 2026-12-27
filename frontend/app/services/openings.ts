@@ -2,6 +2,9 @@ import { doorZone, footprint, intersects, invalidIndices, type Rect } from "../.
 import { tr } from "../i18n";
 import type { Door, PlacedItem, Room, Wall } from "../../src/lib/types";
 import type { Product } from "./catalog";
+import type { Decor } from "./decor";
+import type { Floor } from "./floors";
+import { refitWalls, wallsProblem, wallZones, type InnerWall } from "./walls";
 
 /** A window in a wall. offset is the centre along the wall, as for doors; sill and height in metres. */
 export interface Window {
@@ -17,6 +20,12 @@ export type PlannerRoom = Room & {
   windows?: Window[];
   /** Full-height gaps to a neighbouring room in an apartment: open-plan boundaries, no wall. */
   open?: Span[];
+  /** Partitions built inside the room. */
+  walls?: InnerWall[];
+  /** The chosen floor covering. Without one the room's name decides. */
+  floor?: Floor;
+  /** Lamps, rugs, plants and other samples that no shop sells here. */
+  decor?: Decor[];
 };
 
 export const WALLS: Wall[] = ["back", "left", "front", "right"];
@@ -30,8 +39,8 @@ export function wallLength(room: Room, wall: Wall) {
 }
 
 /** The strip in front of a window, inside the room. */
-export function windowZone(room: Room, w: Window): Rect {
-  const a = w.offset - w.width / 2, b = w.offset + w.width / 2, c = WINDOW_CLEARANCE;
+export function windowZone(room: Room, w: Window, c = WINDOW_CLEARANCE): Rect {
+  const a = w.offset - w.width / 2, b = w.offset + w.width / 2;
   switch (w.wall) {
     case "back": return { x0: a, z0: 0, x1: b, z1: c };
     case "front": return { x0: a, z0: room.length - c, x1: b, z1: room.length };
@@ -40,19 +49,19 @@ export function windowZone(room: Room, w: Window): Rect {
   }
 }
 
-/** Areas a piece of this height must keep clear: door swings, and window strips if it is taller than the sill. */
+/** Areas a piece of this height must keep clear: interior walls, door swings, and window strips if it is taller than the sill. */
 export function blocked(room: PlannerRoom, height: number): Rect[] {
-  return [...room.doors.map(d => doorZone(room, d)),
+  return [...room.doors.map(d => doorZone(room, d)), ...wallZones(room),
     ...(room.windows ?? []).filter(w => height > w.sill).map(w => windowZone(room, w))];
 }
 
-/** Indices of pieces that break a hard rule: the prototype's checks plus windows. */
+/** Indices of pieces that break a hard rule: the prototype's checks plus windows and interior walls. */
 export function conflicts(room: PlannerRoom, items: PlacedItem[], products: Record<string, Product>) {
   const bad = invalidIndices(room, items, products);
   items.forEach((item, i) => {
     const product = products[item.item_id];
     const rect = footprint(product, item);
-    if ((room.windows ?? []).some(w => product.height > w.sill && intersects(rect, windowZone(room, w)))) bad.add(i);
+    if (blocked(room, product.height).some(zone => intersects(rect, zone))) bad.add(i);
   });
   return bad;
 }
@@ -92,13 +101,16 @@ export function openingProblem(room: PlannerRoom, kind: "door" | "window", openi
 }
 
 /**
- * Doors and windows after a resize: each keeps its place along the wall, moved in
- * just enough to stay on it. null names the first one that no longer fits.
+ * Doors, windows and interior walls after a resize: each keeps its place, moved in just enough
+ * to stay in the room. `shift` is how far everything moves from the back left corner when the back
+ * or left wall moved. A string names the first one that no longer fits.
  */
-export function refit(room: PlannerRoom, next: Room): { doors: Door[]; windows: Window[] } | string {
+export function refit(room: PlannerRoom, next: Room, shift = { x: 0, z: 0 }):
+  Pick<PlannerRoom, "doors" | "windows" | "open" | "walls"> | string {
   const move = <T extends Span>(o: T): T => {
     const length = wallLength(next, o.wall);
-    return { ...o, offset: Math.min(Math.max(o.offset, o.width / 2), length - o.width / 2) };
+    const offset = o.offset + (o.wall === "back" || o.wall === "front" ? shift.x : shift.z);
+    return { ...o, offset: Math.min(Math.max(offset, o.width / 2), length - o.width / 2) };
   };
   const doors = room.doors.map(move);
   const windows = (room.windows ?? []).map(w => {
@@ -115,7 +127,14 @@ export function refit(room: PlannerRoom, next: Room): { doors: Door[]; windows: 
         : tr("A window on the {wall} wall won’t fit. Move or remove it first.", { wall });
     }
   }
-  return { doors, windows };
+  // A side without a wall stays open along its whole length.
+  const open = room.open?.map(o => {
+    const was = wallLength(room, o.wall), length = wallLength(next, o.wall);
+    return o.width > was - .02 ? { ...o, offset: length / 2, width: length } : move({ ...o, width: Math.min(o.width, length) });
+  });
+  const walls = room.walls && refitWalls(room, { ...next, doors, windows, open }, shift);
+  if (walls === null) return tr("An interior wall won’t fit. Move or remove it first.");
+  return { doors, windows, ...(open && { open }), ...(walls && { walls }) };
 }
 
 /**
@@ -140,6 +159,7 @@ export function serviceRoom(room: PlannerRoom) {
   const { width, length, height, doors } = room;
   return { width, length, height, doors,
     ...(room.open?.length ? { open: room.open } : {}),
+    ...(room.walls?.length ? { walls: room.walls.map(({ along, at, from, to, doors: gaps }) => ({ along, at, from, to, doors: gaps })) } : {}),
     windows: (room.windows ?? []).map(({ wall, offset, width: w, sill }) =>
       ({ wall, offset, width: w, sill, clearance: WINDOW_CLEARANCE })) };
 }
@@ -175,7 +195,7 @@ export function doorSwing(room: Room, d: Door): { hinge: Point; leaf: Point; jam
 
 /** A new door or window of the usual size at the first free place, walls in order, centres first. */
 export function freeOpening(room: PlannerRoom, kind: "door" | "window"): Door | Window | null {
-  const others: Span[] = [...room.doors, ...(room.windows ?? [])];
+  const { doors, windows = [], open = [] } = room;
   const width = kind === "door" ? .9 : 1.2;
   const sill = Math.min(.9, Math.max(0, room.height - 1.6));
   const height = Math.round(Math.min(1.4, room.height - .05 - sill) * 100) / 100;
@@ -185,7 +205,8 @@ export function freeOpening(room: PlannerRoom, kind: "door" | "window"): Door | 
     for (let i = 0; i <= 2 * steps; i++) {
       const offset = Math.round((length / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .05) * 100) / 100;
       const o = kind === "door" ? { wall, offset, width } : { wall, offset, width, sill, height };
-      if (!openingProblem(room, kind, o, others)) return o;
+      if (openingProblem(room, kind, o, [...doors, ...windows, ...open])) continue;
+      if (!wallsProblem(kind === "door" ? { ...room, doors: [...doors, o] } : { ...room, windows: [...windows, o as Window] })) return o;
     }
   }
   return null;

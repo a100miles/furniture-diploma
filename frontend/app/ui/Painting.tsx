@@ -4,6 +4,7 @@ import "./painting.css";
 // Painted by scripts/paint-room.py. flow holds when paint (red) and pencil (blue) reach each
 // point, and the pencil itself (green).
 const SHEETS = ["/loading/room.webp", "/loading/flow.webp"];
+const DRY = "/loading/dry.webp";
 const PAINTING_MS = 1500;
 
 let sheets: Promise<HTMLImageElement[]> | undefined;
@@ -78,13 +79,14 @@ function easel(canvas: HTMLCanvasElement, images: HTMLImageElement[]) {
 type Props = { label: string; still?: boolean; onPainted?: () => void };
 
 /** A watercolour of a room that paints itself while something loads. still shows it finished. */
-export function Painting({ label, still = false, onPainted }: Props) {
+export function Painting({ label, still = matchMedia("(prefers-reduced-motion: reduce)").matches, onPainted }: Props) {
   const holder = useRef<HTMLDivElement>(null);
   const painted = useRef(onPainted);
   painted.current = onPainted;
-  const [plain, setPlain] = useState(false);
+  const [plain, setPlain] = useState(still);
 
   useEffect(() => {
+    if (still) return painted.current?.();
     let frame = 0, alive = true, tools: ReturnType<typeof easel> = null;
     // Made here rather than in JSX: a canvas cannot be used again once its context is released.
     const canvas = document.createElement("canvas");
@@ -93,11 +95,10 @@ export function Painting({ label, still = false, onPainted }: Props) {
       tools = easel(canvas, images);
       if (!tools) { setPlain(true); painted.current?.(); return; }
       holder.current?.append(canvas);
-      const finished = still || matchMedia("(prefers-reduced-motion: reduce)").matches;
       let start: number | undefined;
       const paint = (now: number) => {
         start ??= now;
-        const t = finished ? 1 : Math.min(1, (now - start) / PAINTING_MS);
+        const t = Math.min(1, (now - start) / PAINTING_MS);
         tools?.draw(t < 1 ? t : 2);
         if (t < 1) frame = requestAnimationFrame(paint);
         else painted.current?.();
@@ -108,7 +109,7 @@ export function Painting({ label, still = false, onPainted }: Props) {
   }, [still]);
 
   return <div className="painting" data-still={still} role="status">
-    <div className="painting-sheet" ref={holder} aria-hidden="true">{plain && <img src={SHEETS[0]} alt="" />}</div>
+    <div className="painting-sheet" ref={holder} aria-hidden="true">{plain && <img src={DRY} alt="" />}</div>
     <p>{label}</p>
   </div>;
 }

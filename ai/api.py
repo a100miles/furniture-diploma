@@ -21,7 +21,7 @@ from .apartment import reconstruct
 from .floorplan import Reader, Segmenter, analyze, decode, load_segmenter
 from .schemas import Apartment, FloorPlanAnalysis, FloorPlanRequest, PlanRequest, PlanResponse
 from .schemas import Category, LayoutRequest, LayoutResponse, Product, Request, Response, Store
-from .service import recommend, reference
+from .service import browse, recommend, reference
 
 settings = Settings.load()
 app = FastAPI(title="aula AI", version="0.2.0",
@@ -106,18 +106,12 @@ def require_catalog(index: Index, source: Store) -> int:
 def catalog(q: Annotated[str, Query(min_length=1, max_length=500)], category: Category | None = None,
             max_price: Annotated[int | None, Query(gt=0)] = None,
             limit: Annotated[int, Query(ge=1, le=50)] = 10, source: Store | None = None, index: Index = Depends(get_index)):
-    """Semantic search over the configured marketplace source."""
+    """Search one store without the language model: by the words of the request, then by meaning."""
     source = source or settings.source
-    require_catalog(index, source)
-    hits = index.search(q, "catalog", limit, source=source, category=category, max_price=max_price)
-    items = []
-    for doc, _ in hits:
-        product = Product.model_validate(doc.metadata)
-        if product.available is not False and (max_price is None or product.price_kzt <= max_price):
-            items.append(product)
-            if len(items) == limit:
-                break
-    return items
+    found = browse(index, source, q, category, max_price, limit)
+    if not found:
+        require_catalog(index, source)  # counting takes longer than searching, so only when nothing was found
+    return found
 
 
 @app.get("/v1/products/{product_id}", response_model=Product)

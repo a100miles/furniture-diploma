@@ -11,6 +11,8 @@
   /* The sheet's white is bare paper: only pigment and pencil darken the page. */
   mix-blend-mode: multiply;
 }
+/* On dark paper the same drawing is made with chalk: its negative, with the colours turned back. */
+:root[data-theme=dark] .painting-sheet { filter: invert(1) hue-rotate(180deg) saturate(1.4) brightness(.92); mix-blend-mode: screen; }
 .painting-sheet > * { display: block; width: 100%; height: 100%; }
 .painting p { font-size: 1.0625rem; margin-top: clamp(0px, 1svh, 12px); }
 

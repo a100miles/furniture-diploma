@@ -96,6 +96,25 @@ STYLES: dict[str, tuple[str, ...]] = {
     "modern": ("modern", "contemporary", "современ*", "модерн*", "заманауи"),
 }
 
+# Words in a listing title and the styles they suggest. Mebel.kz names no styles, so this is only an estimate.
+# It is the table behind the planner's style filter (styleWords in core/internal/shop/shop.go); a test compares the two.
+STYLE_HINTS: dict[str, tuple[str, ...]] = {
+    "лофт": ("loft",), "черный": ("loft",), "экокожа": ("loft",), "темное дерево": ("loft", "classic"), "дуб": ("scandinavian",),
+    "орех": ("scandinavian", "classic"), "дерево": ("scandinavian",), "древесный": ("scandinavian",),
+    "натуральный": ("scandinavian",), "букле": ("scandinavian", "minimalist"), "рогожка": ("scandinavian",),
+    "шенилл": ("modern",), "велюр": ("modern",), "вельвет": ("modern",), "белый": ("minimalist",),
+    "молочный": ("minimalist", "scandinavian"), "светло-серый": ("minimalist",), "графитовый": ("minimalist", "modern"),
+    "бордовый": ("classic",), "коричневый": ("classic",), "золотистый": ("classic",), "кремовый": ("classic",),
+    "терракотовый": ("modern",), "оливковый": ("modern",), "латте": ("scandinavian",),
+}
+
+
+def hinted_styles(title: str) -> set[str]:
+    """Styles the title suggests by a colour, a material or a finish. Empty when it says nothing."""
+    text = title.lower()
+    return {style for word, styles in STYLE_HINTS.items() if word in text for style in styles}
+
+
 # Russian words added to catalogue queries so English requests reach Russian listings.
 RUSSIAN = {
     "sofa": "диван", "armchair": "кресло", "coffee_table": "журнальный столик", "desk": "письменный стол",
@@ -116,29 +135,31 @@ RUSSIAN = {
 }
 
 
-def _matches(pattern: str, text: str, words: list[str]) -> bool:
-    if " " in pattern or "-" in pattern:
-        return f" {pattern} " in f" {text} "
-    if pattern.endswith("*"):
-        stem = pattern[:-1]
-        return any(w.startswith(stem) and ENDING.fullmatch(w[len(stem):]) for w in words)
-    return pattern in words
+def places(table: dict[str, tuple[str, ...]], value: str | None) -> list[tuple[str, int, int]]:
+    """Every mention as (canonical key, start, end) in clean(value), in table order."""
+    text, found, words = clean(value), [], None
+    for key, patterns in table.items():
+        for p in patterns:
+            if (" " in p or "-" in p) and p in text:
+                for m in re.finditer(rf"(?<![\w-]){re.escape(p)}(?![\w-])", text):
+                    found.append((key, m.start(), m.end()))
+                    # Cut it out, so that "светлое дерево" is not also "wood".
+                    text, words = text[:m.start()] + "\0" * len(p) + text[m.end():], None
+        if words is None:
+            words = [(m[0], m.start(), m.end()) for m in WORD.finditer(text)]  # also splits "серо-бежевый"
+        found += [(key, start, end) for word, start, end in words if any(_matches(p, word) for p in patterns)]
+    return found
+
+
+def _matches(pattern: str, word: str) -> bool:
+    if pattern[-1] != "*":
+        return word == pattern
+    return word.startswith(pattern[:-1]) and ENDING.fullmatch(word, len(pattern) - 1) is not None
 
 
 def find(table: dict[str, tuple[str, ...]], value: str | None) -> list[str]:
     """Every canonical key mentioned in value, in table order."""
-    # Keep hyphens for phrases such as "eco-leather"; WORD still splits "серо-бежевый".
-    text = " ".join(re.sub(r"[^\w\s-]", " ", clean(value)).split())
-    found = []
-    for key, patterns in table.items():
-        words = WORD.findall(text)
-        if any(_matches(p, text, words) for p in patterns):
-            found.append(key)
-            # Remove matched phrases so "светлое дерево" is not also "wood".
-            for p in patterns:
-                if " " in p or "-" in p:
-                    text = f" {text} ".replace(f" {p} ", " ").strip()
-    return found
+    return list(dict.fromkeys(key for key, _, _ in places(table, value)))
 
 
 def canonical(table: dict[str, tuple[str, ...]], value: str | None) -> str | None:

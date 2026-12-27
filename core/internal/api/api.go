@@ -167,6 +167,7 @@ const (
 	maxPieces   = 30
 	maxExisting = 80
 	maxOpenings = 32
+	maxWalls    = 16
 )
 
 func within(v, low, high float64) bool { return v >= low && v <= high } // false for NaN
@@ -185,6 +186,9 @@ func checkRoom(r arrange.Room) error {
 	if len(openings) > maxOpenings*2 {
 		return errors.New("room: too many doors and windows")
 	}
+	if err := checkPartitions(r); err != nil {
+		return err
+	}
 	for _, o := range openings {
 		length := r.Length
 		if o.Wall == "back" || o.Wall == "front" {
@@ -195,6 +199,33 @@ func checkRoom(r arrange.Room) error {
 		}
 		if !within(o.Width, .01, 50) || !within(o.Offset, o.Width/2-1e-6, length-o.Width/2+1e-6) {
 			return errors.New("room: an opening extends beyond its wall")
+		}
+	}
+	return nil
+}
+
+// checkPartitions keeps walls inside the room and doorways inside their wall.
+func checkPartitions(r arrange.Room) error {
+	if len(r.Walls) > maxWalls {
+		return errors.New("room: too many interior walls")
+	}
+	for _, w := range r.Walls {
+		length, across := r.Width, r.Length
+		if w.Along == "z" {
+			length, across = across, length
+		} else if w.Along != "x" {
+			return fmt.Errorf("room: an interior wall runs along x or z, not %q", w.Along)
+		}
+		if !within(w.At, 0, across) || !within(w.From, -1e-6, w.To) || !within(w.To, w.From+.05, length+1e-6) {
+			return errors.New("room: an interior wall extends beyond the room")
+		}
+		if len(w.Doors) > maxOpenings {
+			return errors.New("room: too many doors in an interior wall")
+		}
+		for _, d := range w.Doors {
+			if !within(d.Width, .01, 50) || !within(d.Offset, w.From+d.Width/2-1e-6, w.To-d.Width/2+1e-6) {
+				return errors.New("room: a doorway extends beyond its wall")
+			}
 		}
 	}
 	return nil

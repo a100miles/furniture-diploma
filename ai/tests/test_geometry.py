@@ -58,6 +58,17 @@ def test_openings_reach_the_solver():
     assert problems(room, [], [at_door]) == ["market_kz:W: blocks a door or window"]
 
 
+def test_interior_walls_reach_the_solver():
+    wall = {"along": "z", "at": 2, "from": 0, "to": 3.5, "doors": [dict(offset=1, width=.8)]}
+    room = Room(width=4, length=3.5, height=2.7, walls=[wall])
+    spot = place(room, TABLE, [])
+    assert spot and not problems(room, [], [as_placed(TABLE, spot)])
+    assert problems(room, [], [as_placed(TABLE, spot).model_copy(update=dict(x=2., z=2.6))]) == ["market_kz:T: stands in a wall"]
+    for wrong in ({"to": 4}, {"at": 5}, {"along": "y"}):
+        with pytest.raises(ValueError):
+            Room(width=4, length=3.5, height=2.7, walls=[{**wall, **wrong}])
+
+
 def test_wall_wishes_use_planner_rotations_and_report_what_was_missed():
     room = Room(width=5, length=4, height=2.7, doors=[dict(wall="back", offset=4.3, width=.9)])
     pieces = [piece("sofa", 2.2, .9), piece("tv_stand", 1.5, .4), piece("coffee_table", 1, .6)]

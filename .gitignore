@@ -10,7 +10,7 @@ htmlcov/
 # Node / frontend
 node_modules/
 frontend/dist/
-# Generic CC0 models: npm run models (frontend/scripts/fetch-models.mjs)
+# Generic ABO models, CC BY 4.0: npm run models (frontend/scripts/fetch-models.mjs)
 frontend/public/models/
 /.impeccable/review/
 /.aula/

@@ -10,6 +10,8 @@ Outputs of `backend/scripts/evaluate_baselines.py` (seed 42) on `pipeline/data/m
 | `fig_h1_recommendation.png`, `fig_h2_layout.png` | Paper figures 2 and 3 |
 | `fig_architecture.png` | Paper figure 1 |
 
+**Reading the B1s numbers.** Mebel.kz names no styles. The relevance grade and the style filter both estimate them from the same words in the title, so B1s is close to the best possible score by construction. The later comparison with the AI search is in [ai-service.md §11](../../ai-service.md#evaluation-of-the-models).
+
 ## Reproduce
 
 ```bash

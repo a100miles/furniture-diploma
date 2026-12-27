@@ -8,6 +8,8 @@ grass strokes between them. Nothing is laid over the house. Writes
 
     app/assets/scenery.webp   paint on white, to be multiplied onto the page. The picture's own place in it
                           is given by LEFT, RIGHT, ABOVE and BELOW, repeated in app/pages/landing.css
+    app/assets/sky.webp   the same sky over a whole sheet of the page's paper. It surrounds the example room,
+                          see app/pages/possibilities.css
 """
 from pathlib import Path
 
@@ -17,7 +19,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 HERE = Path(__file__).resolve().parents[1]
-OUT = HERE / "app" / "assets" / "scenery.webp"
+ASSETS = HERE / "app" / "assets"
 w, h = 1344, 756                                      # the picture on this sheet
 LEFT, RIGHT, ABOVE, BELOW = .8, .8, 2.4, 1.           # paper around it, in picture widths and heights
 ox, oy = round(LEFT * w), round(ABOVE * h)
@@ -219,7 +221,33 @@ edge = np.minimum.reduce([smooth(0, 150, X + ox), smooth(0, 150, W - ox - X), sm
 ragged = np.clip(edge + 1.2 * edge * (1 - edge) * BLOT * .5, 0, 1)
 sheet *= ((1 - smooth(.15, .85, near)) * ragged)[..., None]
 
-out = np.clip(255 * np.exp(-sheet) + rng.uniform(-.5, .5, (H, W, 1)), 0, 255)
-out = cv2.resize(out, (round(W * SAVED), round(H * SAVED)), interpolation=cv2.INTER_AREA)
-Image.fromarray(out.round().astype(np.uint8)).save(OUT, quality=82, method=6)
-print(out.shape, OUT.stat().st_size // 1024, "KB")
+
+def save(name, paper):
+    out = np.clip(paper * np.exp(-sheet) + rng.uniform(-.5, .5, (H, W, 1)), 0, 255)
+    out = cv2.resize(out, (round(W * SAVED), round(H * SAVED)), interpolation=cv2.INTER_AREA)
+    Image.fromarray(out.round().astype(np.uint8)).save(ASSETS / name, quality=82, method=6)
+    print(name, out.shape, (ASSETS / name).stat().st_size // 1024, "KB")
+
+
+save("scenery.webp", 255)
+
+# --- the same sky around the example room ---------------------------------------------------
+# No bare paper shows here, so a wash of the same blue comes first. Of the pieces only what is blue is used:
+# no leaves of the birch and no edge of the roof. A wide screen shows the clouds of the second row above the
+# room, a phone those of the third.
+W, H, ox, oy = 2160, 1800, 0, 0
+sheet = np.zeros((H, W, 3), np.float32)
+pigment *= smooth(0, .03, cv2.GaussianBlur(pigment[..., 0] - pigment[..., 2], (0, 0), 2.5 * k))[..., None]
+uneven = 1 + .105 * BLOT[:H, :W] + .05 * SPOTS[:H, :W] + .03 * GRAIN[:H, :W]
+lay(.16 * uneven[..., None] * np.float32([1, .6, .22]))
+for piece, x, y, s, a, f, d in (
+        (NORTH, 120, 210, 1.6, 3, False, 1.), (WEST, 960, 190, 1.6, -3, True, .9), (EAST, 1700, 200, 1.7, 3, False, 1.),
+        (WEST, 330, 520, 1.7, -3, True, 1.1), (EAST, 1000, 560, 1.75, 2, False, 1.1), (WEST, 1560, 540, 1.6, 3, False, 1.),
+        (EAST, 2060, 600, 1.7, -3, True, 1.1),
+        (EAST, 830, 890, 2., -2, True, 1.1), (WEST, 1290, 730, 2., -3, False, 1.05), (NORTH, 60, 960, 2., 3, False, 1.),
+        (WEST, 1980, 980, 2., 2, True, 1.),
+        (WEST, 820, 1240, 2.1, -2, False, .95), (EAST, 200, 1330, 1.9, 3, False, 1.05), (NORTH, 1440, 1300, 2.2, -3, False, 1.),
+        (EAST, 2080, 1400, 1.8, -3, True, 1.05), (EAST, 860, 1620, 2., 2, True, 1.05), (WEST, 340, 1700, 1.9, -2, True, 1.),
+        (WEST, 1500, 1660, 2.1, 3, True, 1.), (NORTH, 2060, 1740, 1.9, -2, True, 1.)):
+    transplant(piece, (x, y), s, a, f, d)
+save("sky.webp", np.float32([246, 243, 232]))

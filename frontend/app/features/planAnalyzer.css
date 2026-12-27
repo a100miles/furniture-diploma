@@ -61,11 +61,12 @@
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 5px;
-  background: var(--panel);
+  background-color: var(--panel);
   padding-inline: 8px;
   color: var(--ink);
   font-size: .9375rem;
 }
+.plan-details select { padding-right: 26px; }
 .plan-details label.plan-check { display: flex; align-items: center; gap: 8px; grid-column: 1 / -1; }
 .plan-details .plan-check input { width: 18px; height: 18px; }
 .plan-notes { margin: 0; padding: 10px 24px 14px 42px; font-size: .8125rem; color: var(--muted); }
@@ -95,6 +96,8 @@
 .plan-source svg .opening-door { fill: #b64e2e; stroke: none; }
 .plan-source svg .opening-window { fill: #337ca2; stroke: none; }
 .plan-source svg g:has(> .found) { cursor: pointer; }
+/* These drawings are in metres, and the page's letter-spacing would be too. */
+.plan-source svg text { letter-spacing: 0; }
 .flat-caption { font-size: .3px; text-anchor: middle; dominant-baseline: central; fill: #111111; font-weight: 600; pointer-events: none; }
 .flat-caption.small { font-size: .24px; font-weight: 400; }
 .flat-rooms { margin: 0; padding-left: 18px; font-size: .84375rem; }

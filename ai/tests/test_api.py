@@ -46,10 +46,34 @@ def test_health_survives_a_missing_index_and_model(client):
 def test_catalogue_search_and_filters(client):
     rows = client.get("/v1/catalog", params={"q": "диван", "category": "sofa", "limit": 2}).json()
     assert len(rows) == 2 and all(r["category"] == "sofa" and r["id"].startswith("market_kz:") for r in rows)
-    cheap = client.get("/v1/catalog", params={"q": "sofa", "max_price": 150000}).json()
+    cheap = client.get("/v1/catalog", params={"q": "furniture", "max_price": 150000}).json()
     assert cheap and all(r["price_kzt"] <= 150000 for r in cheap)
+    assert client.get("/v1/catalog", params={"q": "sofa", "max_price": 150000}).json() == []  # no beds instead
     assert client.get("/v1/catalog", params={"q": ""}).status_code == 422
     assert client.get("/v1/catalog", params={"q": "x", "category": "lamp"}).status_code == 422
+
+
+def found(client, q, **params):
+    return [r["id"].partition(":")[2] for r in client.get("/v1/catalog", params={"q": q, **params}).json()]
+
+
+def test_the_catalogue_search_understands_the_words_without_a_model(client):
+    assert found(client, "a couch, but not beige") == ["T-SOFA-2"]
+    assert found(client, "диван до 200 тысяч тенге") == ["T-SOFA-2"]
+    assert found(client, "серый диван")[0] == "T-SOFA-2" and found(client, "бежевый диван")[0] in ("T-SOFA-1", "T-SOFA-3")
+    # Two pieces take turns. A plain "table" is a coffee table or a desk.
+    assert [k.split("-")[1] for k in found(client, "диван и столы")][:4] == ["SOFA", "TABLE", "SOFA", "TABLE"]
+    # Without a piece the look still counts, and digits alone are only a search text.
+    assert found(client, "что-нибудь зелёное")[0] == "T-CHAIR-1"
+    assert client.get("/v1/catalog", params={"q": "160"}).status_code == 200
+    # Furniture aula does not have brings no lookalike, but it does not spoil the rest of the sentence.
+    assert found(client, "Do you sell dining tables?") == found(client, "нужна люстра") == []
+    assert found(client, "a grey sofa and a dining table")[0] == "T-SOFA-2" and found(client, "a beige sofa to match my rug")
+    assert found(client, "dining tables", category="coffee_table")
+
+
+def test_the_category_filter_wins_over_the_words(client):
+    assert found(client, "a white sofa", category="coffee_table")[0] == "T-TABLE-1"  # the white one
 
 
 def test_product_lookup_by_stable_id(client):

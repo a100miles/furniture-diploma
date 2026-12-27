@@ -1,5 +1,23 @@
-veneer.jpg is the unmodified base colour texture embedded in B07DBFFFYZ.glb.
-Amazon Berkeley Objects (ABO), © Amazon.com, CC BY 4.0
-https://amazon-berkeley-objects.s3.amazonaws.com/index.html
-https://creativecommons.org/licenses/by/4.0/
-aula maps a section of its wood surface to new door and floor geometry.
+Surfaces of the 3D room. All pictures are CC0 1.0 (public domain):
+https://creativecommons.org/publicdomain/zero/1.0/
+They were cropped, scaled and recoloured for aula and saved as WebP.
+
+Poly Haven, https://polyhaven.com
+  oak            Laminate Floor 02    https://polyhaven.com/a/laminate_floor_02
+  honey          Laminate Floor 03    https://polyhaven.com/a/laminate_floor_03
+  walnut         Wood Floor           https://polyhaven.com/a/wood_floor
+  herringbone    Herringbone Parquet  https://polyhaven.com/a/herringbone_parquet
+  limestone      Marble 01            https://polyhaven.com/a/marble_01
+  veneer         Oak Veneer 01        https://polyhaven.com/a/oak_veneer_01
+  view           Alps Field (HDRI)    https://polyhaven.com/a/alps_field
+
+ambientCG, https://ambientcg.com
+  tile-white     Tiles107             https://ambientcg.com/view?id=Tiles107
+  tile-grey      Tiles040             https://ambientcg.com/view?id=Tiles040
+  checker        Tiles074             https://ambientcg.com/view?id=Tiles074
+  marble         Marble012            https://ambientcg.com/view?id=Marble012
+  terrazzo       Terrazzo013          https://ambientcg.com/view?id=Terrazzo013
+  concrete       Concrete034          https://ambientcg.com/view?id=Concrete034
+  carpet-cream   Carpet016            https://ambientcg.com/view?id=Carpet016
+  carpet-grey    Carpet012            https://ambientcg.com/view?id=Carpet012
+  plaster        Plaster001           https://ambientcg.com/view?id=Plaster001

@@ -9,6 +9,7 @@
 """
 import math
 import re
+from itertools import zip_longest
 
 from .config import Settings
 from .designer import STORE, Designer, as_said, furnish, purpose
@@ -16,19 +17,30 @@ from .geometry import arrange, as_placed, order, place, problems
 from .index import Index, Unavailable
 from .lexicon import RUSSIAN
 from .preferences import INTERPRET, Preferences
-from .provider import EXPLAIN, Explanation, Provider, extract
-from .ranking import GROUPS, Candidate, rank
-from .schemas import Document, Intent, Reference, Request, Response, Result
+from .provider import EXPLAIN, Provider, explanation, extract
+from .ranking import GROUPS, STRAY, Candidate, rank
+from .schemas import Category, Document, Intent, Need, Product, Reference, Request, Response, Result, Room, Store
+from .wording import price, read
 
 TRIES = 40  # catalogue options tried per piece before giving up on placement
 LIMIT = 12  # pieces per response
 UNCHECKED = "Check extra constraints manually. Only placed furniture occupies space."
+MISSING = "Some furniture in your request is not in the catalogue yet, so it is left out."
 UNLISTED = "Availability is not listed. Confirm with the seller before buying."
 
 QUESTIONS = {
     "category": {"en": "Which furniture do you need? For example: a sofa and a coffee table.",
                  "ru": "Какая мебель вам нужна? Например: диван и журнальный столик.",
                  "kk": "Сізге қандай жиһаз керек? Мысалы: диван және журнал үстелі."},
+    "table": {"en": "Which table do you need: a coffee table or a desk?",
+              "ru": "Какой стол вам нужен: журнальный или письменный?",
+              "kk": "Сізге қандай үстел керек: журнал үстелі ме, әлде жазу үстелі ме?"},
+    "other": {"en": "This furniture is not in the catalogue yet. You can ask for sofas, armchairs, coffee tables, desks, office chairs, "
+                    "beds, nightstands, wardrobes, shelves and TV stands.",
+              "ru": "Такой мебели в каталоге пока нет. Можно искать диваны, кресла, журнальные и письменные столы, офисные кресла, "
+                    "кровати, прикроватные тумбы, шкафы, стеллажи и тумбы под телевизор.",
+              "kk": "Мұндай жиһаз каталогта әзірге жоқ. Диван, кресло, журнал және жазу үстелдерін, кеңсе креслосын, кереует, "
+                    "төсек жанындағы тумба, шкаф, сөре және ТВ тумба іздеуге болады."},
     "room": {"en": "Your request mentions a {asked} m room, but the planner room is {room} m. "
                    "Update the room dimensions, or search again without them.",
              "ru": "В запросе указана комната {asked} м, а в планировщике — {room} м. "
@@ -55,23 +67,26 @@ REASONS = {
            "set": "Placed together with the other suggested pieces, with no overlaps.",
            "budget": "Within the remaining budget.", "category": "Matches the requested furniture type.",
            "color": "Color", "material": "Material", "style": "Style", "named": "from the listing title",
-           "unconfirmed": "Not confirmed by the listing", "labels": {}},
+           "unconfirmed": "Not confirmed by the listing", "labels": {},
+           "hint": "Its colour or material suits the {style} style. The listing does not name a style."},
     "ru": {"individual": "Помещается в комнате вместе с уже расставленной мебелью.",
            "set": "Размещается вместе с остальными предложенными предметами без пересечений.",
            "budget": "В пределах оставшегося бюджета.", "category": "Соответствует запрошенному типу мебели.",
            "color": "Цвет", "material": "Материал", "style": "Стиль", "named": "из названия товара",
            "unconfirmed": "Не подтверждено продавцом",
+           "hint": "Цвет или материал подходит к стилю: {style}. Продавец стиль не указал.",
            "labels": {"color": "цвет", "material": "материал", "style": "стиль"}},
     "kk": {"individual": "Бөлмеге қазіргі жиһазбен бірге сыяды.",
            "set": "Ұсынылған басқа заттармен қиылыспай орналасады.",
            "budget": "Қалған бюджет шегінде.", "category": "Сұралған жиһаз түріне сәйкес.",
            "color": "Түс", "material": "Материал", "style": "Стиль", "named": "тауар атауынан",
            "unconfirmed": "Сатушы растамаған",
+           "hint": "Түсі не материалы мына стильге келеді: {style}. Сатушы стильді көрсетпеген.",
            "labels": {"color": "түс", "material": "материал", "style": "стиль"}},
 }
 
-MONEY = re.compile(r"(?<![\d.,])(\d+(?:[ ,\u00a0\u202f]\d{3})*)\s*(тыс\.?|k|млн)?\s*(?:₸|тенге|теңге|тг\b|tenge\b|kzt\b)",
-                   re.I)
+HALL = Room(width=50, length=50, height=50)  # the catalogue search knows no room, so every size fits
+EITHER = {"chair": ("armchair", "office_chair"), "table": ("coffee_table", "desk")}
 
 
 def reference(doc: Document, snippet=False) -> Reference:
@@ -87,12 +102,7 @@ def budget_limit(request: Request, intent: Intent, left: int) -> tuple[int, int,
     cost in total (never more than the planner budget minus furniture already placed), and
     a note when the request asks for more than the planner allows.
     """
-    match = MONEY.search(request.query)
-    asked = intent.budget_kzt
-    if match:
-        asked = int(re.sub(r"\D", "", match[1]))
-        if match[2]:
-            asked *= 1_000_000 if match[2].lower() == "млн" else 1000
+    asked = price(request.query) or intent.budget_kzt
     if not asked:
         return request.budget, left, None
     note = None
@@ -110,6 +120,11 @@ def size(values) -> str:
     return " × ".join(f"{v:g}" for v in values)
 
 
+def names_missing(request: Request) -> bool:
+    """The request names furniture the catalogue does not have, such as a rug."""
+    return any(spot.missing for spot in read(request.query).spots)
+
+
 def clarification(request: Request, intent: Intent) -> str | None:
     lang, room = intent.language, request.room
     asked = [d for d in (intent.width_m, intent.length_m) if d]
@@ -120,7 +135,9 @@ def clarification(request: Request, intent: Intent) -> str | None:
     if intent.height_m and not close(intent.height_m, room.height):
         return QUESTIONS["height"][lang].format(asked=f"{intent.height_m:g}", room=f"{room.height:g}")
     if not intent.needs:
-        return QUESTIONS["category"][lang]
+        spots = [s for s in read(request.query).spots if s.wanted or s.missing]
+        named = {s.kind for s in spots}
+        return QUESTIONS["table" if "table" in named else "other" if named == {None} else "category"][lang]
     if sum(n.quantity for n in intent.needs) > LIMIT:
         return QUESTIONS["many"][lang]
     if request.category and any(n.category not in GROUPS[request.category] for n in intent.needs):
@@ -240,9 +257,7 @@ def explain(provider: Provider, request: Request, intent: Intent, knowledge, sel
     choices = [list(c.facts) for _, c, _ in selected]
     try:
         generated = provider.generate(EXPLAIN, dict(query=request.query, language=intent.language,
-                                                    knowledge=context, offers=offers), Explanation)
-        if len(generated.choices) != len(offers):
-            raise Unavailable("Qwen returned explanations for the wrong number of offers.")
+                                                    knowledge=context, offers=offers), explanation(len(offers)))
         narrowed = [[code for code in codes if code in c.facts] for codes, (_, c, _) in zip(generated.choices, selected)]
         choices = [kept or default for kept, default in zip(narrowed, choices)]
         response.advice = safe_advice(generated.advice)
@@ -252,7 +267,10 @@ def explain(provider: Provider, request: Request, intent: Intent, knowledge, sel
     as_set = response.status == "validated_set"
     for codes, (need, candidate, spot) in zip(choices, selected, strict=True):
         reasons = verbalize(candidate, codes, intent.language, as_set)
-        asked = {"color": need.colors, "material": need.materials, "style": need.style or request.style}
+        if candidate.hint:
+            style = candidate.hint if intent.language == "en" else RUSSIAN[candidate.hint]
+            reasons.append(words["hint"].format(style=style))
+        asked = {"color": need.colors, "material": need.materials, "style": None if candidate.hint else need.style or request.style}
         missing = [words["labels"].get(attr, attr) for attr, value in asked.items()
                    if value and attr not in candidate.facts]
         if missing:
@@ -262,10 +280,43 @@ def explain(provider: Provider, request: Request, intent: Intent, knowledge, sel
 
 
 def whole_room(request: Request, intent: Intent, source: str, designer: Designer | None) -> str | None:
-    """The room to furnish when the request names a room and no piece, filter or position."""
-    if designer is None or source != STORE or intent.needs or request.category or intent.spatial:
+    """The room to furnish when the request names a room and no piece, filter or position.
+
+    Designs are made for one open floor, so a room divided by walls is not furnished as a whole.
+    """
+    if designer is None or source != STORE or intent.needs or request.category or intent.spatial or request.room.walls:
         return None
     return purpose(request, intent)
+
+
+def browse(index: Index, source: Store, text: str, category: Category | None, max_price: int | None, limit: int) -> list[Product]:
+    """The catalogue search, without the language model.
+
+    The words decide the kind of furniture, the price, the look and what to leave out. The encoder decides
+    the order, and everything when the words say nothing. Two pieces in one sentence take turns in the list.
+    """
+    said = read(text)
+    cap = min(filter(None, (max_price, price(text), 10**12)))
+    ask = Request.model_construct(query=text, room=HALL, style=None)
+    spots = [s for s in said.spots if s.wanted and not s.beside]
+    if not (spots or category) and any(s.missing for s in said.spots):
+        return []  # a dining table: the nearest in meaning would be a sofa
+    if category:
+        # The filter wins. The look comes from the piece it filters for, else from everything said.
+        named = [s for s in spots if category in EITHER.get(s.kind, (s.kind,))] or spots
+        wishes = [((category,), [s.look for s in named] or [said.loose])]
+    else:
+        wishes = [(EITHER.get(s.kind, (s.kind,)), [s.look]) for s in spots] or [((None,), [said.loose])]
+    lists = []
+    for kinds, looks in wishes:
+        look = {name: [v for part in looks for v in part[name]] for name in looks[0]}
+        # Without a wish for the look the nearest ones are enough. Otherwise the right one can be far down.
+        depth = limit if not (any(look.values()) or said.avoid or STRAY.keys() & set(kinds)) else 400 if kinds == (None,) else 10_000
+        needs = [Need.model_construct(category=kind, colors=look["colors"], materials=look["materials"], style=next(iter(look["style"]), None)) for kind in kinds]
+        found = [c for need in needs for c in rank(index, source, ask, need, cap, depth, said.avoid, keep=limit)]
+        lists.append([c.product for c in sorted(found, key=lambda c: -c.score)])
+    turns = [p for row in zip_longest(*lists) for p in row if p]
+    return list({p.id: p for p in turns}.values())[:limit]
 
 
 def recommend(request: Request, index: Index, provider: Provider, cfg: Settings,
@@ -284,9 +335,9 @@ def recommend(request: Request, index: Index, provider: Provider, cfg: Settings,
         response.warnings.append(note)
     response.question = clarification(request, intent)
     room = whole_room(request, intent, cfg.source, designer)
-    if room and response.question == QUESTIONS["category"][intent.language] and remaining:
+    if room and response.question in [QUESTIONS[k][intent.language] for k in ("category", "table", "other")] and remaining:
         try:
-            selected = furnish(request, room, index, designer, remaining, count)
+            selected = furnish(request, room, index, designer, remaining, count, intent.avoid)
         except Unavailable as exc:
             response.warnings.append(str(exc))
             return response
@@ -299,6 +350,8 @@ def recommend(request: Request, index: Index, provider: Provider, cfg: Settings,
         response.status = "validated_set"
         if intent.constraints or intent.existing_furniture:
             response.warnings.append(UNCHECKED)
+        if names_missing(request):
+            response.warnings.append(MISSING)
         explain(provider, request, intent, retrieve(index, request, intent, cfg.top_k, response), selected, response)
         if any(c.product.available is None for _, c, _ in selected):
             response.warnings.append(UNLISTED)
@@ -319,12 +372,14 @@ def recommend(request: Request, index: Index, provider: Provider, cfg: Settings,
             response.warnings.append("Could not interpret the placement preferences. Using standard placement.")
     if intent.constraints or intent.existing_furniture:
         response.warnings.append(UNCHECKED)
+    if names_missing(request):
+        response.warnings.append(MISSING)
     knowledge = retrieve(index, request, intent, cfg.top_k, response)
     if not remaining:
         response.status = "empty"
         response.warnings.append("No budget remains. Raise the budget or remove a piece.")
         return response
-    ranked = [(need, rank(index, cfg.source, request, need, remaining, count))
+    ranked = [(need, rank(index, cfg.source, request, need, remaining, count, intent.avoid))
               for need in sorted(intent.needs, key=lambda n: order(n.category))]
     pieces = [(need, options) for need, options in ranked for _ in range(need.quantity)]
     selected = bundle(request, pieces, knowledge, remaining, preferences) if len(pieces) > 1 else []

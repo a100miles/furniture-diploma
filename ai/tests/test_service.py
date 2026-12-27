@@ -3,6 +3,7 @@ import pytest
 from ai.config import Settings
 from ai.geometry import problems
 from ai.index import Unavailable
+from ai.provider import explanation
 from ai.schemas import Placed
 from ai.service import recommend, safe_advice
 
@@ -57,8 +58,39 @@ def test_material_named_only_in_the_title_is_labelled(index, settings):
 
 def test_unknown_catalogue_style_is_unconfirmed_not_excluded(index, settings):
     provider = MockProvider(extracted(needs=[need("sofa")]))
-    res = run(index, settings, provider, "sofa", style="scandinavian")
+    res = run(index, settings, provider, "sofa", style="classic")
     assert res.results and all("Not confirmed by the listing: style" in r.reasons for r in res.results)
+
+
+def test_a_style_suggested_by_colour_or_material_comes_first_and_is_called_an_estimate(index, settings):
+    # No listing names a style. Matting suggests a Scandinavian one, velour a modern one.
+    provider = MockProvider(extracted(needs=[need("sofa", style="scandinavian")]))
+    first, *others = run(index, settings, provider, "a sofa in a Scandinavian style").results
+    assert first.product.id == "market_kz:T-SOFA-2"
+    assert "Its colour or material suits the scandinavian style. The listing does not name a style." in first.reasons
+    assert not any("Not confirmed" in r or r.startswith("Style ·") for r in first.reasons)
+    assert others and all("Not confirmed by the listing: style" in r.reasons for r in others)
+    provider = MockProvider(extracted(needs=[need("sofa", style="modern")]))
+    first = run(index, settings, provider, "диван в современном стиле").results[0]
+    assert first.product.id == "market_kz:T-SOFA-1"
+    assert "Цвет или материал подходит к стилю: современный. Продавец стиль не указал." in first.reasons
+
+
+def test_what_the_shopper_does_not_want_is_left_out(index, settings):
+    # The model hears "beige" as a wish.
+    provider = MockProvider(extracted(needs=[need("sofa", colors=["beige"])]))
+    res = run(index, settings, provider, "a sofa, but not beige")
+    assert [r.product.id for r in res.results] == ["market_kz:T-SOFA-2"] and res.intent.avoid == ["beige"]
+    res = run(index, settings, provider, "a beige sofa")
+    assert res.results[0].product.id == "market_kz:T-SOFA-1" and res.intent.avoid == []
+
+
+def test_furniture_outside_the_catalogue_is_mentioned(index, settings):
+    provider = MockProvider(extracted(needs=[need("sofa")]))
+    left_out = "Some furniture in your request is not in the catalogue yet, so it is left out."
+    assert left_out in run(index, settings, provider, "a sofa and a rug").warnings
+    for query in ("a sofa", "a sofa to match my rug", "I already have a rug, I need a sofa"):
+        assert left_out not in run(index, settings, provider, query).warnings
 
 
 def test_hard_filters_exclude_unavailable_oversized_tall_and_expensive(index, settings):
@@ -109,6 +141,11 @@ def test_quantities_are_placed_without_overlap(index, settings):
 @pytest.mark.parametrize("query,intent,changes,text", [
     ("что-нибудь красивое", extracted(missing=["category"]), {}, "Какая мебель вам нужна?"),
     ("something nice", extracted(), {}, "Which furniture do you need?"),
+    ("I need a table", extracted(), {}, "a coffee table or a desk?"),
+    ("нужен стол до 100 000 тенге", extracted(), {}, "журнальный или письменный?"),
+    ("Do you sell dining tables?", extracted(needs=[need("desk")]), {}, "not in the catalogue yet"),
+    ("ковёр в гостиную", extracted(), {}, "Такой мебели в каталоге пока нет"),
+    ("I already have a rug, what would you add?", extracted(), {}, "Which furniture do you need?"),
     ("sofa for a 6 by 7 room", extracted(needs=[need("sofa")], width_m=6, length_m=7), {}, "6 × 7 m room"),
     ("sofa, ceiling 3 m", extracted(needs=[need("sofa")], height_m=3), {}, "3 m ceiling"),
     ("a sofa", extracted(needs=[need("sofa")]), {"category": "Beds"}, "outside the Beds filter"),
@@ -171,6 +208,11 @@ def test_codes_outside_an_offers_facts_are_dropped(index, settings):
     sofa, table = run(index, settings, provider, "beige sofa and a coffee table").results
     assert "Color · Бежевый" in sofa.reasons
     assert not any(r.startswith("Color") or r.startswith("Material") for r in table.reasons)
+
+
+def test_the_model_must_explain_every_offer():
+    shape = explanation(3).model_json_schema()["properties"]["choices"]
+    assert (shape["minItems"], shape["maxItems"]) == (3, 3)
 
 
 def test_wrong_number_of_explanations_is_rejected(index, settings):

@@ -1,23 +1,28 @@
 import { doorZone, footprint, footprintSize, inside, intersects, snapInside } from "../../src/lib/geometry";
-import type { PlacedItem, Placement, Room } from "../../src/lib/types";
+import type { PlacedItem, Placement } from "../../src/lib/types";
 import { products, type Product } from "../services/catalog";
 import { blocked, type PlannerRoom } from "../services/openings";
+import { besideWalls, wallDoorZones } from "../services/walls";
 
 /** Sample products plus any real listings in the project. Defaults to the samples. */
 export type Registry = Record<string, Product>;
 
-export function position(item: PlacedItem, room: Room, x: number, z: number, rotation = item.rotation,
+/** The item at a place inside the room, pushed out of any interior wall. null: it is too large for the room. */
+export function position(item: PlacedItem, room: PlannerRoom, x: number, z: number, rotation = item.rotation,
   catalog: Registry = products) {
   const product = catalog[item.item_id];
   const [width, depth] = footprintSize(product, rotation);
   if (width > room.width || depth > room.length || product.height > room.height) return null;
   const [nextX, nextZ] = snapInside(product, room, x, z, rotation);
-  return { ...item, x: nextX, z: nextZ, rotation };
+  const next = { ...item, x: nextX, z: nextZ, rotation };
+  const [dx, dz] = besideWalls(room, footprint(product, next)) ?? [0, 0];
+  return { ...next, x: next.x + dx, z: next.z + dz };
 }
 
-export function blocksDoor(item: PlacedItem, room: Room, catalog: Registry) {
+export function blocksDoor(item: PlacedItem, room: PlannerRoom, catalog: Registry) {
   const bounds = footprint(catalog[item.item_id], item);
-  return room.doors.some(door => intersects(bounds, doorZone(room, door)));
+  return [...room.doors.map(door => doorZone(room, door)), ...(room.walls ?? []).flatMap(wallDoorZones)]
+    .some(zone => intersects(bounds, zone));
 }
 
 export function newItem(product: Product, room: PlannerRoom, items: PlacedItem[], uid: string, catalog: Registry = products) {

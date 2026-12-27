@@ -14,6 +14,7 @@ import { useCatalog } from "../state/useCatalog";
 import { useDiscovery } from "../state/useDiscovery";
 import { useArrange } from "../state/useArrange";
 import { useProject } from "../state/useProject";
+import { useWalls } from "../state/useWalls";
 import { ProjectControls } from "../features/Projects";
 import { loadCurrent, type SavedProject } from "../services/projectStore";
 import "./planner.css";
@@ -38,6 +39,7 @@ function PlannerSession({ initial, error, projects, switchTo }: {
   const compactScreen = useSyncExternalStore(watchSize, () => compact.matches);
   const mobile = expanded || compactScreen;
   const editor = useProject(initial, error);
+  const walls = useWalls(editor);
   const [settings, setSettings] = useState(true);
   const [category, setCategory] = useState<Category | "">("");
   const [query, setQuery] = useState("");
@@ -55,7 +57,7 @@ function PlannerSession({ initial, error, projects, switchTo }: {
     else setCollapsed(false);
   }
 
-  const setup = <Settings editor={editor} category={category} analyze={() => { closeDrawer(); setAnalyzing(true); }}
+  const setup = <Settings editor={editor} walls={walls} category={category} analyze={() => { closeDrawer(); setAnalyzing(true); }}
     close={mobile ? undefined : () => setSettings(false)} filter={c => { setCategory(c); browse(); }} />;
   const close = mobile ? undefined : () => setCollapsed(true);
   // The demo catalogue stays available and is labelled as such. AI results are never mixed in.
@@ -87,7 +89,7 @@ function PlannerSession({ initial, error, projects, switchTo }: {
       <div className="desk">
         {!mobile && settings && <aside aria-label={t("Room settings")}>{setup}</aside>}
         <main>
-          <Workspace editor={editor} arranging={arranging} expanded={expanded} expand={() => setExpanded(!expanded)}
+          <Workspace editor={editor} walls={walls} arranging={arranging} expanded={expanded} expand={() => setExpanded(!expanded)}
             setup={mobile || !settings ? () => mobile ? setDrawer("setup") : setSettings(true) : undefined}
             browse={mobile || collapsed ? browse : undefined} />
           <div hidden={expanded}><Search ai={ai} count={editor.project.items.length} arranging={arranging} query={activeQuery} compact={mobile}

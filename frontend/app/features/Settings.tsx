@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { STYLES, type Style } from "../../src/lib/types";
 import { kzt, label } from "../../src/lib/format";
-import { focusable } from "../services/apartment";
+import { cm, focusable } from "../services/apartment";
 import { categories, type Category } from "../services/catalog";
 import { validBudget, validDimension } from "../services/projects";
 import type { Editor } from "../state/useProject";
 import { Icon, IconButton } from "../ui/Icon";
 import { useI18n } from "../i18n";
+import type { Walls } from "../state/useWalls";
+import { InnerWalls } from "./InnerWalls";
 import { Openings } from "./Openings";
 
 type NumberFieldProps = {
@@ -49,8 +51,8 @@ function NumberField({ name, value, onCommit, money = false, disabled = false }:
   );
 }
 
-export function Settings({ editor, category, filter, analyze, close }: {
-  editor: Editor; category: Category | ""; filter: (category: Category | "") => void; analyze: () => void; close?: () => void;
+export function Settings({ editor, walls, category, filter, analyze, close }: {
+  editor: Editor; walls: Walls; category: Category | ""; filter: (category: Category | "") => void; analyze: () => void; close?: () => void;
 }) {
   const { t, tn } = useI18n();
   const { room, style, budget, apartment } = editor.project;
@@ -60,11 +62,11 @@ export function Settings({ editor, category, filter, analyze, close }: {
       {close && <IconButton className="settings-close" icon="panel" label={t("Hide room settings")} onClick={close} />}
       {apartment && <section className="apartment-rooms">
         <h2>{t("Apartment")}</h2>
-        <p>{t("{w} × {l} m", { w: apartment.plan.width, l: apartment.plan.length })} · {tn(apartment.plan.rooms.length, "{n} room", "{n} rooms")}</p>
+        <p>{t("{w} × {l} m", { w: cm(apartment.plan.width), l: cm(apartment.plan.length) })} · {tn(apartment.plan.rooms.length, "{n} room", "{n} rooms")}</p>
         <label>{t("Room to furnish")}
           <select value={apartment.focus} onChange={e => editor.focusRoom(e.target.value)}>
             {apartment.plan.rooms.map(r => <option key={r.id} value={r.id} disabled={!focusable(r)}>
-              {t(r.name)} · {t("{w} × {l} m", { w: r.width, l: r.length })}{apartment.visited[r.id]?.items.length
+              {t(r.name)} · {t("{w} × {l} m", { w: cm(r.width), l: cm(r.length) })}{apartment.visited[r.id]?.items.length
                 ? " · " + tn(apartment.visited[r.id].items.length, "{n} piece", "{n} pieces")
                 : ""}</option>)}
           </select>
@@ -74,7 +76,7 @@ export function Settings({ editor, category, filter, analyze, close }: {
         <h2>{t("Room dimensions")}</h2>
         <div className="dimensions">
           {(["width", "length", "height"] as const).map(key =>
-            <NumberField key={key} name={t(label(key))} value={room[key]} disabled={!!apartment && key !== "height"}
+            <NumberField key={key} name={t(label(key))} value={cm(room[key])} disabled={!!apartment && key !== "height"}
               onCommit={n => editor.resize({ ...room, [key]: n })} />)}
         </div>
         {apartment && <p className="dimension-note">{t("Width and length follow the walls of the floor plan.")}</p>}
@@ -96,6 +98,7 @@ export function Settings({ editor, category, filter, analyze, close }: {
         </div>
       </section>
       <Openings editor={editor} />
+      <InnerWalls editor={editor} walls={walls} />
       <section>
         <h2>{t("Furniture")}</h2>
         <div className="categories" role="group" aria-label={t("Furniture categories")}>

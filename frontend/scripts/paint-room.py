@@ -7,6 +7,7 @@ and grain that settles in the paper's hollows. Washes multiply, as transparent p
 
     public/loading/room.webp   the finished paint on white, to be multiplied onto the page
     public/loading/flow.webp   red: when paint reaches a point; green: pencil; blue: when it is drawn
+    public/loading/dry.webp    the finished sheet, paint and pencil together
 """
 from pathlib import Path
 
@@ -353,5 +354,8 @@ if __name__ == "__main__":
     pencil = np.where(pencil < .03, 0, np.round(pencil * 24) / 24)
     drawn = np.where(nd.maximum_filter(pencil, 5) > 0, np.round(drawn * 100) / 100, 1)
     save(np.dstack([arrival, pencil, drawn])).save(OUT / "flow.webp", lossless=True, quality=100, method=6)
-    for f in ("room.webp", "flow.webp"):
+    lead = (np.clip(pencil - .02, 0, 1) * .82)[..., None]
+    dry = np.clip(paper * 1.016, 0, 1)
+    save(dry * (1 - lead) + dry * [.24, .225, .235] * lead).save(OUT / "dry.webp", quality=86, method=6)
+    for f in ("room.webp", "flow.webp", "dry.webp"):
         print(f, (OUT / f).stat().st_size // 1024, "KB")

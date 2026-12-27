@@ -123,6 +123,25 @@ func TestArrangementsAndChecks(t *testing.T) {
 	}
 }
 
+func TestInteriorWallsAreChecked(t *testing.T) {
+	h := server(t, "")
+	ask := func(walls string) int {
+		return call(h, "POST", "/v1/arrangements", `{"room":{"width":5,"length":4,"height":2.7,"walls":[`+walls+`]},"pieces":[`+table+`]}`).Code
+	}
+	for walls, want := range map[string]int{
+		`{"along":"z","at":2.5,"from":0,"to":4,"doors":[{"offset":1,"width":0.8}]}`:   200,
+		`{"along":"y","at":2.5,"from":0,"to":4}`:                                      422,
+		`{"along":"z","at":2.5,"from":0,"to":4.5}`:                                    422,
+		`{"along":"z","at":5.5,"from":0,"to":4}`:                                      422,
+		`{"along":"z","at":2.5,"from":3,"to":1}`:                                      422,
+		`{"along":"z","at":2.5,"from":0,"to":4,"doors":[{"offset":0.2,"width":0.8}]}`: 422,
+	} {
+		if got := ask(walls); got != want {
+			t.Errorf("%s: got %d, want %d", walls, got, want)
+		}
+	}
+}
+
 type found struct {
 	Status     string           `json:"status"`
 	Placements []map[string]any `json:"placements"`

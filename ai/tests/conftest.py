@@ -104,13 +104,13 @@ class MockProvider:
             raise Unavailable("Qwen timed out. Retry or increase AULA_TIMEOUT.")
         if schema is Extracted:
             return Extracted.model_validate(self.intent)
-        if schema is Explanation:
-            if callable(self.explanation):
-                return Explanation.model_validate(self.explanation(data))
-            if self.explanation:
-                return Explanation.model_validate(self.explanation)
-            return Explanation(choices=[offer["facts"] for offer in data["offers"]],
-                               advice="Keep a clear path in front of the sofa.")
+        if issubclass(schema, Explanation):
+            made = self.explanation(data) if callable(self.explanation) else self.explanation or {
+                "choices": [offer["facts"] for offer in data["offers"]], "advice": "Keep a clear path in front of the sofa."}
+            try:
+                return schema.model_validate(made)
+            except ValueError as exc:
+                raise Unavailable("Qwen returned invalid structured data. Please rephrase.") from exc
         raise AssertionError(f"unexpected schema {schema}")
 
 

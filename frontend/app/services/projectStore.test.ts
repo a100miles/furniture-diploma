@@ -34,7 +34,7 @@ describe("browser projects", () => {
     const { store, storage } = memory();
     const item = { item_id: "oslo", uid: "s", x: 1.7, z: 1.8, rotation: 90 };
     const project: Project = {
-      ...emptyProject, design: { watercolor: true, detailed: true, light: { direction: -40, elevation: 55 } },
+      ...emptyProject, design: { watercolor: true, detailed: true, light: { direction: -40, elevation: 55 }, night: true, ceiling: false },
       budget: 890000, style: "scandinavian", rates: { ...defaultRates, floor: 4555 },
       items: [item], room: plannerRoom(flat.rooms[0], 2.7),
       apartment: { plan: flat, focus: "room1", visited: {
@@ -75,6 +75,7 @@ describe("browser projects", () => {
     const file = store.create("A");
     expect(() => store.save({ ...emptyProject, budget: -1 }, "B", file)).toThrow();
     expect(() => store.save({ ...emptyProject, design: { watercolor: true, detailed: true, light: { direction: 500, elevation: 55 } } }, "B", file)).toThrow();
+    expect(() => store.save({ ...emptyProject, design: { watercolor: true, detailed: true, light: { direction: 5, elevation: 55 }, night: "yes" as never } }, "B", file)).toThrow();
     storage.setItem = () => { throw new Error("Full"); };
     expect(() => store.create("C")).toThrow("Full");
     expect(store.current()).toEqual(file);

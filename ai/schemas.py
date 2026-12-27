@@ -83,6 +83,20 @@ class Passage(Opening):
     width: float = Field(gt=0, le=50)
 
 
+class Doorway(Schema):
+    offset: float = Field(ge=0)
+    width: float = Field(gt=0, le=50)
+
+
+class Partition(Schema):
+    """A wall inside the room. at is its middle line across, the rest is measured along it."""
+    along: Literal["x", "z"]
+    at: float = Field(ge=0)
+    from_: float = Field(alias="from", ge=0)
+    to: float = Field(gt=0)
+    doors: list[Doorway] = Field(default_factory=list, max_length=8)
+
+
 class Room(Schema):
     width: float = Field(ge=1,le=50)
     length: float = Field(ge=1,le=50)
@@ -90,6 +104,7 @@ class Room(Schema):
     doors: list[Opening] = Field(default_factory=list,max_length=12)
     windows: list[Window] = Field(default_factory=list,max_length=12)
     open: list[Passage] = Field(default_factory=list, max_length=32)
+    walls: list[Partition] = Field(default_factory=list, max_length=16)
 
     @model_validator(mode="after")
     def check_openings(self):
@@ -97,6 +112,10 @@ class Room(Schema):
             length = self.width if part.wall in ("front","back") else self.length
             if not part.width/2 - 1e-6 <= part.offset <= length-part.width/2 + 1e-6:
                 raise ValueError("Opening extends beyond its wall")
+        for wall in self.walls:
+            length, across = (self.width, self.length) if wall.along == "x" else (self.length, self.width)
+            if not (wall.from_ < wall.to <= length + 1e-6 and wall.at <= across):
+                raise ValueError("Interior wall extends beyond the room")
         return self
 
 
@@ -151,6 +170,7 @@ class Extracted(Schema):
 
 class Intent(Extracted):
     language: Language
+    avoid: list[Short] = Field(default_factory=list, max_length=20)  # colours, materials and styles the shopper ruled out
 
 
 class Reference(Schema):

@@ -7,10 +7,15 @@ import type { Editor } from "./useProject";
 export function useArrange(editor: Editor) {
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
-  useLayoutEffect(() => {
+  // Without a request there is nothing to reset: an update after every step of a drag would add up
+  // to more nested updates than React allows.
+  const stop = () => {
+    if (!request.current) return;
+    request.current.abort();
+    request.current = null;
     setBusy(false);
-    return () => request.current?.abort();
-  }, [editor.project]);
+  };
+  useLayoutEffect(() => stop, [editor.project]);
   async function arrange(instructions = "") {
     const { items } = editor.project;
     if (items.length > ARRANGE_LIMIT) return editor.say(tr("Automatic arrangement handles up to {n} pieces.", { n: ARRANGE_LIMIT }));
@@ -25,12 +30,11 @@ export function useArrange(editor: Editor) {
         editor.say(error instanceof ServiceError ? error.message : tr("The AI service can’t be reached. Try again."));
       }
     } finally {
-      if (request.current === controller) setBusy(false);
+      if (request.current === controller) {
+        request.current = null;
+        setBusy(false);
+      }
     }
   }
-  function cancel() {
-    request.current?.abort();
-    setBusy(false);
-  }
-  return { busy, arrange, cancel };
+  return { busy, arrange, cancel: stop };
 }

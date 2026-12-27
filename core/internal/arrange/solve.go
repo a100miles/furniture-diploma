@@ -77,7 +77,7 @@ func (s *Solver) Arrange(req Request) []*Placement {
 	if len(req.Pieces) > 10 {
 		width = 2
 	}
-	start := state{}
+	start := state{placed: req.Room.partitions()}
 	for _, p := range req.Existing {
 		start.placed = append(start.placed, anchored(p))
 	}
@@ -143,6 +143,9 @@ func (s *Solver) options(room *Room, p Piece, placed []anchor, wishes Preference
 	for i, at := range legal {
 		r := footprint(p.Width, p.Depth, at)
 		v := s.Rules*rules(p, at, r, room, placed, doors, distances) + circulation(p, at, r, room, placed, lanes)
+		if len(room.Walls) > 0 {
+			v -= apart(p, at, placed)
+		}
 		if !wishes.empty() {
 			v += wishes.score(p.Category, room, at, r, placed)
 		}
@@ -216,6 +219,29 @@ func circulation(p Piece, s spot, r Rect, room *Room, placed []anchor, lanes []R
 		v -= min(3, 6*solidGap(r, -fx, -fz, room, placed))
 	}
 	return v
+}
+
+// partners are the pieces that only make sense in the same part of a room.
+var partners = map[string][]string{
+	"tv_stand": {"sofa"}, "coffee_table": {"sofa"}, "armchair": {"sofa", "coffee_table"}, "sofa": {"tv_stand"},
+	"nightstand": {"bed"}, "office_chair": {"desk"},
+}
+
+// apart is the penalty for standing behind a partition from the piece it
+// belongs with. The learned distances were taken in rooms without partitions.
+func apart(p Piece, s spot, placed []anchor) float64 {
+	for _, category := range partners[p.Category] {
+		partner := first(placed, category)
+		if partner == nil {
+			continue
+		}
+		for i := range placed {
+			if placed[i].Category == Notch && placed[i].rect.crosses(s.x, s.z, partner.x, partner.z) {
+				return 12
+			}
+		}
+	}
+	return 0
 }
 
 // candidates are the legal positions of a piece. Wall pieces stay at the walls

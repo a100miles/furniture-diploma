@@ -1,0 +1,31 @@
+/* Only the slider is left of a scrollbar where the browser draws arrows and a track: ScrollSlider sets data-slider
+   there. The slider of the page itself lies over the page, those of the panels stay in their panels. */
+.scroll-slider {
+  position: fixed;
+  z-index: 90;
+  inset: 0 0 auto auto;
+  /* Easy to catch: it reaches the edge of the window, and is wider than it looks. */
+  width: 16px;
+  touch-action: none;
+  user-select: none;
+}
+.scroll-slider::before {
+  content: "";
+  position: absolute;
+  inset: 4px 4px 4px auto;
+  width: 7px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  transition: width 180ms, background-color 180ms;
+}
+.scroll-slider:hover::before { width: 9px; background: color-mix(in srgb, var(--accent) 62%, transparent); }
+.scroll-slider:active::before { width: 9px; background: color-mix(in srgb, var(--accent) 80%, transparent); }
+:root[data-slider] { scrollbar-width: none; }
+@supports selector(::-webkit-scrollbar) {
+  :root[data-slider] { scrollbar-color: auto; --bar: auto; }
+  [data-slider] ::-webkit-scrollbar { width: 11px; height: 11px; }
+  [data-slider] ::-webkit-scrollbar-button { display: none; }
+  [data-slider] :is(::-webkit-scrollbar-track, ::-webkit-scrollbar-corner) { background: transparent; }
+  [data-slider] ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 9px; background: var(--scroll) padding-box; }
+}
+@media print { .scroll-slider { display: none; } }
