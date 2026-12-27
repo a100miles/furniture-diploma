@@ -163,7 +163,7 @@
 .decor-groups button:not(.icon-button) { flex: none; padding: 5px 10px; border-radius: 9px; font-size: .78rem; color: var(--muted); }
 .decor-groups button[aria-pressed=true] { background: var(--accent-soft); color: var(--ink); font-weight: 550; }
 .decor-groups .icon-button { position: sticky; right: 0; margin-left: auto; background: var(--panel); }
-.decor-models { display: flex; gap: 6px; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
+.decor-models { display: flex; gap: 6px; overflow-x: auto; padding: 2px; scrollbar-width: var(--bar, thin); }
 .decor-models button { flex: none; border-radius: 10px; }
 .decor-models img { display: block; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--hairline); transition: transform 160ms; }
 .decor-models button:hover img { transform: scale(1.06); }

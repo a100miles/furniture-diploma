@@ -19,7 +19,7 @@
 .saving { gap: 14px; margin-left: auto; }
 .results-head p, .note { font-size: .8125rem; color: var(--muted); }
 .desk { display: flex; flex: 1; min-height: 0; }
-.desk aside { width: clamp(266px, 21vw, 330px); overflow: auto; scrollbar-width: thin; }
+.desk aside { width: clamp(266px, 21vw, 330px); overflow: auto; scrollbar-width: var(--bar, thin); }
 .desk aside:last-child { width: clamp(310px, 25vw, 405px); display: flex; flex-direction: column; }
 .desk main {
   flex: 1;
