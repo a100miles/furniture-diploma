@@ -11,8 +11,6 @@ export const ru: Record<string, string> = {
   "Show the room by day": "Показать комнату днём",
   "Show the room at night": "Показать комнату ночью",
   "Ceiling light": "Верхний свет",
-  "Dark theme": "Тёмная тема",
-  "Light theme": "Светлая тема",
   "My living room is [size:5.2 by 4.1 metres]. I need a [sofa:grey sofa], a [table:wooden coffee table], a [shelf:bookshelf] for the corner, a [side:TV stand] and an [chair:armchair] by the window. [home:Make it feel like home.]":
     "Моя гостиная – [size:5,2 на 4,1 метра]. Мне нужен [sofa:серый диван], [table:деревянный столик], [shelf:стеллаж] в угол, [side:тумба под телевизор] и [chair:кресло] у окна. [home:И пусть будет уютно.]",
   "Say what you need, and see it in your room": "Скажите, что вам нужно, и увидите это в своей комнате",

@@ -1,9 +1,12 @@
 import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
+// The dark theme is switched off for now: the navigation bar has no button for it, and index.html no longer applies the
+// stored choice before the first paint. Every page opens light. The dark colours in base.css stay in use around a room
+// shown at night.
+
 export type Theme = "light" | "dark";
 
-/** Also written in index.html, which sets the theme before the first paint. */
 const KEY = "aula.theme";
 /** The colour of the page, --paper in base.css, for the browser's own bars. */
 const PAPER = { light: "#f6f3e8", dark: "#14232f" };
