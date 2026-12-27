@@ -1,4 +1,5 @@
 """Hard filters first, then content-based similarity and verified attribute matches."""
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -14,6 +15,10 @@ GROUPS = {
 TABLES = {"color": COLORS, "material": MATERIALS, "style": STYLES}
 BONUS = .2  # per verified preference match, added to cosine similarity
 HINT = .1  # for a style the listing does not state but its colour or material suggests
+# The store files these under a kind their own title contradicts, such as a drawer unit under desks.
+# They come after everything else, unless the shopper names them.
+STRAY = {kind: re.compile(words) for kind, words in {
+    "desk": r"консол|console|(офисная )?тумба", "wardrobe": r"витрин|шкаф навесной", "armchair": r"пуф", "bed": r"основание"}.items()}
 
 
 @dataclass
@@ -52,6 +57,10 @@ def ruled_out(item: Product, avoid: list[str]) -> bool:
     return any(evidence(item, attr, unwanted) for attr, table in TABLES.items() if (unwanted := set(avoid) & set(table)))
 
 
+def stray(item: Product, kind: str | None, query: str) -> bool:
+    return kind in STRAY and bool(STRAY[kind].match(clean(item.name))) and not STRAY[kind].search(clean(query))
+
+
 def terms(request: Request, need: Need, prefs: dict[str, set[str]]) -> str:
     keys = [*filter(None, [need.category]), *sorted(k for values in prefs.values() for k in values)]
     return " ".join([*keys, *russian(keys), request.query])
@@ -79,6 +88,9 @@ def rank(index: Index, source: Store, request: Request, need: Need, remaining: i
                     from_name.add(attr)
         hint = None if item.style or "style" in facts else next(iter(sorted(prefs["style"] & hinted_styles(item.name))), None)
         score = similarity + BONUS * (len(facts) - 3) + (HINT if hint else 0)
+        if stray(item, need.category, request.query):
+            score -= 1
+            del facts["category"]
         candidates.append(Candidate(item, score, facts, doc, frozenset(from_name), hint))
     best = sorted(candidates, key=lambda c: (-c.score, c.product.price_kzt, c.product.id))[:keep]
     for c in best if keep else []:

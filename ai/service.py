@@ -18,7 +18,7 @@ from .index import Index, Unavailable
 from .lexicon import RUSSIAN
 from .preferences import INTERPRET, Preferences
 from .provider import EXPLAIN, Provider, explanation, extract
-from .ranking import GROUPS, Candidate, rank
+from .ranking import GROUPS, STRAY, Candidate, rank
 from .schemas import Category, Document, Intent, Need, Product, Reference, Request, Response, Result, Room, Store
 from .wording import price, read
 
@@ -311,7 +311,7 @@ def browse(index: Index, source: Store, text: str, category: Category | None, ma
     for kinds, looks in wishes:
         look = {name: [v for part in looks for v in part[name]] for name in looks[0]}
         # Without a wish for the look the nearest ones are enough. Otherwise the right one can be far down.
-        depth = limit if not any(look.values()) and not said.avoid else 400 if kinds == (None,) else 10_000
+        depth = limit if not (any(look.values()) or said.avoid or STRAY.keys() & set(kinds)) else 400 if kinds == (None,) else 10_000
         needs = [Need.model_construct(category=kind, colors=look["colors"], materials=look["materials"], style=next(iter(look["style"]), None)) for kind in kinds]
         found = [c for need in needs for c in rank(index, source, ask, need, cap, depth, said.avoid, keep=limit)]
         lists.append([c.product for c in sorted(found, key=lambda c: -c.score)])
