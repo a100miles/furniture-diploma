@@ -78,11 +78,9 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
   useEffect(() => {
     if (!canvas.current) return;
     const made = createScene(canvas.current, still, place);
-    // Without motion the finished room comes right after the paper, so there it needs a painted edge too.
-    const fit = () => made.resize(still || canvas.current!.clientHeight < stage.current!.clientHeight * .9);
-    const watch = new ResizeObserver(fit);
+    const watch = new ResizeObserver(made.resize);
     watch.observe(canvas.current);
-    fit();
+    made.resize();
     setScene(made);
     // The first screen comes first: the pictures of the room wait until the browser has nothing better to do.
     // Without them the pencil drawing stays.
@@ -95,12 +93,14 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
   // story word by word.
   useEffect(() => {
     if (still) return;
+    // The same screens as in possibilities.css: there the story stands above the room, and need not wait for its paint.
+    const narrow = matchMedia("(max-aspect-ratio: 142/100)");
     const follow = () => {
       if (!section.current) return;
       // Screens scrolled since the sheet came in at the bottom. From 1 to 4.8 it stays in place.
       const gone = 1 - section.current.getBoundingClientRect().top / innerHeight;
-      // The story hangs on the wall once it is painted. Above the room it need not wait for the paint.
-      const told = scene?.view.below ? 1.3 : 1.86;
+      // On wide screens the story hangs on the wall once that is painted.
+      const told = narrow.matches ? 1.3 : 1.86;
       stage.current?.style.setProperty("--sketch", between(gone, 0, .98).toFixed(4));
       stage.current?.style.setProperty("--told", between(gone, told, told + .18).toFixed(4));
       stage.current!.dataset.told = String(gone > told);
@@ -175,15 +175,18 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
             const piece = dragged ? undefined : scene?.at(event.clientX - box.left, event.clientY - box.top);
             if (piece) toggle(piece);
           }} />
-        <svg className="on-room pencilled" viewBox="0 -460 3104 2188" aria-hidden="true">
-          {pencilled.map((line, i) => <path key={line} pathLength="1" d={line} style={{ "--at": i / pencilled.length } as CSSProperties} />)}
-        </svg>
-        <svg className="on-room measures" viewBox="0 0 3104 1728" data-shown={isOn("size") && (!inRoom.length || pointed === "size")} aria-hidden="true">
-          <path pathLength="1" d="M1470 1236q620 24 1262 52M1477 1222l-13 28M2740 1273l-14 30" />
-          <path pathLength="1" d="M1556 1226Q1210 1394 930 1522M1546 1212l20 29M920 1503l20 36" />
-          <text transform="translate(2090 1318) rotate(2.3)">{t("4.1 m")}</text>
-          <text transform="translate(1270 1420) rotate(-24.5)">{t("5.2 m")}</text>
-        </svg>
+        <div className="marks" aria-hidden="true">
+          <svg className="on-room pencilled" viewBox="0 -460 3104 2188">
+            {pencilled.map((line, i) => <path key={line} pathLength="1" d={line} style={{ "--at": i / pencilled.length } as CSSProperties} />)}
+          </svg>
+          <svg className="on-room measures" viewBox="0 0 3104 1728" data-shown={isOn("size") && (!inRoom.length || pointed === "size")}>
+            <path pathLength="1" d="M1470 1236q620 24 1262 52M1477 1222l-13 28M2740 1273l-14 30" />
+            <path pathLength="1" d="M1556 1226Q1210 1394 930 1522M1546 1212l20 29M920 1503l20 36" />
+            <text transform="translate(2090 1318) rotate(2.3)">{t("4.1 m")}</text>
+            <text transform="translate(1270 1420) rotate(-24.5)">{t("5.2 m")}</text>
+          </svg>
+        </div>
+        <svg className="edge" aria-hidden="true"><rect pathLength="1" /></svg>
         {item && <p className="flag" key={item.name} data-visiting={tagged !== pointed} style={{ "--at-x": item.flag[0], "--at-y": item.flag[1] } as CSSProperties}>
           <em>{item.name}</em> {t("{width} × {depth} cm", { width: item.width, depth: item.depth })} <b>{kzt(item.price)}</b>
         </p>}

@@ -45,7 +45,7 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D image, clouds, flow; uniform vec4 box, view;
-uniform vec2 start; uniform float reach, paint, pencil, glow, edge, lamp; uniform bool room, night;
+uniform vec2 start; uniform float reach, paint, pencil, glow, lamp; uniform bool room, night;
 in vec2 uv, at; out vec4 colour;
 /** Every picture holds two sheets: the paint above, the ink below it. */
 vec4 sheet(vec2 p, float which) { return texture(image, vec2(p.x, (clamp(p.y, .002, .998) + which) * .5), -.4); }
@@ -86,13 +86,6 @@ void main() {
     wet = exp(-max(age, 0.) * 9.);
     rim = exp(-max(age, 0.) * 55.);
   }
-  // Where the picture stands on the page, its paint ends in a brush edge, and the lines run out on the paper.
-  if (edge > 0.) {
-    float below = (at.y - view.y) / edge - texture(clouds, vec2(at.x / 3600., .37)).r * 1.2 - small.g * .2 + .15;
-    cover *= smoothstep(0., .05, below);
-    rim = max(rim, .7 * exp(-max(below, 0.) * 14.));
-    ink *= smoothstep(-.5, .1, below);
-  }
   colour = sheet(uv + (small.rg - .5) * 60. * wet / box.zw, 0.);
   colour.rgb *= mix(vec3(1.), colour.rgb / max(colour.a, .01), .5 * wet + .34 * rim);
   colour *= cover;
@@ -109,9 +102,8 @@ type State = Record<keyof typeof PACE, number> & { goal: Record<keyof typeof PAC
 type Layer = { box: readonly number[]; image: ImageBitmap; texture: WebGLTexture | null; body: Uint8ClampedArray; state: State };
 const MASK = 12;                                          // hit areas are this many times smaller than the picture
 
-/** What the camera sees, and how far the empty room is drawn and painted. close: only a part of the room fits.
- * below: the canvas starts below something else on the page. */
-type View = { x: number; y: number; scale: number; width: number; height: number; close: boolean; below: boolean; drawn: number; painted: number };
+/** What the camera sees, and how far the empty room is drawn and painted. close: only a part of the room fits. */
+type View = { x: number; y: number; scale: number; width: number; height: number; close: boolean; drawn: number; painted: number };
 export type Scene = ReturnType<typeof createScene>;
 
 /** Draws the room into a canvas. still: everything changes at once, for people who asked for less motion.
@@ -119,7 +111,7 @@ export type Scene = ReturnType<typeof createScene>;
 export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (view: View) => void) {
   let gl: WebGL2RenderingContext | null = null, flat: CanvasRenderingContext2D | null = null;
   const layers = new Map<Piece | "room", Layer>();
-  const view: View = { x: WALL, y: 0, scale: 1, width: 0, height: 0, close: false, below: false, drawn: 0, painted: 0 };
+  const view: View = { x: WALL, y: 0, scale: 1, width: 0, height: 0, close: false, drawn: 0, painted: 0 };
   /** Where the drawing and the painting of the empty room are heading. */
   const aim = { drawn: +still, painted: +still };
   /** When the paint reaches a point of the empty room. */
@@ -148,7 +140,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
     const corner = gl.getAttribLocation(program, "corner");
     gl.enableVertexAttribArray(corner);
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ["image", "clouds", "flow", "box", "view", "start", "reach", "paint", "pencil", "glow", "edge", "room", "night", "lamp"])
+    for (const name of ["image", "clouds", "flow", "box", "view", "start", "reach", "paint", "pencil", "glow", "room", "night", "lamp"])
       uniforms[name] = gl.getUniformLocation(program, name);
     gl.uniform1i(uniforms.clouds, 1);
     gl.uniform1i(uniforms.flow, 2);
@@ -228,7 +220,6 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform4f(uniforms.view, see[0], see[1], see[2], see[3]);
-    gl.uniform1f(uniforms.edge, view.below ? 68 / view.scale : 0);
     gl.uniform1i(uniforms.night, +night);
     // The lamp belongs to the last things that come into the room, and is switched on when they have dried.
     const on = Math.min(1, Math.max(0, ((layers.get("home")?.state.paint ?? 0) - .5) / .4));
@@ -302,9 +293,8 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
       await load("room");
       await Promise.all(pieces.map(load));
     },
-    /** Fit the room to the canvas: all of it on a wide screen, a part that follows the furniture on a narrow one.
-     * below: its upper edge lies on the page, and must not be a straight cut. */
-    resize(below = false) {
+    /** Fit the room to the canvas: all of it on a wide screen, a part that follows the furniture on a narrow one. */
+    resize() {
       const { clientWidth: width, clientHeight: height } = canvas;
       if (!width || !height) return;
       const sharp = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (width * height)));
@@ -312,7 +302,6 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
       canvas.height = Math.round(height * sharp);
       view.close = width / height < 1.42;
       view.width = width; view.height = height;
-      view.below = below;
       view.scale = view.close ? Math.max(height / 1690, width / (ROOM.width - WALL)) : Math.max(width / ROOM.width, height / ROOM.height);
       view.y = ROOM.height - height / view.scale;
       view.x = view.close ? goalX() : ROOM.width - width / view.scale;
