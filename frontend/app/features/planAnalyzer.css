@@ -95,6 +95,8 @@
 .plan-source svg .opening-door { fill: #b64e2e; stroke: none; }
 .plan-source svg .opening-window { fill: #337ca2; stroke: none; }
 .plan-source svg g:has(> .found) { cursor: pointer; }
+/* These drawings are in metres, and the page's letter-spacing would be too. */
+.plan-source svg text { letter-spacing: 0; }
 .flat-caption { font-size: .3px; text-anchor: middle; dominant-baseline: central; fill: #111111; font-weight: 600; pointer-events: none; }
 .flat-caption.small { font-size: .24px; font-weight: 400; }
 .flat-rooms { margin: 0; padding-left: 18px; font-size: .84375rem; }
