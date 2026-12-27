@@ -123,7 +123,7 @@
   mask-composite: intersect;
   transition: mask-position 750ms cubic-bezier(.4, 0, .3, 1);
 }
-:root[data-theme=dark] .telling { --pigment: .5; --muted: #bcc6c8; }
+:root[data-theme=dark] .telling { --pigment: .5; }
 .story button[aria-pressed=true]::before { mask-position: center, 0 0; }
 /* A pencil line under a word that can still be chosen. */
 .story button::after {
@@ -145,8 +145,6 @@
 .story button[data-piece=chair] { --paint: #d07c3f; }
 .story button[data-piece=home] { --paint: #8dae78; --stroke: url("../assets/wash-3.webp"); }
 
-.room-hint { margin-top: calc(var(--u) * .3); font-size: calc(var(--small) * .94); color: var(--muted); opacity: calc((var(--open) - .97) * 40); transition: opacity 500ms; }
-.room-hint[data-known=true] { opacity: 0; }
 .sum { display: flex; align-items: center; gap: calc(var(--small) * 1.15); margin-top: calc(var(--u) * .56); font-size: var(--small); line-height: 1.42; color: var(--text); opacity: 0; transition: opacity 400ms; }
 .sum[data-shown=true] { opacity: 1; }
 .sum span { max-width: 17em; text-wrap: balance; }
@@ -185,16 +183,12 @@
   }
 }
 @media (max-aspect-ratio: 142/100), (max-height: 480px) {
-  /* The hint waits where the button will come. */
-  .room-hint { position: absolute; inset-inline: 0; top: calc(100svh - 82px); width: 27em; max-width: 100%; margin: 0 auto; text-align: center; text-wrap: balance; color: var(--ink); transition: opacity 500ms, visibility 0s 200ms; }
-  .room-hint[data-over=true] { visibility: hidden; }
   .telling .own-room { position: absolute; left: 50%; top: calc(100svh - 92px); margin: 0; translate: -50% 0; transform-origin: 50%; min-height: 54px; }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 142/100) {
   .telling { top: 14px; --small: min(.875rem, var(--column) / 27); }
   .sum { margin-top: 10px; }
-  .room-hint, .telling .own-room { left: calc(50vw - var(--gutter)); right: auto; translate: -50% 0; }
-  .room-hint { top: calc(100svh - 68px); max-width: none; }
+  .telling .own-room { left: calc(50vw - var(--gutter)); right: auto; translate: -50% 0; }
   .telling .own-room { min-height: 44px; top: calc(100svh - 74px); }
 }
 @media (prefers-reduced-motion: reduce) { .possibilities { height: 100svh; } .room-stage { position: relative; } }

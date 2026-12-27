@@ -13,7 +13,6 @@ export const ru: Record<string, string> = {
   "Ceiling light": "Верхний свет",
   "Dark theme": "Тёмная тема",
   "Light theme": "Светлая тема",
-  "See what you can do": "Посмотреть, что можно сделать",
   "My living room is [size:5.2 by 4.1 metres]. I need a [sofa:grey sofa], a [table:wooden coffee table], a [shelf:bookshelf] for the corner, a [side:TV stand] and an [chair:armchair] by the window. [home:Make it feel like home.]":
     "Моя гостиная – [size:5,2 на 4,1 метра]. Мне нужен [sofa:серый диван], [table:деревянный столик], [shelf:стеллаж] в угол, [side:тумба под телевизор] и [chair:кресло] у окна. [home:И пусть будет уютно.]",
   "Say what you need, and see it in your room": "Скажите, что вам нужно, и увидите это в своей комнате",
@@ -54,8 +53,6 @@ export const ru: Record<string, string> = {
   "Now": "Теперь",
   "your room.": "ваша комната.",
   "Trained on SpatialLM-Dataset (CC BY-NC 4.0), CubiCasa5K (CC BY-NC-SA 4.0) and ResPlan (CC BY 4.0). 3D models from Amazon Berkeley Objects (CC BY 4.0).": "Обучено на SpatialLM-Dataset (CC BY-NC 4.0), CubiCasa5K (CC BY-NC-SA 4.0) и ResPlan (CC BY 4.0). 3D-модели: Amazon Berkeley Objects (CC BY 4.0).",
-  "Tap a word, or a piece in the room, to take it out or put it back.": "Нажмите на слово или предмет в комнате, чтобы убрать или вернуть его.",
-  "Click a word, or a piece in the room, to take it out or put it back.": "Нажмите на слово или на предмет в комнате, чтобы убрать его или вернуть.",
   "Plan your own room": "Обставить свою комнату",
   "Home": "Главная",
   "Open studio": "Открыть студию",

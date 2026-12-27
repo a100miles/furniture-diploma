@@ -102,7 +102,6 @@
   --gloss: .2;
 }
 
-@media (prefers-reduced-motion: no-preference) { :root:has(.landing) { scroll-behavior: smooth; } }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 420ms; }
 * { box-sizing: border-box; }
 body, h1, h2, h3, p { margin: 0; }

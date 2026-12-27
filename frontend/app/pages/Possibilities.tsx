@@ -55,7 +55,6 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
   const { t, tn } = useI18n();
   const story = useMemo(() => read(t("My living room is [size:5.2 by 4.1 metres]. I need a [sofa:grey sofa], a [table:wooden coffee table], a [shelf:bookshelf] for the corner, a [side:TV stand] and an [chair:armchair] by the window. [home:Make it feel like home.]")), [t]);
   const [still] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [touch] = useState(() => matchMedia("(hover: none)").matches);
   const section = useRef<HTMLElement>(null), stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const [scene, setScene] = useState<Scene>();
   const dark = useTheme() === "dark";
@@ -151,7 +150,7 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
   };
   const tagged = pointed && pointed !== "size" ? pointed : arrived, item = tagged && isOn(tagged) ? items[tagged] : undefined;
 
-  return <section className="possibilities" id="possibilities" ref={section} aria-labelledby="possibilities-heading">
+  return <section className="possibilities" ref={section} aria-labelledby="possibilities-heading">
     <div className="room-stage" ref={stage} onPointerLeave={() => scene?.look(0, 0)}
       onPointerMove={event => { if (event.pointerType === "mouse") scene?.look(event.clientX / innerWidth * 2 - 1, event.clientY / innerHeight * 2 - 1); }} style={{ "--open": +still, "--sketch": +still, "--dry": 0 } as CSSProperties}>
       <div className="room">
@@ -189,7 +188,6 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
               onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setPointed(key); }} onBlur={() => setPointed(undefined)}>{text}</button>
             : text}{after}</span>];
         })} </span>)}</p>
-        <p className="room-hint" data-over={told >= story.length} data-known={Object.keys(choice).length > 0}>{touch ? t("Tap a word, or a piece in the room, to take it out or put it back.") : t("Click a word, or a piece in the room, to take it out or put it back.")}</p>
         <p className="sum" data-shown={bought.length > 0}>
           <b>{kzt(total)}</b>{" "}
           <span>{tn(bought.length, "{n} piece like this at Mebel.kz, price of 23 October 2026", "{n} pieces like these at Mebel.kz, prices of 23 October 2026")}</span>
