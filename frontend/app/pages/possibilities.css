@@ -87,7 +87,7 @@
   animation: flag 200ms ease-out;
 }
 .flag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1.5px; height: 22px; background: var(--ink); }
-.flag em { font: italic 400 1.25rem/1 var(--serif); margin-right: 5px; }
+.flag em { font: 400 .9375rem/1 var(--sans); margin-right: 4px; }
 .flag b { font-weight: 600; margin-left: 5px; }
 /* When a piece comes into the room, its tag appears once the paint has dried a little, and leaves again. */
 .flag[data-visiting=true] { animation: flag-visit 3.4s both; }
