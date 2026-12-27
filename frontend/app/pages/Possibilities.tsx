@@ -186,7 +186,6 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
             <text transform="translate(1270 1420) rotate(-24.5)">{t("5.2 m")}</text>
           </svg>
         </div>
-        <svg className="edge" aria-hidden="true"><rect pathLength="1" /></svg>
         {item && <p className="flag" key={item.name} data-visiting={tagged !== pointed} style={{ "--at-x": item.flag[0], "--at-y": item.flag[1] } as CSSProperties}>
           <em>{item.name}</em> {t("{width} × {depth} cm", { width: item.width, depth: item.depth })} <b>{kzt(item.price)}</b>
         </p>}

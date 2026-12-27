@@ -31,24 +31,13 @@
 /* There is no sky for the night. The sheet simply goes on. */
 :root[data-theme=dark] .possibilities { --air: var(--sheet); }
 :root[data-theme=dark] .possibilities::before, :root[data-theme=dark] .room-stage { background-image: none; }
-.room { position: absolute; inset: var(--around); background: var(--sheet); border-radius: var(--round); }
-.room canvas, .marks, .edge { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The white ends a pixel inside the painting, or it would show as a thin light line around it. */
+.room { position: absolute; inset: var(--around); padding: 1px; background: var(--sheet) content-box; border-radius: var(--round); }
+.room canvas, .marks { position: absolute; inset: 0; width: 100%; height: 100%; }
 .room canvas { border-radius: var(--round); touch-action: pan-y; }
 .room canvas[data-pointing=true] { cursor: pointer; }
 
 .marks { pointer-events: none; clip-path: inset(0 round var(--round)); }
-/* The blue edge is drawn along with the lines, from the upper left corner both ways at once. */
-.edge { overflow: visible; pointer-events: none; }
-.edge rect {
-  width: 100%;
-  height: 100%;
-  rx: var(--round);
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 3;
-  stroke-dasharray: calc(1px * var(--sketch)) calc(1px - 1px * var(--sketch));
-  stroke-dashoffset: calc(.5px * var(--sketch));
-}
 /* Everything on the picture is placed in its own pixels: --vx and --vy are its top left corner, --vs its scale. */
 .on-room {
   position: absolute;
