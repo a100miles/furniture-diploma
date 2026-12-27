@@ -49,6 +49,11 @@
   background-blend-mode: multiply;
   mask-image: linear-gradient(transparent, #000 90px);
 }
+/* At night, as on the main page. The tint is a little taller than the sheet, so that no row of it stays daylight. */
+:root[data-theme=dark] .yours::before {
+  background: linear-gradient(#152534, #152534) 0 0 / 100% calc(100% + 4px) no-repeat, url("../assets/scenery.webp") 50% 100% / max(100%, 860px) auto no-repeat #f6f3e8;
+  background-blend-mode: multiply;
+}
 .yours h2 { font: 400 clamp(3rem, 5.4vw, 6.2rem)/1.1 var(--serif); letter-spacing: -.035em; }
 .yours .glass-link { min-height: 56px; gap: 24px; padding-inline: 32px; border-radius: 999px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
 .credits { padding: 0 var(--gutter) 10px; font-size: .75rem; color: var(--muted); }

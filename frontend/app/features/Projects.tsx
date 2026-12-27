@@ -21,15 +21,15 @@ function PlanPreview({ project }: { project: Project }) {
   })) : [{ ...room, x: 0, z: 0, id: "room", items }];
   return <svg className="plan-thumbnail" viewBox={`0 0 ${width} ${length}`} aria-hidden="true">
     {rooms.map(r => <g key={r.id} transform={`translate(${r.x} ${r.z})`}>
-      <rect width={r.width} height={r.length} fill="white" stroke="currentColor" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
+      <rect width={r.width} height={r.length} fill="var(--sheet)" stroke="currentColor" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />
       {r.items.map(item => {
         const [w, d] = footprintSize(products[item.item_id], item.rotation);
-        return <rect key={item.uid} x={item.x - w / 2} y={item.z - d / 2} width={w} height={d} rx=".06" fill="#93b8cd" />;
+        return <rect key={item.uid} x={item.x - w / 2} y={item.z - d / 2} width={w} height={d} rx=".06" fill="var(--accent-soft)" />;
       })}
     </g>)}
     {!apartment && [...room.doors, ...(room.windows ?? [])].map((o, i) => {
       const [x1, y1, x2, y2] = edgeSpan(room, o);
-      return <line key={i} {...{ x1, y1, x2, y2 }} stroke={i < room.doors.length ? "white" : "#7badc9"}
+      return <line key={i} {...{ x1, y1, x2, y2 }} stroke={i < room.doors.length ? "var(--sheet)" : "#7badc9"}
         vectorEffect="non-scaling-stroke" strokeWidth="3" />;
     })}
   </svg>;

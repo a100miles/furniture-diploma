@@ -3,6 +3,7 @@ import { kzt } from "../../src/lib/format";
 import { useI18n } from "../i18n";
 import { GlassLink } from "../ui/GlassLink";
 import { Icon } from "../ui/Icon";
+import { useTheme } from "../ui/theme";
 import { createScene, pencilled, pieces, type Piece, type Scene } from "../ui/roomScene";
 import "./possibilities.css";
 
@@ -57,6 +58,8 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
   const [touch] = useState(() => matchMedia("(hover: none)").matches);
   const section = useRef<HTMLElement>(null), stage = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const [scene, setScene] = useState<Scene>();
+  const dark = useTheme() === "dark";
+  useEffect(() => scene?.night(dark), [scene, dark]);
   const [told, setTold] = useState(still ? story.length : 0);
   const [choice, setChoice] = useState<Partial<Record<Piece | "size", boolean>>>({});
   const [pointed, setPointed] = useState<Piece | "size">();

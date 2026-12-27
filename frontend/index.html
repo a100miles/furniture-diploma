@@ -6,6 +6,15 @@
     <meta name="theme-color" content="#f6f3e8" />
     <link rel="icon" href="data:," />
     <title>aula</title>
+    <script>
+      // Before the first paint, so that a dark page never flashes white. The rest is in app/ui/theme.ts.
+      try {
+        if (localStorage.getItem("aula.theme") === "dark") {
+          document.documentElement.dataset.theme = "dark";
+          document.querySelector("meta[name=theme-color]").content = "#14232f";
+        }
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

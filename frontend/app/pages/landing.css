@@ -55,6 +55,8 @@
 /* The place of the picture. The scenery carries its sky and grass out over the page: a sheet around
    the picture whose margins match LEFT, RIGHT, ABOVE and BELOW in scripts/extend-picture.py. */
 .scene {
+  --paper: #f6f3e8;
+  isolation: isolate;
   position: absolute;
   width: min(65vw, 147svh);
   aspect-ratio: 16 / 9;
@@ -89,6 +91,19 @@
   mask-image: linear-gradient(90deg, transparent, black 6%, black 94%, transparent),
     linear-gradient(transparent, black 6%, black 94%, transparent);
   mask-composite: intersect;
+}
+/* At night the same painting is lit by the moon and by its own windows. Everything on the sheet, its paper too,
+   is multiplied by the light that falls on it. #152534 times the paper above is --paper of the dark theme. */
+.nightfall { display: none; }
+:root[data-theme=dark] .nightfall {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  /* A hair larger than the sheet, or its last row of pixels would stay daylight. */
+  inset: calc(-240% - 1px) calc(-80% - 1px) calc(-100% - 1px);
+  background: url("../assets/night.svg") center / 100% 100% no-repeat #152534;
+  mix-blend-mode: multiply;
+  pointer-events: none;
 }
 @keyframes slide { from { translate: 0 12px; } }
 @keyframes arrive {

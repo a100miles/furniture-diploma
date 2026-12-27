@@ -13,8 +13,8 @@
   max-height: 88dvh;
   margin: auto;
   border-radius: 22px;
-  background: rgb(249 252 254 / .96);
-  box-shadow: 0 24px 80px #12374f29;
+  background: color-mix(in srgb, var(--panel) 96%, transparent);
+  box-shadow: var(--lift);
   backdrop-filter: blur(16px);
 }
 .planner dialog.project-library:has(form) { width: min(440px, 94vw); }
@@ -23,7 +23,7 @@
 .library-actions { justify-content: space-between; flex-wrap: wrap; }
 .library-actions .primary { font-size: .875rem; }
 .file-list { display: grid; gap: 10px; margin-top: 20px; }
-.file-list article { background: white; border-radius: 14px; padding: 10px; box-shadow: var(--shadow); }
+.file-list article { background: var(--raised); border-radius: 14px; padding: 10px; box-shadow: var(--shadow); }
 .file-list article[aria-current=true] { background: var(--wash); }
 .open-project { min-width: 0; flex: 1; text-align: left; gap: 16px; }
 .plan-thumbnail { width: 90px; height: 76px; padding: 12px; background: var(--ivory); color: var(--accent); border-radius: 10px; }
@@ -34,7 +34,7 @@
 .file-actions { gap: 2px; }
 .file-actions button:last-child:hover { color: var(--warning); }
 .project-content form .file-actions { margin-top: 24px; gap: 12px; justify-content: space-between; }
-.project-content form .primary[data-danger=true] { background: var(--warning); color: white; }
+.project-content form .primary[data-danger=true] { background: var(--danger); }
 .project-content form p { overflow-wrap: anywhere; }
 .project-content label { font-size: .875rem; }
 .project-content input {
@@ -44,7 +44,7 @@
   height: 48px;
   font-size: 1rem;
   border-radius: 10px;
-  background: white;
+  background: var(--raised);
   padding: 0 12px;
   border: 1px solid var(--line);
 }

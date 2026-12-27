@@ -37,6 +37,8 @@ Open **My projects** from the landing page or click the project name in the plan
 
 Projects live in this browser at the current origin. Switching browsers, devices, hostnames or ports opens a separate project list. Clearing site data removes local saves. If browser storage fills up, a warning appears in the scene. If another tab has changed the same project, use **Save a copy** to retain both versions.
 
+**Dark theme.** The moon or sun in the navigation bar changes every page. The choice stays in this browser (`aula.theme`), and the first visit is light. In the 3D view a second button shows the room at night or by day, whatever the theme ([how the light works](../docs/room-view.md#light)).
+
 ## Integration boundaries
 
 | Area | Current implementation and next step |
@@ -53,6 +55,8 @@ Projects live in this browser at the current origin. Switching browsers, devices
 The owner-supplied `public/house.jpeg` is unchanged. Its SHA-256 is `24ea1d6f62a788f70565bbde2dcb3d038d7b288573256ec1f7eab197f35acde9`. `public/hero_video.mp4`, also supplied by the owner, animates that picture on the main page. `app/ui/LivingPicture.tsx` plays it muted and dissolves the end into the start; the still picture shows while it loads and for visitors who prefer reduced motion. `app/assets/scenery.webp` carries the picture's sky and grass out over the whole page; `scripts/extend-picture.py` makes it from pieces of the picture itself.
 
 The second part of the main page (`app/pages/Possibilities.tsx`) is a sentence that furnishes a room, by scrolling or by clicking its words. `app/ui/roomScene.ts` draws the room with WebGL 2. The empty room and each piece of furniture with its shadow are separate pictures in `app/assets/room/`, cut by hand from two owner-supplied AI-generated pictures of one room. Without WebGL 2 the pictures appear without the pencil and paint steps. The names, sizes and prices in `items` are real Mebel.kz listings from the snapshot of 23 October 2026. `app/assets/wash-*.webp` are the brush strokes behind the words.
+
+Colours are variables in `app/base.css`, with a second set for the dark theme: use them instead of fixed colours in new styles. The pictures have no dark copies. On the main page the day painting is multiplied by the light of the moon and of its own windows (`app/assets/night.svg`, drawn by `scripts/paint-night.py`). The shader of the example room does the same, and its paper lamp comes on with the last sentence. The loading picture becomes a chalk drawing with a CSS filter.
 
 The About page (`app/pages/About.tsx`, at `/about`) shows the team as a floor plan (`app/pages/TeamPlan.tsx`). Its numbers come from the [AI service guide](../docs/ai-service.md) and the [interview findings](../docs/relevance-evidence.md). Change them here when those documents change.
 

@@ -10,7 +10,7 @@
   max-height: 94dvh;
   border-radius: 12px;
   padding: 18px 24px 22px;
-  box-shadow: 0 12px 45px #36372c26;
+  box-shadow: var(--lift);
 }
 .estimate { font-variant-numeric: tabular-nums; }
 .estimate .panel-title { margin-bottom: 12px; }

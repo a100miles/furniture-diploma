@@ -25,8 +25,28 @@
   --line: #d3e1e9;
   --warning: #a52c27;
   --panel: #fcfdfd;
+  --raised: #fff;
   --glass: rgb(255 255 255 / .82);
   --shadow: 0 3px 14px #214c6610, 0 1px 3px #214c660b;
+  --lift: 0 12px 38px #1b465825;
+  --hairline: #142b3b1f;
+  --veil: #173c5645;
+  /* Buttons that act: their colour, under the pointer, pressed, and the words on them. */
+  --action: #255f83;
+  --action-hover: #184e72;
+  --action-press: #113b59;
+  --danger: #a52c27;
+  --on-action: #fffef9;
+  --off: #849aa8;
+  /* The studio: around the room, and the paper, walls and handles of its plan. */
+  --desk: #e5f1f8;
+  --sheet: #fffefb;
+  --photo: var(--ivory);
+  --build: #364e60;
+  --grip: #15608c;
+  --scroll: #b7cbd7;
+  /* How brightly glass catches the light. */
+  --gloss: 1;
   --sans: "Poppins", "Google Sans Variable", "Inter Variable", sans-serif;
   --serif: "Instrument Serif", "Cormorant Garamond", Georgia, serif;
   font: 400 100%/1.5 var(--sans);
@@ -37,11 +57,50 @@
   -webkit-font-smoothing: antialiased;
   accent-color: var(--accent);
   caret-color: var(--accent);
-  scrollbar-color: #b7cbd7 transparent;
+  scrollbar-color: var(--scroll) transparent;
   scrollbar-width: thin;
+}
+/* Night: paper and ink change places. The paper is the day's paper in moonlight, see .nightfall in landing.css.
+   Around a room shown at night the studio is dark with a light page too. */
+:root[data-theme=dark], .desk main:has(> .workspace[data-night=true]) {
+  color-scheme: dark;
+  color: var(--ink);
+  --paper: #14232f;
+  --ivory: #1f3442;
+  --ink: #f3efe4;
+  --text: #cbd7dd;
+  --muted: #94aab7;
+  --accent: #93c7e4;
+  --accent-soft: #3a6b87;
+  --wash: #27465a;
+  --sky: #35617c;
+  --wood: #a88d6f;
+  --line: #2e4757;
+  --warning: #f2a196;
+  --panel: #192b38;
+  --raised: #213847;
+  --glass: rgb(27 45 58 / .84);
+  --shadow: 0 3px 14px #00000047, 0 0 0 1px #ffffff0d;
+  --lift: 0 12px 38px #0000006b, 0 0 0 1px #ffffff0f;
+  --hairline: #ffffff24;
+  --veil: #050c1299;
+  --action: #2f7099;
+  --action-hover: #3a80ab;
+  --action-press: #275f83;
+  --danger: #b0443c;
+  --off: #5a7383;
+  --desk: #0f1c26;
+  --painted: #0f1c26;
+  --photo: #f3f2f0;
+  --sheet: #1b2f3d;
+  --build: #a9c0cd;
+  --grip: #7fc0e6;
+  --scroll: #3c5a6c;
+  --gloss: .2;
 }
 
 @media (prefers-reduced-motion: no-preference) { :root:has(.landing) { scroll-behavior: smooth; } }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 420ms; }
 * { box-sizing: border-box; }
 body, h1, h2, h3, p { margin: 0; }
 button, input, select, textarea { font: inherit; letter-spacing: inherit; font-feature-settings: inherit; color: inherit; }
@@ -77,15 +136,15 @@ a:not(.primary) > .ink-icon { display: inline-block; vertical-align: -.1em; }
   transition: background-color 180ms, color 180ms;
 }
 .primary {
-  background-color: var(--accent);
-  color: #fffef9;
+  background-color: var(--action);
+  color: var(--on-action);
   font-weight: 500;
   min-height: 42px;
   padding: 0 20px;
   gap: 10px;
 }
-.primary:not([data-danger=true]):not(:disabled):hover { background-color: #184e72; }
-.primary:not([data-danger=true]):not(:disabled):active { background-color: #113b59; }
+.primary:not([data-danger=true]):not(:disabled):hover { background-color: var(--action-hover); }
+.primary:not([data-danger=true]):not(:disabled):active { background-color: var(--action-press); }
 .icon-button { width: 38px; height: 38px; flex: none; }
 
 @media (prefers-reduced-motion: reduce) {

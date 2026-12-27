@@ -40,14 +40,32 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D image, clouds; uniform vec4 box, view;
-uniform vec2 start; uniform float reach, paint, pencil, glow, edge; uniform bool room;
+uniform vec2 start; uniform float reach, paint, pencil, glow, edge, lamp; uniform bool room, night;
 in vec2 uv, at; out vec4 colour;
 float light(vec3 c) { return dot(c, vec3(.3, .59, .11)); }
 /** One thin glaze of colour: a crisp, darker rim on one side, fading out on the other. */
 float glaze(float depth) { return smoothstep(0., .014, depth) * (.3 + .7 * exp(-depth * 13.)); }
+/** 1 behind the glass of a window: its left and right side, its upper corners, its lower corners. */
+float pane(vec2 sides, vec2 top, vec2 low) {
+  float t = (at.x - sides.x) / (sides.y - sides.x);
+  return step(0., t) * step(t, 1.) * smoothstep(-2., 2., at.y - mix(top.x, top.y, t)) * smoothstep(-2., 2., mix(low.x, low.y, t) - at.y);
+}
+/** The same room after dark: the moon looks in through the windows, and the paper lamp lights the rest once it hangs. */
+vec3 evening(vec3 c) {
+  float far = distance(at, vec2(1915., 543.)), near = distance(at * vec2(1., 1.25), vec2(2620., 1180.));
+  vec3 moon = vec3(.15, .205, .28) + vec3(.19, .26, .34) * exp(-near * near / 7.4e5);
+  vec3 warm = lamp * (vec3(1.02, .75, .46) / (1. + far * far / 4.4e5) + vec3(.13, .085, .045));
+  vec3 shine = moon + warm;
+  if (room) shine = mix(shine, vec3(.07, .115, .18), max(pane(vec2(2408., 2666.), vec2(519., 508.), vec2(1042., 1047.)),
+    max(pane(vec2(2757., 2931.), vec2(488., 340.), vec2(1060., 1143.)), pane(vec2(2973., 3034.), vec2(325., 282.), vec2(1148., 1172.)))));
+  else shine = mix(shine, vec3(1.34, 1.13, .82), lamp * smoothstep(110., 98., far));
+  // Little light, little colour.
+  return mix(c, vec3(light(c)), .4 * (1. - min(warm.r * 1.6, 1.))) * shine;
+}
 void main() {
   vec3 big = texture(clouds, at / 1310.).rgb, small = texture(clouds, at / 370. + .37).rgb;
   colour = texture(image, uv, -.4);
+  float line = 0.;
   if (paint < 1.) {
     vec3 grain = texture(clouds, at / 143. + .71).rgb;
 
@@ -69,15 +87,15 @@ void main() {
     float age = (paint - front * .4) / .6, cover = smoothstep(0., .05, age), dry = smoothstep(.3, 1., age);
     tint *= 1. - (room ? .2 : .42) * exp(-max(age, 0.) * 11.);
 
-    float line = 0.;
     if (!room) {
       vec4 fine = textureLod(image, uv + (grain.rg - .5) * 2.4 / box.zw, .8), soft = textureLod(image, uv, 3.);
       line = smoothstep(.012, .07, light(soft.rgb) - light(fine.rgb)) * smoothstep(.75, 1., fine.a) + smoothstep(.16, .42, abs(fine.a - soft.a));
       line = min(line, 1.) * smoothstep(0., .1, pencil * 1.3 - uv.x * .75 - uv.y * .25 - (big.b - .5) * .4) * (.5 + .5 * grain.r) * (1. - dry * cover);
     }
     colour = mix(vec4(clamp(tint, 0., 1.) * body, body) * (room ? 1. : .95), colour, dry) * cover;
-    colour = mix(colour, vec4(.09, .15, .2, 1.), line * .85);
   }
+  if (night) colour.rgb = evening(colour.rgb);
+  colour = mix(colour, night ? vec4(.8, .82, .8, 1.) : vec4(.09, .15, .2, 1.), line * .85);
   colour.rgb *= 1. + glow * .07;
 
   // Where the picture stands on the page, its upper edge is a brush edge.
@@ -100,7 +118,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
   let gl: WebGL2RenderingContext | null = null, flat: CanvasRenderingContext2D | null = null;
   const layers = new Map<Piece | "room", Layer>();
   const view: View = { x: WALL, y: 0, scale: 1, width: 0, height: 0, close: false, dry: 0 };
-  let gone = false, frame = 0, last = 0, focus = ROOM.width, dried = +still, onPaper = false;
+  let gone = false, frame = 0, last = 0, focus = ROOM.width, dried = +still, onPaper = false, night = false;
   const uniforms: Record<string, WebGLUniformLocation | null> = {};
 
   async function prepare(gl: WebGL2RenderingContext) {
@@ -122,7 +140,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
     const corner = gl.getAttribLocation(program, "corner");
     gl.enableVertexAttribArray(corner);
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ["image", "clouds", "box", "view", "start", "reach", "paint", "pencil", "glow", "edge", "room"])
+    for (const name of ["image", "clouds", "box", "view", "start", "reach", "paint", "pencil", "glow", "edge", "room", "night", "lamp"])
       uniforms[name] = gl.getUniformLocation(program, name);
     gl.uniform1i(uniforms.clouds, 1);
     gl.activeTexture(gl.TEXTURE1);
@@ -183,6 +201,11 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
         flat.globalAlpha = name === "room" ? Math.min(1, view.dry * 2) : layer.state.paint;
         flat.drawImage(layer.image, layer.box[0], layer.box[1], layer.box[2], layer.box[3]);
       }
+      if (night) {
+        Object.assign(flat, { globalAlpha: 1, globalCompositeOperation: "multiply", fillStyle: "#4e5058" });
+        flat.fillRect(0, 0, ROOM.width, ROOM.height);
+        flat.globalCompositeOperation = "source-over";
+      }
       return;
     }
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -190,6 +213,10 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform4f(uniforms.view, see[0], see[1], see[2], see[3]);
     gl.uniform1f(uniforms.edge, onPaper ? 68 / view.scale : 0);
+    gl.uniform1i(uniforms.night, +night);
+    // The lamp belongs to the last things that come into the room, and is switched on when they have dried.
+    const on = Math.min(1, Math.max(0, ((layers.get("home")?.state.paint ?? 0) - .5) / .4));
+    gl.uniform1f(uniforms.lamp, on * on * (3 - 2 * on));
     for (const [name, layer] of order) {
       if (!layer?.texture || name !== "room" && !layer.state.paint && !layer.state.pencil) continue;
       const [x, y, width, height] = layer.box, room = name === "room";
@@ -261,6 +288,8 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
       moved(view);
       if (layers.size) draw();
     },
+    /** After dark the same room is lit by the moon and by its lamp. */
+    night(on: boolean) { if (on !== night) { night = on; if (layers.size) draw(); } },
     /** 0: bare paper, half way: a watercolour of the empty room, 1: the photograph. */
     dry(value: number) { if (!still && value !== dried) { dried = value; wake(); } },
     show(piece: Piece, on: boolean) { set(piece, { paint: +on, ...(on ? {} : { pencil: 0 }) }); },
