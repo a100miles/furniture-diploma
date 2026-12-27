@@ -190,7 +190,7 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
       </div>
       <div className="telling" onFocus={reach}>
         <h2 id="possibilities-heading">{t("Say what you need, and see it in your room")}</h2>
-        <p className="story">{sentences(story).map(words => <span className="sentence" key={words[0].at}>{words.map(({ text, after, key, at }, i) => {
+        <p className="story framed">{sentences(story).map(words => <span className="sentence" key={words[0].at}>{words.map(({ text, after, key, at }, i) => {
           const lit = at < told || Boolean(key && isOn(key));
           // A short word stays on the line of the word it belongs to.
           return [i > 0 && (words[i - 1].text.length < 3 ? "\u00a0" : " "), <span key={at} data-lit={lit}>{key
@@ -199,7 +199,7 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
               onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setPointed(key); }} onBlur={() => setPointed(undefined)}>{text}</button>
             : text}{after}</span>];
         })} </span>)}</p>
-        <p className="sum" data-shown={bought.length > 0}>
+        <p className="sum framed" data-shown={bought.length > 0}>
           <b>{kzt(total)}</b>{" "}
           <span>{tn(bought.length, "{n} piece like this at Mebel.kz, price of 23 October 2026", "{n} pieces like these at Mebel.kz, prices of 23 October 2026")}</span>
         </p>

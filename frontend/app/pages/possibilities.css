@@ -75,18 +75,21 @@
 @keyframes flag { from { opacity: 0; transform: translateY(6px); } }
 @keyframes flag-visit { 0%, 16% { opacity: 0; transform: translateY(8px); } 25%, 90% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
-/* Everything to read hangs on the bare wall beside the sofa, in one column. */
+/* Everything to read hangs on the bare wall beside the sofa, in one column of paper frames. */
 .telling {
   --column: calc((1440 - var(--vx)) * var(--vs) * 1px - var(--gutter));
   --wall: calc((985 - var(--vy)) * var(--vs) * 1px);
   /* The size of the sentence. The rest follows it, so that nothing gets lost on a large screen. */
-  --u: min(var(--vs) * 92px, var(--column) / 11.5, var(--wall) * var(--row, .1));
+  --u: min(var(--vs) * 90px, var(--column) / 13.6, var(--wall) * var(--row, .096));
   --small: clamp(.8125rem, var(--u) * .3, 1.25rem);
+  /* From the edge of a frame to its words. The words keep to the margin of the page, the frames reach past it. */
+  --rim: calc(var(--u) * .64);
+  --mat: calc(var(--rim) * .5);
   position: absolute;
   z-index: 1;
-  left: var(--gutter);
-  top: calc(var(--wall) * .12);
-  width: var(--column);
+  left: calc(var(--gutter) - var(--rim));
+  top: calc(var(--wall) * .055);
+  width: calc(var(--column) + var(--rim));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -95,10 +98,32 @@
 }
 /* In Russian the same words take a line more. */
 .telling:lang(ru) { --row: .087; }
+/* A mat of handmade paper around an ivory sheet, ruled in pencil. The light comes from the windows on the right.
+   --deckle, the ragged edge, was made by scripts/paint-edge.py. */
+.framed { position: relative; isolation: isolate; padding: var(--rim); box-shadow: -1px 2px 2px #142b3b33, -6px 10px 20px -6px #142b3b59; }
+.framed::before, .framed::after { content: ""; position: absolute; z-index: -1; }
+.framed::before {
+  --deckle: polygon(1.2px 1.8px, 3% 0.7px, 6% 1.5px, 9% 1px, 12% 0.1px, 15% 0.2px, 18% 0.3px, 21% 1.1px, 24% 2.7px, 26% 3px, 29% 1.9px, 32% 2px, 35% 2.2px, 38% 2.6px, 41% 2px, 44% 1.3px, 47% 1px, 50% 2.2px, 53% 2.3px, 56% 2.1px, 59% 1.6px, 62% 2.3px, 65% 2px, 68% 3px, 71% 3px, 74% 3px, 76% 2.6px, 79% 1.4px, 82% 1.2px, 85% 1.7px, 88% 1.5px, 91% 1.8px, 94% 2.1px, 97% 1.6px, calc(100% - 1.6px) 1.1px, calc(100% - 1.3px) 9%, calc(100% - 1.2px) 18%, calc(100% - 1.3px) 27%, calc(100% - 1.8px) 36%, calc(100% - 2.7px) 45%, calc(100% - 3px) 55%, calc(100% - 3px) 64%, calc(100% - 3px) 73%, calc(100% - 2px) 82%, calc(100% - 2.3px) 91%, calc(100% - 0.9px) calc(100% - 1.7px), 97% calc(100% - 2.1px), 94% calc(100% - 1.8px), 91% calc(100% - 1.9px), 88% calc(100% - 1.7px), 85% calc(100% - 2px), 82% calc(100% - 2.7px), 79% calc(100% - 2.3px), 76% calc(100% - 1.3px), 74% calc(100% - 0.8px), 71% calc(100% - 1.3px), 68% calc(100% - 1.7px), 65% calc(100% - 1.9px), 62% calc(100% - 1.6px), 59% calc(100% - 1.1px), 56% calc(100% - 1.2px), 53% calc(100% - 1px), 50% calc(100% - 0.6px), 47% calc(100% - 0.4px), 44% 100%, 41% 100%, 38% 100%, 35% 100%, 32% 100%, 29% 100%, 26% calc(100% - 1.3px), 24% calc(100% - 0.6px), 21% calc(100% - 0.5px), 18% calc(100% - 0.8px), 15% calc(100% - 1.3px), 12% calc(100% - 1.8px), 9% calc(100% - 0.4px), 6% calc(100% - 0.1px), 3% 100%, 1.7px calc(100% - 1.2px), 1.7px 91%, 0.8px 82%, 1.4px 73%, 2.6px 64%, 2.5px 55%, 1.8px 45%, 2.1px 36%, 1.5px 27%, 1.6px 18%, 2.9px 9%);
+  inset: -3px;
+  border: calc(var(--mat) + 3px) solid var(--sheet);
+  background: var(--paper);
+  clip-path: var(--deckle);
+}
+.framed::after {
+  --rule: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3.4Q90 2.2 190 3T400 2.8' fill='none' stroke='%23000' stroke-width='1.25'/%3E%3C/svg%3E");
+  --post: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 400' preserveAspectRatio='none'%3E%3Cpath d='M2.8 0Q3.8 110 3 210T3.2 400' fill='none' stroke='%23000' stroke-width='1.25'/%3E%3C/svg%3E");
+  --in: calc(var(--mat) - 6px);
+  inset: 1px;
+  background: var(--ink);
+  opacity: .5;
+  mask: url("../assets/grain.webp") 0 0 / 170px, var(--rule) 0 var(--in) / 100% 6px no-repeat, var(--rule) 0 calc(100% - var(--in)) / 100% 6px no-repeat,
+    var(--post) var(--in) 0 / 6px 100% no-repeat, var(--post) calc(100% - var(--in)) 0 / 6px 100% no-repeat;
+  mask-composite: intersect, add, add, add;
+}
 .telling h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .telling > * { flex: none; }
 .story {
-  isolation: isolate;
+  max-width: calc(13.1em + 2 * var(--rim));
   font-family: var(--serif);
   font-size: var(--u);
   line-height: 1.2;
@@ -150,14 +175,14 @@
 .story button[data-piece=chair] { --paint: #d07c3f; }
 .story button[data-piece=home] { --paint: #8dae78; --stroke: url("../assets/wash-3.webp"); }
 
-.sum { display: flex; align-items: center; gap: calc(var(--small) * 1.15); margin-top: calc(var(--u) * .56); font-size: var(--small); line-height: 1.42; color: var(--text); opacity: 0; transition: opacity 400ms; }
+.sum { display: flex; align-items: center; gap: calc(var(--small) * 1.15); margin-top: calc(var(--u) * .34); padding-block: calc(var(--rim) * .72); font-size: var(--small); line-height: 1.42; color: var(--text); opacity: 0; transition: opacity 400ms; }
 .sum[data-shown=true] { opacity: 1; }
 .sum span { max-width: 17em; text-wrap: balance; }
 .sum b { flex: none; font: 400 calc(var(--u) * 1.16)/1.12 var(--serif); letter-spacing: -.015em; color: var(--ink); }
 
 /* The button grows like a drop: inside anything that fades, a browser cannot blur the page behind glass. */
 .telling .own-room {
-  margin-top: calc(var(--u) * .62);
+  margin: calc(var(--u) * .5) 0 0 var(--rim);
   gap: 18px;
   min-height: max(52px, var(--u) * 1.15);
   padding-inline: calc(var(--small) * 1.9);
@@ -178,20 +203,23 @@
   .possibilities { --shore: 28svh; }
   .room { top: auto; height: 63svh; }
   .telling {
-    --u: clamp(1.2rem, min(6.6vw, 3.7svh), 3.4rem);
-    --small: clamp(.75rem, 3.3vw, 1rem);
-    inset: 0 clamp(20px, 5.4vw, 60px) auto;
+    --u: clamp(1.1rem, min(6vw, 3.2svh), 3.2rem);
+    --small: clamp(.75rem, var(--u) * .55, 1rem);
+    --rim: calc(var(--u) * .8);
+    inset: 0 clamp(14px, 4vw, 48px) auto;
     width: auto;
     height: 37svh;
     justify-content: center;
   }
+  .framed { width: 100%; max-width: max(13.1 * var(--u) + 2 * var(--rim), 25rem); }
 }
 @media (max-aspect-ratio: 142/100), (max-height: 480px) {
   .telling .own-room { position: absolute; left: 50%; top: calc(100svh - 92px); margin: 0; translate: -50% 0; transform-origin: 50%; min-height: 54px; }
 }
 @media (max-height: 480px) and (min-aspect-ratio: 142/100) {
   .telling { top: 14px; --small: min(.875rem, var(--column) / 27); }
+  .story { max-width: none; }
   .sum { margin-top: 10px; }
-  .telling .own-room { left: calc(50vw - var(--gutter)); top: calc(100svh - 74px); min-height: 44px; }
+  .telling .own-room { left: calc(50vw - var(--gutter) + var(--rim)); top: calc(100svh - 74px); min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .possibilities { height: 100svh; } .room-stage { position: relative; } }
