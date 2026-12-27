@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Decor } from "../../services/decor";
 import type { PlannerRoom } from "../../services/openings";
 import { lampsIn, LAMP_LIMIT, spaces } from "./lamps";
+import { ShaderChunk } from "three";
+import "./lighting";
 
 const room: PlannerRoom = { width: 6, length: 4, height: 2.7, doors: [], windows: [] };
 const decor = (part: Partial<Decor>): Decor => ({ id: "a", kind: "floor_lamp", model: "B07DBJJ5Q9", size: [.4, 1.5, .4], x: 1, z: 1, rotation: 0, ...part });
@@ -50,4 +52,11 @@ describe("lamps after dark", () => {
     expect(lamps[0].y).toBeCloseTo(2.48);
     expect(lamps[1].x).toBeCloseTo(1);
   });
+});
+
+it("still finds the parts of the library's shaders that it replaces with loops", () => {
+  // If this fails after an update of three.js, rooms still look right but take longer to open.
+  expect(ShaderChunk.shadowmap_pars_fragment).toContain("i < 12");
+  expect(ShaderChunk.shadowmap_pars_fragment).toContain("i < 9");
+  expect(ShaderChunk.lights_fragment_begin).toContain("if (!directLight.visible) continue;");
 });

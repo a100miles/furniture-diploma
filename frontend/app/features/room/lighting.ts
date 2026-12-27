@@ -17,7 +17,29 @@ ShaderChunk.shadowmap_pars_fragment = ShaderChunk.shadowmap_pars_fragment.replac
       shadow += step(shadowCoord.z, unpackRGBAToDepth(textureLod(shadowMap, at, 0.)));
     }
     shadow /= 12.;
-  #elif defined( SHADOWMAP_TYPE_PCF_SOFT )`);
+  #elif defined( SHADOWMAP_TYPE_PCF_SOFT )`)
+  .replace(/vec2 offset = vec2\( - 1, 1 \) \* shadowRadius \* texelSize\.y;[\s\S]+?\( 1\.0 \/ 9\.0 \);/, `
+    shadow = 0.;
+    for (int i = 0; i < 9; i++) {
+      vec3 to = i == 8 ? vec3(0.) : vec3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1) * shadowRadius * texelSize.y;
+      shadow += step(dp, unpackRGBAToDepth(textureLod(shadowMap, cubeToUV(bd3D + to, texelSize.y), 0.)));
+    }
+    shadow /= 9.;`);
+// The same for lamps: one loop over all of them, which also skips those that are off. Only the first casts shadows.
+ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace(
+  /#pragma unroll_loop_start\s+for \( int i = 0; i < NUM_POINT_LIGHTS;[\s\S]+?#pragma unroll_loop_end/, `
+  for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+    getPointLightInfo(pointLights[i], geometryPosition, directLight);
+    if (!directLight.visible) continue;
+    #if defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0
+      if (i == 0 && receiveShadow) {
+        pointLightShadow = pointLightShadows[0];
+        directLight.color *= getPointShadow(pointShadowMap[0], pointLightShadow.shadowMapSize, pointLightShadow.shadowIntensity, pointLightShadow.shadowBias,
+          pointLightShadow.shadowRadius, vPointShadowCoord[0], pointLightShadow.shadowCameraNear, pointLightShadow.shadowCameraFar);
+      }
+    #endif
+    RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+  }`);
 
 /** Light by day and after dark: the sun or the moon, the sky, and what walls and floor throw back. */
 const DAY = { sun: "#ffedd2", bright: 4.6, sky: "#fdfaf5", above: "#fffdf8", below: "#d8c9b8" };
