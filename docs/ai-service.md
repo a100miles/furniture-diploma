@@ -9,9 +9,10 @@ This document covers the Python AI service in [`ai/`](../ai) and its connection 
 | Area | Status | Notes |
 |------|--------|-------|
 | Qwen intent extraction (EN, RU) | ✅ Implemented, live-tested | Structured JSON through llama.cpp's JSON-schema mode |
-| Kazakh requests | 🧪 Experimental | Detected and answered with Kazakh templates. Not systematically tested |
+| Kazakh requests | 🧪 Experimental | Detected and answered with Kazakh templates. 92% of 60 composed test requests are read fully right (§11). No native speaker has checked the wording |
 | Multilingual retrieval (E5) | ✅ Implemented, live-tested | `intfloat/multilingual-e5-small`, ONNX Runtime, CPU |
 | Persistent vector index | ✅ Implemented | SQLite, exact cosine search, behind an interface for pgvector |
+| Reading the words of a request | ✅ Implemented, live-tested | Rules give each piece its own colour, material and style, and understand "not white" (§4) |
 | Catalogue grounding and ranking | ✅ Implemented, live-tested | Only indexed products are returned, unchanged |
 | Deterministic fit, budget and layout checks | ✅ Implemented | Go core, `core/internal/arrange` (§7) |
 | Grounded explanations | ✅ Implemented | Qwen selects verified facts. Code writes the text |
@@ -100,6 +101,9 @@ Qwen **may** extract requirements from text and choose which verified facts to s
 Qwen **may not** create products, prices, dimensions, links, availability or placements. The code enforces this:
 
 - Extraction returns the `Extracted` schema only. Unknown fields or categories fail validation.
+- The model decides which pieces are wanted. The words decide what they look like. [`ai/wording.py`](../ai/wording.py) finds the names of furniture, colours, materials and styles by their place in the sentence, in English, Russian and Kazakh, and gives each piece the look written next to it. A detail the model forgot is restored, and one it made up is dropped.
+- "Not white" is something to avoid (`intent.avoid`), not a wish for white. Such products are left out when their listing shows it.
+- Furniture aula does not have, such as a dining table or a rug, never turns into a similar piece. The planner is told that it is not in the catalogue. For a plain "table" the service asks which one.
 - The language comes from the script of the request (`lexicon.detect_language`). The earlier build let Qwen classify the language and labelled a Russian request as Kazakh.
 - Dimensions and budgets are kept only if the request contains digits, and dimensions only within 1–50 m. An amount written in the request, such as `300,000 tenge` or `550 000 тенге`, is parsed by a regular expression and takes precedence over the model's number.
 - Explanations are reason **codes** (`space`, `budget`, `category`, `color`, `material`, `style`). Codes that an offer's facts do not support are dropped. The visible text comes from fixed templates filled with catalogue values.
@@ -133,10 +137,11 @@ Each import replaces one source in a single transaction. A failed or empty impor
 
 ### Catalogue ranking
 
-1. Hard filters: the configured source, the requested category, not listed as unavailable, price within the remaining budget, and a footprint and height that fit the empty room in some orientation.
+1. Hard filters: the configured source, the requested category, not listed as unavailable, price within the remaining budget, a footprint and height that fit the empty room in some orientation, and nothing the shopper ruled out.
 2. Similarity: cosine similarity between the E5 vector of the request and the product text. English requests are expanded with Russian category and attribute words, such as `sofa beige диван бежевый`, because listings are in Russian.
 3. Preferences: +0.2 for each colour, material or style that the catalogue confirms. The listing's own field counts first. A word in the listing title counts when the field is empty, and the reason says so ("Material · velour (from the listing title)").
-4. Unknown attributes are never treated as matches. Mebel.kz lists no styles, so a requested style appears as "Not confirmed by the listing: style". Such a product is not excluded. Excluding it would have emptied every styled search.
+4. Style estimate: Mebel.kz lists no styles. A colour or material in the title that suggests the requested style adds +0.1. The words are those of the planner's style filter (`STYLE_HINTS`; a test compares the two tables), and the reason calls it an estimate: "Its colour or material suits the loft style. The listing does not name a style."
+5. Unknown attributes are never treated as matches. Without any hint, a requested style appears as "Not confirmed by the listing: style". Such a product is not excluded. Excluding it would have emptied most styled searches.
 
 [`ai/lexicon.py`](../ai/lexicon.py) maps English, Russian and Kazakh words to canonical keys, so `beige`, `бежевый`, `бежевого` and the catalogue's `Бежевый` compare equal. A stem matches only with an ordinary ending. For example, `сер*` matches `серый` but not the model name `Серена`, and `мех*` matches `меховой` but not `механизм`.
 

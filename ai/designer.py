@@ -97,12 +97,12 @@ def purpose(request: Request, intent: Intent) -> str | None:
     return None
 
 
-def tastes(request: Request, index: Index, remaining: int, limit: int) -> dict[str, Candidate]:
+def tastes(request: Request, index: Index, remaining: int, limit: int, avoid: list[str] = []) -> dict[str, Candidate]:
     """Every eligible product with its similarity to the request, by product id."""
     found = {}
     for category in Category.__args__:
         need = Need(category=category, quantity=1, colors=[], materials=[], style=None)
-        found.update((c.product.id, c) for c in rank(index, STORE, request, need, remaining, limit))
+        found.update((c.product.id, c) for c in rank(index, STORE, request, need, remaining, limit, avoid))
     return found
 
 
@@ -119,12 +119,12 @@ def scale(candidates: dict[str, Candidate]) -> dict[str, float]:
     return out
 
 
-def furnish(request: Request, room: str, index: Index, designer: Designer, remaining: int, limit: int):
+def furnish(request: Request, room: str, index: Index, designer: Designer, remaining: int, limit: int, avoid: list[str] = []):
     """The best design as (need, candidate, placement) rows; empty when nothing fits.
 
     A bedroom is planned for two first. One person's room can also be a small one.
     """
-    candidates = tastes(request, index, remaining, limit)
+    candidates = tastes(request, index, remaining, limit, avoid)
     if not candidates:
         return []
     said = words(request)

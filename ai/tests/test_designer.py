@@ -75,6 +75,19 @@ def test_a_named_room_is_furnished_as_a_checked_set(store, settings):
     assert all(0 <= v <= 1 for v in body["taste"].values())
 
 
+@pytest.mark.parametrize("query", ["a cosy living room with a rug", "гостиная с ковром до 800 000 тенге"])
+def test_a_rug_in_the_sentence_does_not_stop_the_design(store, settings, query):
+    res = run(store, settings, Scripted(GOOD), query, budget=1_000_000)
+    assert res.status == "validated_set" and res.question is None
+    assert any("not in the catalogue yet" in w for w in res.warnings)
+
+
+def test_a_whole_room_leaves_out_what_the_shopper_does_not_want(store, settings):
+    designer = Scripted(GOOD)
+    assert run(store, settings, designer, "a living room, nothing black").status == "validated_set"
+    assert set(designer.bodies[0]["taste"]) == {"mebel_kz:S1", "mebel_kz:T1"}  # the black sofa is not offered
+
+
 @pytest.mark.parametrize("bad", [
     [item(x=.2)],                          # outside the room
     [item(), item("T1", z=.6)],            # overlap

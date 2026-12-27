@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from ai import api
 from ai.config import Settings
+from ai.lexicon import COLORS, find
 from ai.provider import Qwen
 
 pytestmark = pytest.mark.live
@@ -84,3 +85,16 @@ def test_live_russian_request(client):
 def test_live_ambiguous_request_asks(client):
     data = client.post("/v1/recommendations", json={"query": "something nice", "room": ROOM, "budget": 600000}).json()
     assert data["status"] == "clarify" and data["question"]
+
+
+def test_live_a_colour_that_is_ruled_out(client):
+    data = client.post("/v1/recommendations", json={"query": "диван, только не белый и не бежевый, до 400 000 тенге",
+                                                    "room": ROOM, "budget": 600000}).json()
+    assert data["intent"]["avoid"] == ["white", "beige"] and data["results"]
+    assert all(find(COLORS, r["product"]["color"]) not in (["white"], ["beige"]) for r in data["results"])
+    grounded(data["results"])
+
+
+def test_live_furniture_outside_the_catalogue_is_not_replaced(client):
+    data = client.post("/v1/recommendations", json={"query": "Do you sell dining tables?", "room": ROOM, "budget": 600000}).json()
+    assert data["status"] == "clarify" and "not in the catalogue" in data["question"] and not data["results"]

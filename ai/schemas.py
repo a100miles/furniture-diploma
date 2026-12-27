@@ -170,6 +170,7 @@ class Extracted(Schema):
 
 class Intent(Extracted):
     language: Language
+    avoid: list[Short] = Field(default_factory=list, max_length=20)  # colours, materials and styles the shopper ruled out
 
 
 class Reference(Schema):
