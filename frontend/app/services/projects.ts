@@ -14,11 +14,16 @@ export interface Design {
   watercolor: boolean;
   detailed: boolean;
   light: { direction: number; elevation: number };
+  /** The room after dark. Without a choice it follows the theme of the page. */
+  night?: boolean;
+  /** The light on the ceiling at night; on unless it was switched off. */
+  ceiling?: boolean;
 }
 
 function validDesign(design: Design) {
   const { direction, elevation } = design?.light ?? {};
   return typeof design?.watercolor === "boolean" && typeof design.detailed === "boolean" &&
+    [design.night, design.ceiling].every(v => v === undefined || typeof v === "boolean") &&
     Number.isFinite(direction) && direction >= -55 && direction <= 55 &&
     Number.isFinite(elevation) && elevation >= 15 && elevation <= 80;
 }

@@ -44,6 +44,10 @@ A wall cannot stand in a door's swing, within 30 cm of a window or on another wa
 
 While the view moves, one frame is drawn with an estimate of the sky. When it rests for 0.11 s, [`pipeline.ts`](../frontend/app/features/room/pipeline.ts) draws 64 frames with a slightly different sun, sky direction and pixel position, and averages them. That gives soft shadows, shading in corners and clean edges, and then nothing is drawn until something changes. Watercolor is the same picture with another last step.
 
+**After dark.** The moon button shows the room at night. Without a choice the room follows the theme of the page, and the project remembers a choice. The moon shines through the same windows as the sun, dimmer and blue. The room gets a warm light in the middle of its ceiling, one for every part that interior walls close off. A pendant takes the place of that light, and **Ceiling light** in the view settings switches it off. Floor and table lamps shine from the bulb of their model ([`lamps.ts`](../frontend/app/features/room/lamps.ts)), and their shades glow around it. The five strongest lamps count.
+
+While the view moves, only the strongest lamp casts shadows. At rest the 64 frames visit the lamps in turn, each time at another point of the shade, so that every lamp gets a soft shadow for the price of one. Brightness is chosen by eye, not measured: a ceiling light has 4 candela plus 0.6 for every square metre.
+
 ## Materials
 
 Floors, veneer and plaster are CC0 textures from Poly Haven and ambientCG ([list](../frontend/public/textures/credits.txt)). Each floor covering knows the real size of its picture, so a board is as wide in the room as in the shop.

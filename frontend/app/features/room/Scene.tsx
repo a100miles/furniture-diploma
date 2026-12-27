@@ -15,6 +15,7 @@ import { projectedSize, type View, type WallMode } from "./camera";
 import { DecorPieces } from "./Decor";
 import { Furniture } from "./Furniture";
 import { loadIndex, type DecorIndex, type GenericIndex } from "./generic";
+import { lampsIn, type Lamp } from "./lamps";
 import { covering, estimate } from "./materials";
 import { Neighbours } from "./Neighbours";
 import { StageView, useStage } from "./Stage";
@@ -117,8 +118,12 @@ function Outline({ points, invalid }: { points: Point[]; invalid: boolean }) {
   </>;
 }
 
-function Light({ building, room, angles }: { building: Building; room: PlannerRoom; angles: LightAngles }) {
+function Light({ building, room, angles, night, lamps }: { building: Building; room: PlannerRoom; angles: LightAngles; night: boolean; lamps: Lamp[] }) {
   const { lighting, refresh } = useStage();
+  useLayoutEffect(() => {
+    lighting.dusk(night, lamps, room);
+    refresh();
+  }, [lighting, refresh, night, lamps, room]);
   useLayoutEffect(() => {
     lighting.aim(building, room, angles);
     refresh();
@@ -167,7 +172,9 @@ function useLaid(wanted: Floor) {
   return laid;
 }
 
-export default function Scene({ editor, trying, walls, frame, pick, grab, onOver, models = {}, decor, detailed, onFail = () => {}, onDrawn, watercolor, angles, view, mode, labels, isolate }: {
+export default function Scene({ editor, trying, walls, frame, pick, grab, onOver, models = {}, decor, detailed, onFail = () => {}, onDrawn, watercolor, angles, night, ceiling, page, view, mode, labels, isolate }: {
+  /** After dark, with or without the light on the ceiling; and the colour of the page around the room. */
+  night: boolean; ceiling: boolean; page: "light" | "dark";
   view: View; pick: (item: PlacedItem | Decor) => boolean; mode: WallMode; labels: boolean; isolate: boolean;
   walls: Walls; grab: (grip: Grip) => void; onOver: (on: boolean) => void;
   /** A floor that is only being looked at. */
@@ -193,14 +200,15 @@ export default function Scene({ editor, trying, walls, frame, pick, grab, onOver
     const shown = { ...room, floor };
     return apartment ? apartmentBuilding(apartment, shown) : roomBuilding(shown);
   }, [apartment, room, floor]);
+  const lamps = useMemo(() => night ? lampsIn(editor.project.room, items, products, decor, ceiling) : [], [night, ceiling, editor.project.room, items, products, decor]);
   const overlay = useMemo(() => new Overlay(), []);
   const shown = walls.editing ? "low" : mode;
   return (
     <Canvas orthographic shadows="percentage" frameloop="demand" dpr={[1, 1.5]} camera={{ far: 250 }}
       gl={{ antialias: false, toneMapping: NeutralToneMapping, powerPreference: "high-performance" }}>
-      <StageView watercolor={watercolor} overlay={overlay} onDrawn={onDrawn}>
+      <StageView watercolor={watercolor} night={night} page={page} overlay={overlay} onDrawn={onDrawn}>
         <FitCamera room={bounds} frame={frame} view={view} />
-        <Light building={building} room={room} angles={angles} />
+        <Light building={building} room={room} angles={angles} night={night} lamps={lamps} />
         <Outlines editor={editor} overlay={overlay} />
         {walls.editing && <WallGrips room={room} walls={walls} grab={grab} overlay={overlay} onOver={onOver} />}
         {detailed && <HoldIndex />}

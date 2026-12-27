@@ -1,4 +1,4 @@
-import { Color, CustomBlending, DoubleSide, MeshStandardMaterial, MirroredRepeatWrapping, OneFactor, OneMinusSrcAlphaFactor,
+import { Color, CustomBlending, DoubleSide, MeshBasicMaterial, MeshStandardMaterial, MirroredRepeatWrapping, OneFactor, OneMinusSrcAlphaFactor,
   RepeatWrapping, ShaderMaterial, SRGBColorSpace, Texture, Vector2, Vector4, type WebGLProgramParametersWithUniforms } from "three";
 import { floors, type Floor } from "../../services/floors";
 import { LOW } from "./architecture";
@@ -70,7 +70,7 @@ export const glass = cuttable(new MeshStandardMaterial({
 
 /** A landscape some way behind the glass: it shifts as the view turns, like a real one. */
 export const view = new ShaderMaterial({
-  uniforms: { picture: { value: null as Texture | null }, cutaway, light: { value: 1.55 } },
+  uniforms: { picture: { value: null as Texture | null }, cutaway, light: { value: new Color().setScalar(1.55) } },
   vertexShader: `${inputs}
     varying vec2 vAt;
     void main() {
@@ -84,7 +84,7 @@ export const view = new ShaderMaterial({
     }`,
   fragmentShader: `
     uniform sampler2D picture;
-    uniform float light;
+    uniform vec3 light;
     varying vec2 vAt;
     varying float vHeight;
     void main() {
@@ -92,6 +92,38 @@ export const view = new ShaderMaterial({
       gl_FragColor = vec4(mix(texture2D(picture, at).rgb, vec3(1.), .1) * light, 1.);
     }`,
 });
+
+/** The light inside lampshades, and the bulbs of lamps that hide theirs. */
+const shades = { value: new Color(0, 0, 0) };
+export const bulb = new MeshBasicMaterial({ color: "#efe9df" });
+
+/** The material of a lamp, whose shade glows as far as the `glow` of its vertices says. */
+export function glowing(material: MeshStandardMaterial) {
+  const own = material.clone();
+  own.onBeforeCompile = shader => {
+    shader.uniforms.shades = shades;
+    shader.vertexShader = "attribute float glow;\nvarying float vGlow;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = glow;");
+    shader.fragmentShader = "uniform vec3 shades;\nvarying float vGlow;\n" + shader.fragmentShader.replace("#include <emissivemap_fragment>",
+      "#include <emissivemap_fragment>\ntotalEmissiveRadiance += (.25 + .75 * diffuseColor.rgb) * shades * vGlow;");
+  };
+  own.customProgramCacheKey = () => "lamp";
+  return own;
+}
+
+/** What shines by itself, or is drawn without light, by day and after dark. */
+export function dusk(night: boolean) {
+  section.value.set(night ? "#565b66" : "#efe6d8");
+  mark.emissive.set(night ? "#3d5a70" : "#9dbccb");
+  if (night) view.uniforms.light.value.setRGB(.05, .085, .16);
+  else view.uniforms.light.value.setScalar(1.55);
+  if (night) {
+    shades.value.setRGB(2.6, 1.6, .8);
+    bulb.color.setRGB(9, 6.6, 4);
+  } else {
+    shades.value.setRGB(0, 0, 0);
+    bulb.color.set("#efe9df");
+  }
+}
 
 const pictures = new Map<string, Promise<Texture>>();
 

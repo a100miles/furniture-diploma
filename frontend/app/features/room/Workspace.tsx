@@ -8,6 +8,7 @@ import type { Walls } from "../../state/useWalls";
 import { allItems } from "../../services/projects";
 import { Icon, IconButton } from "../../ui/Icon";
 import { Painting } from "../../ui/Painting";
+import { useTheme } from "../../ui/theme";
 import { FloorPlan } from "./FloorPlan";
 import { WallTools } from "./WallTools";
 import { DecorTools } from "./DecorTools";
@@ -114,7 +115,8 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
   const [labels, setLabels] = useState(true);
   const [options, setOptions] = useState(false);
   const optionsRef = useRef<HTMLDivElement>(null);
-  const { light: angles, watercolor, detailed } = editor.project.design!;
+  const { light: angles, watercolor, detailed, ceiling = true, night: chosen } = editor.project.design!;
+  const dark = useTheme() === "dark", night = chosen ?? dark;
   const { selected, project: { items, room, apartment } } = editor;
   const three = view === "3D";
   // Starting WebGL holds up the page, so the page is painted first.
@@ -166,7 +168,7 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
   const warning = editor.conflicts.size ? t("Marked pieces overlap each other or a wall, or block a door or window. Move them.")
     : editor.total > editor.project.budget ? t("The room is over budget.") : "";
   return (
-    <section className="workspace" data-painted={three && watercolor} aria-label={t("Room editor")}>
+    <section className="workspace" data-painted={three && watercolor} data-night={three && night} aria-label={t("Room editor")}>
       <div className="tools">
         {setup && <button className="tool-label glass" aria-label={t("Room settings")} title={t("Room settings")} onClick={setup}>
           <Icon name="plan" /><span>{t("Room settings")}</span>
@@ -193,6 +195,7 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
                 </select>
               </label>}
               <label>{t("Watercolor")}<input type="checkbox" checked={watercolor} onChange={() => editor.setDesign({ watercolor: !watercolor })} /></label>
+              {night && <label>{t("Ceiling light")}<input type="checkbox" checked={ceiling} onChange={() => editor.setDesign({ ceiling: !ceiling })} /></label>}
               {!!room.windows?.length && <LightControls angles={angles} change={light => editor.setDesign({ light })} />}
             </>}
             {apartment && <>
@@ -240,7 +243,7 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
             <Refusal refused={() => { setSupports3D(false); setView("2D"); }}><Suspense fallback={null}>
               {begun && <Scene view={camera} mode={wallMode} isolate={isolate} labels={labels} frame={frame} pick={nav.pick} editor={editor} models={models.index} decor={models.decor}
                 walls={walls} grab={nav.grab} onOver={setOver} trying={trying}
-                detailed={detailed} onFail={models.fail} watercolor={watercolor} angles={angles} onDrawn={showScene} />}
+                detailed={detailed} onFail={models.fail} watercolor={watercolor} angles={angles} night={night} ceiling={ceiling} page={night || dark ? "dark" : "light"} onDrawn={showScene} />}
             </Suspense></Refusal>
             {!drawn && <Painting still label={t("Preparing 3D view…")} />}
           </> : <FloorPlan frame={frame} pick={nav.pick} grab={nav.grab} isolate={isolate} editor={editor} walls={walls} trying={trying} />}
@@ -257,6 +260,7 @@ export function Workspace({ editor, walls, setup, browse, arranging, expanded, e
       <div className="scene-footer">
         <div className="camera-controls glass" role="group" aria-label={t("Camera and walls")}>
           {three && <>
+            <IconButton icon={night ? "sun" : "moon"} label={night ? t("Show the room by day") : t("Show the room at night")} onClick={() => editor.setDesign({ night: !night })} />
             <IconButton icon="rotate" className="reverse" label={t("Turn view left")} onClick={() =>
               setCamera(c => ({ ...c, azimuth: c.azimuth - Math.PI / 4 }))} />
             <IconButton icon="rotate" label={t("Turn view right")} onClick={() =>

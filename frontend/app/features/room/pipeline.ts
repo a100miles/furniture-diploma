@@ -1,5 +1,5 @@
 import { BackSide, ConstantAlphaFactor, CustomBlending, DataTexture, DepthTexture, Group, HalfFloatType, LinearFilter, Matrix4, Mesh,
-  MeshDepthMaterial, NoBlending, OneMinusConstantAlphaFactor, OrthographicCamera, PlaneGeometry, RepeatWrapping, RGBADepthPacking,
+  MeshDepthMaterial, MeshDistanceMaterial, NoBlending, OneMinusConstantAlphaFactor, OrthographicCamera, PlaneGeometry, RepeatWrapping, RGBADepthPacking,
   ShaderMaterial, Vector2, Vector3, WebGLRenderTarget, type Camera, type Material, type Scene, type WebGLRenderer } from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { estimate } from "./materials";
@@ -9,6 +9,9 @@ import watercolorShader from "./watercolor.frag?raw";
 /** Frames averaged for the resting picture, and how long the view must rest first. */
 export const SAMPLES = 64;
 const REST = 110;
+
+/** The paper of the watercolour, as in workspace.css. */
+const PAGE = { light: [241 / 255, 240 / 255, 233 / 255], dark: [15 / 255, 28 / 255, 38 / 255] } as const;
 
 const cover = /* glsl */`
   varying vec2 vUv;
@@ -61,7 +64,7 @@ export class Pipeline {
   private uniforms = {
     live: { value: this.live.texture }, still: { value: this.sum.texture }, settled: { value: 0 },
     depth: { value: this.live.depthTexture }, paper: { value: this.paper }, size: { value: this.size },
-    depthRange: { value: 0 }, page: { value: new Vector3(241 / 255, 240 / 255, 233 / 255) },
+    depthRange: { value: 0 }, page: { value: new Vector3(...PAGE.light) },
   };
   private photo = this.output(/* glsl */`
     uniform sampler2D live;
@@ -93,10 +96,13 @@ export class Pipeline {
       gl.setRenderTarget(target);
       return gl.compileAsync(new Group().add(...materials.map(m => new Mesh(sheet, m))), camera, scene);
     };
-    const jobs = [compile(this.sum, this.average, new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: BackSide })),
+    const jobs = [compile(this.sum, this.average, new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: BackSide }), new MeshDistanceMaterial({ side: BackSide })),
       compile(null, watercolor ? this.painting : this.photo)];
     return Promise.all(jobs);
   }
+
+  /** The colour of the page around the room, which shines through the watercolour. */
+  setting(page: keyof typeof PAGE) { this.uniforms.page.value.set(...PAGE[page]); }
 
   /** The room changed, so its shadows have to be drawn again. */
   refresh() { this.stale = true; }

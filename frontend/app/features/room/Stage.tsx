@@ -2,6 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import type { Object3D, OrthographicCamera, Scene } from "three";
 import { Lighting, surroundings } from "./lighting";
+import { dusk } from "./materials";
 import { Pipeline } from "./pipeline";
 
 interface Stage {
@@ -21,8 +22,8 @@ const PATIENCE = 7000;
 const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
 
 /** Draws the room, and on top of it the outlines in `overlay`, which stay sharp in both styles. */
-export function StageView({ watercolor, overlay, onDrawn, children }: {
-  watercolor: boolean; overlay: Scene; onDrawn: () => void; children: ReactNode;
+export function StageView({ watercolor, night, page, overlay, onDrawn, children }: {
+  watercolor: boolean; night: boolean; page: "light" | "dark"; overlay: Scene; onDrawn: () => void; children: ReactNode;
 }) {
   const { gl, scene, camera, invalidate } = useThree();
   const pipeline = useMemo(() => new Pipeline(), []);
@@ -52,7 +53,6 @@ export function StageView({ watercolor, overlay, onDrawn, children }: {
     gl.debug.checkShaderErrors = import.meta.env.DEV;
     const around = surroundings(gl);
     scene.environment = around.texture;
-    scene.environmentIntensity = .42;
     return () => {
       scene.environment = null;
       around.dispose();
@@ -64,6 +64,24 @@ export function StageView({ watercolor, overlay, onDrawn, children }: {
     lighting.dispose();
   }, [pipeline, lighting]);
   useEffect(invalidate, [invalidate, watercolor]);
+  const opened = useRef(false), change = useRef(0);
+  useLayoutEffect(() => {
+    dusk(night);
+    pipeline.setting(page);
+    scene.environmentIntensity = night ? .05 : .42;
+    refresh();
+  }, [night, page, pipeline, scene, refresh]);
+  useLayoutEffect(() => {
+    if (!opened.current) return;
+    // Every material is compiled again for the lamps. Until then the last picture stays.
+    const mine = ++change.current;
+    warmed.current = false;
+    void warm(scene).then(() => {
+      if (mine !== change.current) return;
+      warmed.current = true;
+      refresh();
+    });
+  }, [night]);
   useEffect(() => {
     let live = true;
     (async () => {
@@ -80,7 +98,7 @@ export function StageView({ watercolor, overlay, onDrawn, children }: {
       }
       await warm(scene);
       if (!live) return;
-      warmed.current = true;
+      warmed.current = opened.current = true;
       refresh();
     })();
     return () => { live = false; };
