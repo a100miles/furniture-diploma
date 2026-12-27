@@ -1,33 +1,31 @@
-/* A tall section with one screen that stays in place while the story is told by scrolling. */
-.possibilities { position: relative; z-index: 2; height: 380svh; }
+/* One long sheet of paper. The meadow of the first screen runs out on it, and the room is drawn below, first in
+   pencil. Then the sheet stays in place while scrolling paints the room and tells the story. The scroll positions in
+   Possibilities.tsx count on this height. */
+.possibilities { --shore: 46svh; position: relative; z-index: 2; height: 480svh; margin-top: var(--shore); }
+/* Where the paint of the meadow ends and white paper begins. */
+.possibilities::before, .possibilities::after {
+  content: "";
+  position: absolute;
+  inset: calc(var(--shore) * -1) 0 100%;
+  background: var(--sheet);
+  mask: url("../assets/shore.webp") 50% 0 / auto 100% repeat-x;
+  pointer-events: none;
+}
+/* Pigment that gathered along its edge while it dried. */
+.possibilities::after { background: #77824a; mask-image: url("../assets/shore-rim.webp"); opacity: .55; }
 .room-stage {
-  --shut: calc(1 - var(--open));
-  --side: calc(31% * var(--shut));
-  --eaves: calc(12vw * var(--shut));
   --ink-soft: color-mix(in srgb, var(--ink) 27%, transparent);
+  /* The pen of the drawing, INK in scripts/paint-example.py. On dark paper it is chalk. */
+  --pen: #32261e;
   position: sticky;
   top: 0;
   height: 100svh;
-  overflow: hidden;
-  background: var(--paper);
-  /* The room first shows through the shape of a house, which grows until you stand inside. */
-  clip-path: polygon(50% 0, calc(100% - var(--side)) var(--eaves), calc(100% - var(--side)) 100%, var(--side) 100%, var(--side) var(--eaves));
+  background: var(--sheet);
+  /* Nothing may stick out but the first lines of the drawing, which start where the meadow ends. */
+  clip-path: inset(calc(var(--shore) * -.54) 0 0);
 }
-.room-stage::after {
-  content: "";
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  background: var(--ink);
-  opacity: calc(var(--shut) * 1.5);
-  pointer-events: none;
-  clip-path: polygon(evenodd,
-    50% 0, calc(100% - var(--side)) var(--eaves), calc(100% - var(--side)) 100%, var(--side) 100%, var(--side) var(--eaves), 50% 0,
-    50% 2.6px, calc(100% - var(--side) - 2px) calc(var(--eaves) + 1.4px), calc(100% - var(--side) - 2px) 100%, calc(var(--side) + 2px) 100%, calc(var(--side) + 2px) calc(var(--eaves) + 1.4px), 50% 2.6px);
-}
+:root[data-theme=dark] .room-stage { --pen: var(--ink); }
 .room, .room canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-/* While the house is small the whole room stands in it, like in a doll's house. */
-.room { transform-origin: 50% 0; scale: calc(var(--small) + (1 - var(--small)) * var(--open)); --small: .42; }
 .room canvas { touch-action: pan-y; }
 .room canvas[data-pointing=true] { cursor: pointer; }
 
@@ -41,9 +39,16 @@
   pointer-events: none;
 }
 .on-room path { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
-.pencilled { opacity: calc(2.3 - var(--dry) * 2.6); }
-.room-stage[data-dry=true] .pencilled { display: none; }
-.pencilled path { stroke-dashoffset: calc(1px - 1px * clamp(0, var(--sketch) * 2.4 - var(--at) * 1.4, 1)); opacity: clamp(0, (var(--sketch) * 2.4 - var(--at) * 1.4) * 40, .72); }
+/* The drawing reaches 460 pixels above the picture. Graphite only catches on the tooth of the paper. */
+.pencilled { top: calc((-460 - var(--vy)) * var(--vs) * 1px); height: calc(2188px * var(--vs)); opacity: calc(1 - var(--painted) * 10); mask: url("../assets/grain.webp") 0 0 / 170px; }
+.room-stage[data-painted=true] .pencilled { display: none; }
+.pencilled path {
+  --drawn: calc(var(--sketch) * 2.4 - var(--at) * 1.4);
+  stroke: var(--pen);
+  stroke-width: calc(3px - var(--at) * 1.1px);
+  stroke-dashoffset: calc(1px - 1px * clamp(0, var(--drawn), 1));
+  opacity: clamp(0, var(--drawn) * 40, .8 - var(--at) * .36);
+}
 .measures { fill: var(--ink); font: italic 400 66px var(--serif); text-anchor: middle; }
 .measures path { opacity: 0; transition: stroke-dashoffset 900ms ease-in-out, opacity 300ms; }
 .measures text { opacity: 0; transition: opacity 400ms; }
@@ -86,7 +91,7 @@
   flex-direction: column;
   align-items: flex-start;
   pointer-events: none;
-  opacity: calc((var(--open) - .86) * 8);
+  opacity: var(--told);
 }
 /* In Russian the same words take a line more. */
 .telling:lang(ru) { --row: .087; }
@@ -108,8 +113,8 @@
   font: inherit;
   letter-spacing: inherit;
   white-space: nowrap;
-  pointer-events: auto;
 }
+.room-stage[data-told=true] .story button { pointer-events: auto; }
 .story button[data-piece=home] { font-style: italic; }
 /* Watercolour behind a chosen word, in the colour of its piece, painted from left to right. */
 .story button::before {
@@ -170,16 +175,15 @@
 
 /* Narrow screens: the sentence stands on paper, and the room below it turns to each new piece. */
 @media (max-aspect-ratio: 142/100) {
-  .room-stage { --eaves: calc(19vw * var(--shut)); --side: calc(22% * var(--shut)); }
-  .room { top: auto; height: 63svh; --small: .6; translate: 0 calc(-37svh * var(--shut)); }
+  .possibilities { --shore: 28svh; }
+  .room { top: auto; height: 63svh; }
   .telling {
     --u: clamp(1.2rem, min(6.6vw, 3.7svh), 3.4rem);
     --small: clamp(.75rem, 3.3vw, 1rem);
     inset: 0 clamp(20px, 5.4vw, 60px) auto;
     width: auto;
-    height: 40svh;
+    height: 37svh;
     justify-content: center;
-    opacity: calc((var(--open) - .6) * 4);
   }
 }
 @media (max-aspect-ratio: 142/100), (max-height: 480px) {
@@ -188,7 +192,6 @@
 @media (max-height: 480px) and (min-aspect-ratio: 142/100) {
   .telling { top: 14px; --small: min(.875rem, var(--column) / 27); }
   .sum { margin-top: 10px; }
-  .telling .own-room { left: calc(50vw - var(--gutter)); right: auto; translate: -50% 0; }
-  .telling .own-room { min-height: 44px; top: calc(100svh - 74px); }
+  .telling .own-room { left: calc(50vw - var(--gutter)); top: calc(100svh - 74px); min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .possibilities { height: 100svh; } .room-stage { position: relative; } }

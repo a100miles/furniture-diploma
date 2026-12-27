@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEventHandler, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type MouseEventHandler, type PointerEvent } from "react";
 import { kzt } from "../../src/lib/format";
 import { useI18n } from "../i18n";
 import { GlassLink } from "../ui/GlassLink";
@@ -10,9 +10,9 @@ import "./possibilities.css";
 /** Real items like the ones in the picture, with their sizes in centimetres. From pipeline/data/mebel_kz.json,
  * collected on 23 October 2026. flag: where the price tag points at in the picture. */
 const items: Partial<Record<Piece, { name: string; width: number; depth: number; price: number; flag: [number, number] }>> = {
-  sofa: { name: "Numo", width: 216, depth: 90, price: 321480, flag: [1190, 1064] },
+  sofa: { name: "Numo", width: 216, depth: 90, price: 321480, flag: [1240, 1110] },
   table: { name: "Jonas", width: 82, depth: 82, price: 176020, flag: [1905, 1205] },
-  shelf: { name: "Torvall", width: 80, depth: 40, price: 160700, flag: [1690, 632] },
+  shelf: { name: "Torvall", width: 80, depth: 40, price: 160700, flag: [1750, 632] },
   side: { name: "Digars", width: 163, depth: 40, price: 214300, flag: [2010, 1030] },
   chair: { name: "Tilar", width: 75, depth: 80, price: 214300, flag: [2640, 1066] },
 };
@@ -71,14 +71,15 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
   // The page is laid out in the picture's own measure, so that words and marks keep their place on it.
   const place = useCallback((view: Scene["view"]) => {
     if (!stage.current) return;
-    for (const [name, value] of [["--vx", view.x], ["--vy", view.y], ["--vs", view.scale], ["--dry", view.dry]] as const) stage.current.style.setProperty(name, value.toFixed(4));
-    stage.current.dataset.dry = String(view.dry === 1);
+    for (const [name, value] of [["--vx", view.x], ["--vy", view.y], ["--vs", view.scale], ["--painted", view.painted]] as const) stage.current.style.setProperty(name, value.toFixed(4));
+    stage.current.dataset.painted = String(view.painted > .1);
   }, []);
 
   useEffect(() => {
     if (!canvas.current) return;
     const made = createScene(canvas.current, still, place);
-    const fit = () => made.resize(canvas.current!.clientHeight < stage.current!.clientHeight * .9);
+    // Without motion the finished room comes right after the paper, so there it needs a painted edge too.
+    const fit = () => made.resize(still || canvas.current!.clientHeight < stage.current!.clientHeight * .9);
     const watch = new ResizeObserver(fit);
     watch.observe(canvas.current);
     fit();
@@ -90,23 +91,33 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
     return () => { if (later) cancelIdleCallback(later); watch.disconnect(); made.end(); };
   }, [still, place]);
 
-  // Scrolling pencils the room, paints it, opens the house around it and dries the painting into a photograph.
-  // Then it tells the story word by word.
+  // Scrolling draws the room on the sheet while it comes in, and paints it once it fills the screen. Then it tells the
+  // story word by word.
   useEffect(() => {
     if (still) return;
     const follow = () => {
       if (!section.current) return;
-      const { top, height } = section.current.getBoundingClientRect(), screen = innerHeight, near = 1 - top / screen;
-      stage.current?.style.setProperty("--sketch", between(near, .04, .66).toFixed(4));
-      stage.current?.style.setProperty("--open", ease(between(near, .32, .97)).toFixed(4));
-      scene?.dry(between(near, .36, 1.12));
-      setTold(Math.round(between(-top / (height - screen), .05, .86) * story.length));
+      // Screens scrolled since the sheet came in at the bottom. From 1 to 4.8 it stays in place.
+      const gone = 1 - section.current.getBoundingClientRect().top / innerHeight;
+      // The story hangs on the wall once it is painted. Above the room it need not wait for the paint.
+      const told = scene?.view.below ? 1.3 : 1.86;
+      stage.current?.style.setProperty("--sketch", between(gone, 0, .98).toFixed(4));
+      stage.current?.style.setProperty("--told", between(gone, told, told + .18).toFixed(4));
+      stage.current!.dataset.told = String(gone > told);
+      scene?.empty(between(gone, .3, 1.06), between(gone, .98, 1.96));
+      setTold(Math.round(between(gone, 2.14, 4.41) * story.length));
     };
     follow();
     addEventListener("scroll", follow, { passive: true });
     addEventListener("resize", follow);
     return () => { removeEventListener("scroll", follow); removeEventListener("resize", follow); };
   }, [still, story, scene]);
+
+  /** The keyboard can reach the words before they are on the page. Then the page goes to where the story begins. */
+  const reach = (event: FocusEvent) => {
+    const ahead = section.current!.getBoundingClientRect().top + 1.04 * innerHeight;
+    if (!still && ahead > 0 && event.target.matches(":focus-visible")) scrollBy({ top: ahead, behavior: "instant" });
+  };
 
   const before = useRef<string[]>([]);
   useEffect(() => {
@@ -151,8 +162,8 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
   const tagged = pointed && pointed !== "size" ? pointed : arrived, item = tagged && isOn(tagged) ? items[tagged] : undefined;
 
   return <section className="possibilities" ref={section} aria-labelledby="possibilities-heading">
-    <div className="room-stage" ref={stage} onPointerLeave={() => scene?.look(0, 0)}
-      onPointerMove={event => { if (event.pointerType === "mouse") scene?.look(event.clientX / innerWidth * 2 - 1, event.clientY / innerHeight * 2 - 1); }} style={{ "--open": +still, "--sketch": +still, "--dry": 0 } as CSSProperties}>
+    <div className="room-stage" ref={stage} data-told={still} onPointerLeave={() => scene?.look(0, 0)}
+      onPointerMove={event => { if (event.pointerType === "mouse") scene?.look(event.clientX / innerWidth * 2 - 1, event.clientY / innerHeight * 2 - 1); }} style={{ "--sketch": +still, "--told": +still, "--painted": 0 } as CSSProperties}>
       <div className="room">
         <canvas ref={canvas} role="img" aria-label={t("A living room that fills with the furniture you choose")} data-pointing={Boolean(pointed)}
           onPointerDown={event => { drag.current = { x: event.clientX, moved: false }; }}
@@ -164,7 +175,7 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
             const piece = dragged ? undefined : scene?.at(event.clientX - box.left, event.clientY - box.top);
             if (piece) toggle(piece);
           }} />
-        <svg className="on-room pencilled" viewBox="0 0 3104 1728" aria-hidden="true">
+        <svg className="on-room pencilled" viewBox="0 -460 3104 2188" aria-hidden="true">
           {pencilled.map((line, i) => <path key={line} pathLength="1" d={line} style={{ "--at": i / pencilled.length } as CSSProperties} />)}
         </svg>
         <svg className="on-room measures" viewBox="0 0 3104 1728" data-shown={isOn("size") && (!inRoom.length || pointed === "size")} aria-hidden="true">
@@ -177,7 +188,7 @@ export function Possibilities({ start }: { start: MouseEventHandler<HTMLAnchorEl
           <em>{item.name}</em> {t("{width} × {depth} cm", { width: item.width, depth: item.depth })} <b>{kzt(item.price)}</b>
         </p>}
       </div>
-      <div className="telling">
+      <div className="telling" onFocus={reach}>
         <h2 id="possibilities-heading">{t("Say what you need, and see it in your room")}</h2>
         <p className="story">{sentences(story).map(words => <span className="sentence" key={words[0].at}>{words.map(({ text, after, key, at }, i) => {
           const lit = at < told || Boolean(key && isOn(key));
