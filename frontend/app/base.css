@@ -45,6 +45,8 @@
   --build: #364e60;
   --grip: #15608c;
   --scroll: #b7cbd7;
+  /* The arrow of a list to choose from, the `down` icon. A picture cannot take the colour of the words. */
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23142b3b' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9q4 3 7 6l7-6.5'/%3E%3C/svg%3E");
   /* How brightly glass catches the light. */
   --gloss: 1;
   --sans: "Poppins", "Google Sans Variable", "Inter Variable", sans-serif;
@@ -96,6 +98,7 @@
   --build: #a9c0cd;
   --grip: #7fc0e6;
   --scroll: #3c5a6c;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f3efe4' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9q4 3 7 6l7-6.5'/%3E%3C/svg%3E");
   --gloss: .2;
 }
 
@@ -107,6 +110,8 @@ button, input, select, textarea { font: inherit; letter-spacing: inherit; font-f
 button, a, select { touch-action: manipulation; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button, select { cursor: pointer; }
+/* Left alone, Safari paints lists in the colours of the system. */
+select { appearance: none; background: var(--arrow) right 7px center / 15px no-repeat; }
 button { padding: 0; background: transparent; border: 0; }
 button:disabled { cursor: default; opacity: .5; }
 a { color: inherit; text-decoration: none; }

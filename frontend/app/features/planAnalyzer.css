@@ -61,11 +61,12 @@
   width: 100%;
   border: 1px solid var(--line);
   border-radius: 5px;
-  background: var(--panel);
+  background-color: var(--panel);
   padding-inline: 8px;
   color: var(--ink);
   font-size: .9375rem;
 }
+.plan-details select { padding-right: 26px; }
 .plan-details label.plan-check { display: flex; align-items: center; gap: 8px; grid-column: 1 / -1; }
 .plan-details .plan-check input { width: 18px; height: 18px; }
 .plan-notes { margin: 0; padding: 10px 24px 14px 42px; font-size: .8125rem; color: var(--muted); }

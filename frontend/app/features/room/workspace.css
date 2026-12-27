@@ -67,7 +67,7 @@
   gap: 6px;
   min-height: 44px;
 }
-.view-options select { height: 38px; max-width: 58%; border: 0; padding: 0 6px; background: var(--ivory); border-radius: 8px; }
+.view-options select { height: 38px; max-width: 58%; border: 0; padding: 0 26px 0 6px; background-color: var(--ivory); border-radius: 8px; }
 .view-options input[type=checkbox] {
   appearance: none;
   cursor: pointer;
@@ -176,10 +176,10 @@
 .selection select {
   min-width: 0;
   width: 180px;
-  padding-inline: 9px;
+  padding-inline: 9px 26px;
   height: 38px;
   border: 0;
-  background: transparent;
+  background-color: transparent;
   text-overflow: ellipsis;
   font-size: .84375rem;
 }

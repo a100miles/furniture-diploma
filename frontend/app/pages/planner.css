@@ -49,11 +49,12 @@
 .settings label { display: grid; gap: 6px; color: var(--text); font-size: .84375rem; }
 .field, .settings select {
   height: 42px;
-  background: var(--ivory);
+  background-color: var(--ivory);
   border: 0;
   border-radius: 9px;
   padding-inline: 10px;
 }
+.settings select { padding-right: 27px; }
 .field { display: flex; align-items: center; gap: 2px; color: var(--muted); }
 .numeric { min-width: 0; }
 .numeric input, .settings select { font-size: .9375rem; color: var(--ink); width: 100%; }
@@ -98,7 +99,7 @@
 .product { gap: 8px; padding-block: 12px; }
 
 .product-info { min-width: 0; overflow-wrap: anywhere; text-align: left; flex: 1; gap: clamp(10px, 1vw, 20px); }
-.preview { display: block; width: 36%; height: auto; aspect-ratio: 1.13; object-fit: contain; background: var(--photo); border-radius: 10px; }
+.preview { display: block; flex: none; width: 36%; height: auto; aspect-ratio: 1.13; object-fit: contain; background: var(--photo); border-radius: 10px; }
 .product-info span { display: block; font-size: .875rem; }
 .product-info .product-name { font-size: 1rem; line-height: 1.25; letter-spacing: -.015em; font-weight: 500; }
 .product-info .measurements { color: var(--muted); font-size: .78125rem; margin-block: 4px 6px; }
@@ -148,7 +149,7 @@
 .notices { margin: 12px 0 0; padding-left: 18px; color: var(--muted); }
 .notices li + li { margin-top: 4px; }
 .product-info .reason { margin-top: 6px; color: var(--accent); font-size: .8125rem; }
-.no-photo { display: grid; place-items: center; flex: none; opacity: .55; }
+.no-photo { display: grid; place-items: center; opacity: .55; }
 .no-photo span { font-size: .75rem; color: var(--ink); background: var(--panel); padding: 2px 6px; border-radius: 3px; }
 .sources { margin-block: 16px 24px; font-size: .84375rem; color: var(--text); }
 .sources summary { cursor: pointer; color: var(--accent); font-weight: 500; min-height: 32px; }
@@ -272,8 +273,8 @@
   font-weight: 500;
   color: var(--text);
 }
-.search-options select { background: transparent; padding-inline: 5px; border: 0; font-weight: 400; }
-.assistant-tabs button[aria-pressed=false]:hover, .search-options select:hover { background: var(--wash); }
+.search-options select { background-color: transparent; padding-inline: 5px 25px; border: 0; font-weight: 400; }
+.assistant-tabs button[aria-pressed=false]:hover, .search-options select:hover { background-color: var(--wash); }
 .discovery p .back { display: inline-flex; }
 .discovery .spinner { width: 18px; height: 18px; margin: 0; border-top-color: var(--on-action); }
 @container editor (max-width: 525px) {
