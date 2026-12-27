@@ -9,6 +9,7 @@
 """
 import math
 import re
+from itertools import zip_longest
 
 from .config import Settings
 from .designer import STORE, Designer, as_said, furnish, purpose
@@ -18,8 +19,8 @@ from .lexicon import RUSSIAN
 from .preferences import INTERPRET, Preferences
 from .provider import EXPLAIN, Explanation, Provider, extract
 from .ranking import GROUPS, Candidate, rank
-from .schemas import Document, Intent, Reference, Request, Response, Result
-from .wording import read
+from .schemas import Category, Document, Intent, Need, Product, Reference, Request, Response, Result, Room, Store
+from .wording import price, read
 
 TRIES = 40  # catalogue options tried per piece before giving up on placement
 LIMIT = 12  # pieces per response
@@ -84,8 +85,8 @@ REASONS = {
            "labels": {"color": "түс", "material": "материал", "style": "стиль"}},
 }
 
-MONEY = re.compile(r"(?<![\d.,])(\d+(?:[ ,\u00a0\u202f]\d{3})*)\s*(тыс\.?|k|млн)?\s*(?:₸|тенге|теңге|тг\b|tenge\b|kzt\b)",
-                   re.I)
+HALL = Room(width=50, length=50, height=50)  # the catalogue search knows no room, so every size fits
+EITHER = {"chair": ("armchair", "office_chair"), "table": ("coffee_table", "desk")}
 
 
 def reference(doc: Document, snippet=False) -> Reference:
@@ -101,12 +102,7 @@ def budget_limit(request: Request, intent: Intent, left: int) -> tuple[int, int,
     cost in total (never more than the planner budget minus furniture already placed), and
     a note when the request asks for more than the planner allows.
     """
-    match = MONEY.search(request.query)
-    asked = intent.budget_kzt
-    if match:
-        asked = int(re.sub(r"\D", "", match[1]))
-        if match[2]:
-            asked *= 1_000_000 if match[2].lower() == "млн" else 1000
+    asked = price(request.query) or intent.budget_kzt
     if not asked:
         return request.budget, left, None
     note = None
@@ -139,7 +135,8 @@ def clarification(request: Request, intent: Intent) -> str | None:
     if intent.height_m and not close(intent.height_m, room.height):
         return QUESTIONS["height"][lang].format(asked=f"{intent.height_m:g}", room=f"{room.height:g}")
     if not intent.needs:
-        named = {spot.kind for spot in read(request.query).spots if spot.wanted or spot.missing}
+        spots = [s for s in read(request.query).spots if s.wanted or s.missing]
+        named = {s.kind for s in spots}
         return QUESTIONS["table" if "table" in named else "other" if named == {None} else "category"][lang]
     if sum(n.quantity for n in intent.needs) > LIMIT:
         return QUESTIONS["many"][lang]
@@ -292,6 +289,36 @@ def whole_room(request: Request, intent: Intent, source: str, designer: Designer
     if designer is None or source != STORE or intent.needs or request.category or intent.spatial or request.room.walls:
         return None
     return purpose(request, intent)
+
+
+def browse(index: Index, source: Store, text: str, category: Category | None, max_price: int | None, limit: int) -> list[Product]:
+    """The catalogue search, without the language model.
+
+    The words decide the kind of furniture, the price, the look and what to leave out. The encoder decides
+    the order, and everything when the words say nothing. Two pieces in one sentence take turns in the list.
+    """
+    said = read(text)
+    cap = min(filter(None, (max_price, price(text), 10**12)))
+    ask = Request.model_construct(query=text, room=HALL, style=None)
+    spots = [s for s in said.spots if s.wanted and not s.beside]
+    if not (spots or category) and any(s.missing for s in said.spots):
+        return []  # a dining table: the nearest in meaning would be a sofa
+    if category:
+        # The filter wins. The look comes from the piece it filters for, else from everything said.
+        named = [s for s in spots if category in EITHER.get(s.kind, (s.kind,))] or spots
+        wishes = [((category,), [s.look for s in named] or [said.loose])]
+    else:
+        wishes = [(EITHER.get(s.kind, (s.kind,)), [s.look]) for s in spots] or [((None,), [said.loose])]
+    lists = []
+    for kinds, looks in wishes:
+        look = {name: [v for part in looks for v in part[name]] for name in looks[0]}
+        # Without a wish for the look the nearest ones are enough. Otherwise the right one can be far down.
+        depth = limit if not any(look.values()) and not said.avoid else 400 if kinds == (None,) else 10_000
+        needs = [Need.model_construct(category=kind, colors=look["colors"], materials=look["materials"], style=next(iter(look["style"]), None)) for kind in kinds]
+        found = [c for need in needs for c in rank(index, source, ask, need, cap, depth, said.avoid, keep=limit)]
+        lists.append([c.product for c in sorted(found, key=lambda c: -c.score)])
+    turns = [p for row in zip_longest(*lists) for p in row if p]
+    return list({p.id: p for p in turns}.values())[:limit]
 
 
 def recommend(request: Request, index: Index, provider: Provider, cfg: Settings,

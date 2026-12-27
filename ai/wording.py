@@ -46,8 +46,8 @@ OWNED = re.compile(rf"\balready\b|\b(?:i|we) have\b{MONEY}|\b(?:i|we)'ve got\b{M
                    r"|покупать не надо|не нуж\w+|\bбар\b\s*$|бұрыннан|керек емес|don't need|no need")
 # A new thought starts here: "I have a bed but need a desk".
 TURN = re.compile(r"[,.;?!]|\b(?:(?<!don't )(?<!no )need|want|looking|find|buy|get|for|but|so|хочу|хотим|хочется|ищу|ищем|купить|(?<!не )нуж\w+|но|а|бірақ)\b")
-BESIDE = re.compile(r"\b(match|matches|matching|with|beside|near|by|opposite|facing|against|behind|under|between|than|next to|to|к|рядом с|возле|около"
-                    r"|напротив|перед|под|за|между|над|для)\s+(?:(?:my|our|the|a|an|your|моему|моей|моим|нашему|нашей)\s+)?(?:\w+\s+)?$")
+BESIDE = re.compile(r"\b(match|matches|matching|with|beside|near|by|opposite|facing|against|behind|under|between|than|next to|to|put|place|keep|store|hang|hold"
+                    r"|к|рядом с|возле|около|напротив|перед|под|за|между|над|для|поставить|ставить|положить|класть|хранить|повесить)\s+(?:(?:my|our|the|a|an|your|моему|моей|моим|нашему|нашей)\s+)?(?:\w+\s+)?$")
 NO = re.compile(r"\b(?:not|no|nothing|without|except|avoid|never|than|(?:any\w*|every\w*|all|colou?rs?) but|(?:don't|dont|do not) (?:want|like|need)"
                 r"|не|без|кроме|нет|ни|ничего|никак\w+|не (?:хочу|хотим|люблю|любим|надо|нуж\w+))\s+(?:(?:in|a|an|any|the|в|из)\s+)?$")
 NO_AFTER = re.compile(r"^\s*(?:(?:немесе|және)\s+\w+\s+)?(?:түсті\s+|түс\s+)?(емес|болмасын|қажет емес)\b")
@@ -56,6 +56,10 @@ BREAK = re.compile(r"[,;.?!]|\b(and|plus|or|with|и|или|плюс|және|м�
 MANY = {"two": 2, "pair": 2, "couple": 2, "three": 3, "four": 4, "два": 2, "две": 2, "пару": 2, "пара": 2, "три": 3, "четыре": 4, "екі": 2, "үш": 3, "төрт": 4,
         "2": 2, "3": 3, "4": 4}
 LOOKS = (("colors", COLORS), ("materials", MATERIALS), ("style", STYLES))
+AMOUNT = r"(\d{1,3}(?:[ ,]\d{3})+|\d+(?:[.,]\d{1,2})?)\s*(тыс(?:\.|яч\w*)?|thousand|k|мың|млн\.?|миллион\w*|million)?"
+PRICES = (re.compile(rf"(?<![\d.,]){AMOUNT}\s*(?:₸|тенге|теңге|тг\b|tenge\b|kzt\b)"),
+          # "до 300 000" without the currency, but not "up to 200 cm" or "budget 3 x 4 m"
+          re.compile(rf"\b(?:до|under|below|up to|at most|max\w*|не дороже|не больше|дешевле|в пределах|бюджет\w*|budget)(?: is| of|:)?\s*{AMOUNT}(?![\w.,]|\s*(?:см|cm|мм|mm|м|m|метр\w*|met\w+|%|[x×х*])(?!\w))"))
 
 
 @dataclass
@@ -64,7 +68,7 @@ class Spot:
     kind: str | None  # a Category, "chair" or "table" when only that is said, None for furniture aula does not have
     start: int
     end: int
-    owned: bool = False
+    owned: bool = False  # there already, or named only to say no to it
     beside: str | None = None  # the word that only places or matches another piece by this one, such as "under"
     quantity: int = 1
     look: dict[str, list[str]] = field(default_factory=lambda: {name: [] for name, _ in LOOKS})
@@ -75,7 +79,7 @@ class Spot:
 
     @property
     def missing(self) -> bool:
-        """Asked for, but aula has no such furniture. "A sofa to match my rug" does not ask for a rug."""
+        """Asked for, but aula has no such furniture. "A sofa to match my rug" and "a place to put a lamp" ask for neither."""
         return self.kind is None and not self.owned and self.beside in (None, "with")
 
 
@@ -84,6 +88,17 @@ class Reading:
     spots: list[Spot]
     loose: dict[str, list[str]]  # said about no piece in particular, as in "make it green"
     avoid: list[str]
+
+
+def price(text: str | None) -> int | None:
+    """The highest price the text names, in tenge."""
+    for pattern in PRICES:
+        if m := pattern.search(clean(text)):
+            grouped = re.fullmatch(r"\d{1,3}(?:[ ,]\d{3})+", m[1])
+            number, unit = float(re.sub(r"[ ,]", "", m[1]) if grouped else m[1].replace(",", ".")), (m[2] or " ")[0:2]
+            amount = round(number * (1_000_000 if unit in ("мл", "ми", "mi") else 1000 if unit.strip() else 1))
+            return amount if amount >= 1000 else None
+    return None
 
 
 def read(text: str | None) -> Reading:
@@ -97,8 +112,10 @@ def read(text: str | None) -> Reading:
             before = said[left:m.start()]
             count = next((MANY[w] for w in reversed(before.split()[-3:]) if w in MANY), 1)
             beside = BESIDE.search(before)
-            spots.append(Spot(kind, m.start(), m.end(), bool(OWNED.search(said[left:right])), beside and beside[1], count))
+            owned = OWNED.search(said[left:right]) or NO.search(before) or NO_AFTER.search(said[m.end():])
+            spots.append(Spot(kind, m.start(), m.end(), bool(owned), beside and beside[1], count))
         rest = pattern.sub(lambda m: "·" * len(m[0]), rest)
+    rest = re.sub(r"\bglass of\b", "·" * 8, rest)  # water, not a material
     spots.sort(key=lambda s: s.start)
     loose, avoid, last = {name: [] for name, _ in LOOKS}, [], None
     for start, end, name, key in sorted((start, end, name, key) for name, table in LOOKS for key, start, end in places(table, rest)):
@@ -122,12 +139,15 @@ def settle(needs: list[Need], query: str, previous: str | None) -> tuple[list[Ne
     now, then = read(query), read(previous)
     text = f" {clean(query)} {clean(previous)} "
     free = [s for s in now.spots if s.wanted] + [s for s in then.spots if s.wanted]
-    others = any(s.kind is None for s in now.spots)
+    others = any(s.missing for s in now.spots)
     out = []
     for need in needs:
         kin = [s for s in free if s.kind == need.category or FAMILY.get(s.kind) and FAMILY[s.kind] == FAMILY.get(need.category)
                and not any(n.category == s.kind for n in needs)]
         spot = next((s for s in kin if s.kind == need.category), next(iter(kin), None))
+        if spot is None and all(s.kind != need.category for s in now.spots + then.spots):
+            # Nobody named this piece, but another one was left out: "кереует жанындағы тумба" is a nightstand, not a bed.
+            spot = next((s for s in free if not s.beside and s.kind not in ("chair", "table") and all(n.category != s.kind for n in needs)), None)
         if spot:
             free.remove(spot)
         else:  # the words say it is there already, the model says it is wanted: the model decides

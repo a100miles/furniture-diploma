@@ -25,6 +25,7 @@ coffee_table (журнальный столик, журнал үстелі); des
 bookshelf (стеллаж, книжный шкаф, кітап сөресі); bed (кровать, кереует, төсек); tv_stand (тумба под ТВ);
 wardrobe (шкаф, шкаф-купе, гардероб); office_chair (офисное кресло, компьютерное кресло, кеңсе креслосы); nightstand (прикроватная тумба).
 A question such as "Do you have beds?" is a request for a bed.
+A shopper may describe a purpose or a problem instead of naming furniture. Then choose the one category that serves it best.
 Dining and kitchen tables, dining chairs, stools, rugs, lamps, curtains and anything else outside this list is unsupported:
 leave it out and never replace it with a similar category.
 A piece the shopper already has belongs in existing_furniture, not in needs.

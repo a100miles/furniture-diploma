@@ -82,6 +82,12 @@ def test_furniture_aula_does_not_have_turns_into_nothing_else(query, wrong):
     assert settled(query, need(wrong))[0] == [] and settled(query)[0] == []
 
 
+def test_a_missing_thing_does_not_push_out_a_piece_the_model_understood():
+    # Nothing here names a nightstand; the lamp only says what it is for. A glass of water is no material.
+    query = "somewhere to put a lamp and a glass of water at night"
+    assert settled(query, need("nightstand"))[0] == [need("nightstand")]
+
+
 def test_the_look_of_a_rug_stays_with_the_rug():
     assert settled("a white sofa with a red rug", need("sofa"))[0] == [need("sofa", ["white"])]
 
@@ -94,8 +100,18 @@ def test_a_named_piece_is_found_when_the_model_returns_nothing(query, kind):
     assert [n["category"] for n in settled(query)[0]] == [kind]
 
 
-def test_the_name_wins_over_a_similar_kind():
+def test_the_name_wins_over_what_the_model_took_it_for():
     assert settled("ақ кеңсе креслосы", need("armchair"))[0] == [need("office_chair", ["white"])]
+    assert settled("кереует жанындағы тумба керек", need("bed"))[0] == [need("nightstand")]
+
+
+@pytest.mark.parametrize("query,piece", [
+    ("something soft to sit on, not a sofa", "armchair"), ("куда сложить книги, только не шкаф", "bookshelf"),
+    ("somewhere to put books near the sofa", "bookshelf"), ("I want a bed and something for my clothes", "wardrobe"),
+])
+def test_a_piece_the_model_understood_without_its_name_stays(query, piece):
+    needs = [need("bed")] * ("a bed" in query) + [need(piece)]
+    assert [n["category"] for n in settled(query, *needs)[0]] == [n["category"] for n in needs]
 
 
 def test_a_plain_table_stays_open_so_the_planner_can_ask():

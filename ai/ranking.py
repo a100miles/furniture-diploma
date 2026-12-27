@@ -53,18 +53,19 @@ def ruled_out(item: Product, avoid: list[str]) -> bool:
 
 
 def terms(request: Request, need: Need, prefs: dict[str, set[str]]) -> str:
-    keys = [need.category, *sorted(k for values in prefs.values() for k in values)]
+    keys = [*filter(None, [need.category]), *sorted(k for values in prefs.values() for k in values)]
     return " ".join([*keys, *russian(keys), request.query])
 
 
 def rank(index: Index, source: Store, request: Request, need: Need, remaining: int, limit: int,
-         avoid: list[str] = []) -> list[Candidate]:
+         avoid: list[str] = [], keep: int | None = None) -> list[Candidate]:
+    """The nearest `limit` listings in order of score. keep: return only so many, which saves checking every record."""
     prefs = wanted(request, need)
     hits = index.search(terms(request, need, prefs), "catalog", limit, source=source, category=need.category,
                         max_price=remaining)
     candidates = []
     for doc, similarity in hits:
-        item = Product.model_validate(doc.metadata)
+        item = Product.model_construct(**doc.metadata) if keep else Product.model_validate(doc.metadata)
         # Hard constraints: known unavailability, remaining budget, empty-room fit.
         if item.available is False or item.price_kzt > remaining or not fits_room(item, request.room) or ruled_out(item, avoid):
             continue
@@ -79,4 +80,7 @@ def rank(index: Index, source: Store, request: Request, need: Need, remaining: i
         hint = None if item.style or "style" in facts else next(iter(sorted(prefs["style"] & hinted_styles(item.name))), None)
         score = similarity + BONUS * (len(facts) - 3) + (HINT if hint else 0)
         candidates.append(Candidate(item, score, facts, doc, frozenset(from_name), hint))
-    return sorted(candidates, key=lambda c: (-c.score, c.product.price_kzt, c.product.id))
+    best = sorted(candidates, key=lambda c: (-c.score, c.product.price_kzt, c.product.id))[:keep]
+    for c in best if keep else []:
+        c.product = Product.model_validate(c.doc.metadata)
+    return best
