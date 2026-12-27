@@ -58,6 +58,8 @@ The second part of the main page (`app/pages/Possibilities.tsx`) is a sentence t
 
 The pictures of the room are made by a script, so change the script and not the pictures: `scripts/paint-example.py` paints the room and its furniture from `scripts/example-room/`, which was cut by hand from two owner-supplied AI-generated pictures of one room. `scripts/paint-edge.py` makes the edge of the meadow, the grain of the paper, the soft border of the house picture and the ragged outline of the frames.
 
+On a first visit Chrome has to prepare every new kind of drawing, and the page stands still meanwhile. That is why some things on the main page are made in a roundabout way: soft edges come from `app/assets/feather.webp` and not from CSS gradients, the canvas rounds its own corners, the room is only prepared once the page runs smoothly, and the last button does not grow from zero. Measure a first visit, not a reload, before you change them.
+
 Colours are variables in `app/base.css`, with a second set for a room shown at night and for the dark theme: use them instead of fixed colours in new styles. The pictures have no dark copies. On the main page the day painting is multiplied by the light of the moon and of its own windows (`app/assets/night.svg`, drawn by `scripts/paint-night.py`). The shader of the example room does the same, and its paper lamp comes on with the last sentence. The loading picture becomes a chalk drawing with a CSS filter.
 
 Windows draws scrollbars with arrows in a strip of their own. There `app/ui/ScrollSlider.tsx` hides the one of the page and lays a slider over the page instead; in the panels only the slider is left. Phones, Macs and visitors with forced colours keep the scrollbars of their system.

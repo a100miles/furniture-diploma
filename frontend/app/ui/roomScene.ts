@@ -45,7 +45,7 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform sampler2D image, clouds, flow; uniform vec4 box, view;
-uniform vec2 start; uniform float reach, paint, pencil, glow, lamp; uniform bool room, night;
+uniform vec2 start; uniform float reach, paint, pencil, glow, lamp, radius; uniform bool room, night;
 in vec2 uv, at; out vec4 colour;
 /** Every picture holds two sheets: the paint above, the ink below it. */
 vec4 sheet(vec2 p, float which) { return texture(image, vec2(p.x, (clamp(p.y, .002, .998) + which) * .5), -.4); }
@@ -94,6 +94,9 @@ void main() {
   if (night) { colour.rgb = evening(colour.rgb); line = mix(vec3(.8, .82, .8), evening(line), colour.a); }
   colour = mix(colour, vec4(line, 1.), ink);
   colour.rgb *= 1. + glow * .07;
+  // The sheet has round corners.
+  vec2 over = abs(at - view.xy - view.zw * .5) - view.zw * .5 + radius;
+  colour *= clamp(.5 - (length(max(over, 0.)) + min(max(over.x, over.y), 0.) - radius) / dFdx(at.x), 0., 1.);
 }`;
 
 /** How far a value may move in one millisecond, up and down. */
@@ -116,7 +119,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
   const aim = { drawn: +still, painted: +still };
   /** When the paint reaches a point of the empty room. */
   let flow: ImageBitmap | undefined;
-  let gone = false, frame = 0, last = 0, focus = ROOM.width, night = false;
+  let gone = false, frame = 0, last = 0, focus = ROOM.width, night = false, radius = 0;
   const uniforms: Record<string, WebGLUniformLocation | null> = {};
   /** Where the visitor looks from, -1 to 1 across and down, and where they are heading. */
   const eye = { x: 0, y: 0, toX: 0, toY: 0 };
@@ -140,7 +143,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
     const corner = gl.getAttribLocation(program, "corner");
     gl.enableVertexAttribArray(corner);
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ["image", "clouds", "flow", "box", "view", "start", "reach", "paint", "pencil", "glow", "room", "night", "lamp"])
+    for (const name of ["image", "clouds", "flow", "box", "view", "start", "reach", "paint", "pencil", "glow", "room", "night", "lamp", "radius"])
       uniforms[name] = gl.getUniformLocation(program, name);
     gl.uniform1i(uniforms.clouds, 1);
     gl.uniform1i(uniforms.flow, 2);
@@ -221,6 +224,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform4f(uniforms.view, see[0], see[1], see[2], see[3]);
     gl.uniform1i(uniforms.night, +night);
+    gl.uniform1f(uniforms.radius, radius / view.scale);
     // The lamp belongs to the last things that come into the room, and is switched on when they have dried.
     const on = Math.min(1, Math.max(0, ((layers.get("home")?.state.paint ?? 0) - .5) / .4));
     gl.uniform1f(uniforms.lamp, on * on * (3 - 2 * on));
@@ -289,7 +293,7 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
       if (gone) return;
       gl = canvas.getContext("webgl2", { antialias: false, depth: false, powerPreference: "low-power" });
       if (gl) await prepare(gl);
-      else flat = canvas.getContext("2d");
+      else { flat = canvas.getContext("2d"); canvas.style.borderRadius = "inherit"; }
       await load("room");
       await Promise.all(pieces.map(load));
     },
@@ -300,6 +304,8 @@ export function createScene(canvas: HTMLCanvasElement, still: boolean, moved: (v
       const sharp = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (width * height)));
       canvas.width = Math.round(width * sharp);
       canvas.height = Math.round(height * sharp);
+      // As round as the sheet it lies on. If the browser had to round it, Chrome would stop for a moment while scrolling.
+      radius = parseFloat(getComputedStyle(canvas.parentElement!).borderTopLeftRadius);
       view.close = width / height < 1.42;
       view.width = width; view.height = height;
       view.scale = view.close ? Math.max(height / 1690, width / (ROOM.width - WALL)) : Math.max(width / ROOM.width, height / ROOM.height);
